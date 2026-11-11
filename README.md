@@ -2,6 +2,14 @@
 
 A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDGE.
 
+<!-- images:start -->
+![The Flight tab in the Extra Large slot: Flight, Power, Targeting and Systems blocks with the Danger strip](docs/images/flight.png)
+
+[Screenshots](#screenshots) · [Install](#install) · [The screen](#the-screen) · [The blocks](#the-blocks) ·
+[Widget settings](#widget-settings) · [The control deck](#the-control-deck) ·
+[Troubleshooting](#troubleshooting) · [Building from source](#building-from-source)
+<!-- images:end -->
+
 - **Touch control deck.** 150 keys in 14 blocks: Flight, Power, Targeting, Weapons, Shields, MFD, Systems,
   Industry, Ground, Danger, Suit, Loadout, Emotes and Comms. In the Extra Large slot four blocks are on screen
   at once, and you choose which block goes in each slot. Key presses are sent by a small tray app,
@@ -11,16 +19,54 @@ A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDG
   A slot can also show data instead of keys (Navigation, Contract, Rig or the Event Feed), and the **Data** tab
   swaps the whole deck for the full panels.
 
-Two files:
+<!-- images:start -->
+## Screenshots
+
+All pictures are the widget's demo mode, so the ship, location and contract are made up.
+
+**Pick the block for each slot.** Touch the bar at the top of a slot and it turns into the block list.
+
+![The block list open on the second slot](docs/images/block-list.png)
+
+**Ship blocks.** MFD, Weapons and Shields picked into the Flight tab.
+
+![Flight, MFD, Weapons and Shields blocks](docs/images/ship-blocks.png)
+
+**Data in a slot.** Navigation, Contract and the Event Feed next to the MFD keys.
+
+![Navigation, MFD, Contract and Event Feed blocks](docs/images/data-blocks.png)
+
+**Ground tab.** Chosen automatically in a ground vehicle or on a hover bike.
+
+![The Ground tab](docs/images/ground.png)
+
+**On Foot tab.** Suit, Loadout, Emotes and Comms.
+
+![The On Foot tab](docs/images/on-foot.png)
+
+**Smaller slots.** The Large slot shows two blocks at a time, the Medium slot one, with buttons to switch.
+
+![The Large slot](docs/images/large.png)
+
+<p>
+  <img src="docs/images/medium.png" alt="The Medium slot" height="330">
+  <img src="docs/images/vertical.png" alt="The Medium slot on the vertical mount" height="330">
+</p>
+
+<p>
+  <img src="docs/images/small.png" alt="The Small slot" width="520">
+</p>
+<!-- images:end -->
+
+## Install
+
+Needs iCUE 5.52 or newer and Windows 10 or 11. There are two files, both built from this repo
+(see [Building from source](#building-from-source)):
 
 | File | What it is |
 | --- | --- |
 | `VerseDeck.icuewidget` | The iCUE widget. |
 | `VerseDeckLink.exe` | The tray app that presses keys. Only needed for the control deck. |
-
-## Install
-
-Needs iCUE 5.52 or newer and Windows 10 or 11.
 
 1. In iCUE open the XENEON EDGE, go to Widgets, click **+** and pick `VerseDeck.icuewidget`
    (double-clicking the file also works).
@@ -214,6 +260,7 @@ powershell -ExecutionPolicy Bypass -File dev/make-dist.ps1 -Version 1.2.0
   after changing `deckdata.js` or `parser.js`.
 - The companion builds with the C# compiler that ships with Windows, so no SDK is needed.
 - `make-dist.ps1` writes the widget, the tray app, this README and a source zip to `dist/`.
+- `dev/make-screenshots.ps1` retakes the pictures in `docs/images` from the widget's demo mode.
 
 Tests:
 

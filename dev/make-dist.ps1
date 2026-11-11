@@ -21,7 +21,11 @@ Get-ChildItem (Join-Path $root 'dev') -File | Where-Object { $_.Extension -in '.
 Copy-Item (Join-Path $root 'dev\fixtures') (Join-Path $top 'dev') -Recurse
 Copy-Item (Join-Path $root 'tools\package.json'), (Join-Path $root 'tools\package-lock.json') (Join-Path $top 'tools')
 Copy-Item (Join-Path $root 'README.md') $top
-Copy-Item (Join-Path $root 'README.md') $dist -Force
+Copy-Item (Join-Path $root 'docs') $top -Recurse
+# The README that ships next to the files has no docs folder beside it, so its picture blocks are removed.
+$readme = [System.IO.File]::ReadAllText((Join-Path $root 'README.md'))
+$readme = [regex]::Replace($readme, '(?s)<!-- images:start -->.*?<!-- images:end -->\r?\n\r?\n', '')
+[System.IO.File]::WriteAllText((Join-Path $dist 'README.md'), $readme)
 
 $zip = Join-Path $dist "VerseDeck-source-$Version.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force -Confirm:$false }

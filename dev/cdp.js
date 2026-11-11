@@ -1,6 +1,6 @@
 // Drives headless Edge over the DevTools protocol in real time (no virtual clock).
 // Usage: node dev/cdp.js <out.png> <width> <height> <query> [waitMs] [actions-json-file]
-// actions: [{"wait":500},{"tap":[x,y]},{"down":[x,y]},{"up":true},{"eval":"js"},{"shot":"name.png"}]
+// actions: [{"wait":500},{"tap":[x,y]},{"tapSel":"css"},{"down":[x,y]},{"up":true},{"eval":"js"},{"shot":"name.png"}]
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -79,7 +79,8 @@ const getJson = u => new Promise((res, rej) => http.get(u, r => {
     }
     if (a.up) await touch('touchEnd');
     if (a.eval) { const r = await send('Runtime.evaluate', { expression: a.eval, returnByValue: true }); console.log('eval:', JSON.stringify(r.result.result.value)); }
-    if (a.shot) await shot(path.join(root, 'dev', 'shots', a.shot));
+    // A bare name goes to dev/shots; a name with a folder is taken from the repo root.
+    if (a.shot) await shot(a.shot.indexOf('/') >= 0 ? path.join(root, a.shot) : path.join(root, 'dev', 'shots', a.shot));
   }
   await shot(path.resolve(out));
   console.log(problems.length ? problems.join('\n') : 'no console errors');

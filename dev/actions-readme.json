@@ -1,0 +1,23 @@
+[
+ {"shot":"docs/images/flight.png"},
+ {"tapSel":".slotpick[data-slot='1']"}, {"wait":400},
+ {"shot":"docs/images/block-list.png"},
+ {"tapSel":"#picker .pk[data-block='mfd']"}, {"wait":300},
+ {"tapSel":".slotpick[data-slot='2']"}, {"wait":250},
+ {"tapSel":"#picker .pk[data-block='gun']"}, {"wait":300},
+ {"tapSel":".slotpick[data-slot='3']"}, {"wait":250},
+ {"tapSel":"#picker .pk[data-block='shd']"}, {"wait":400},
+ {"shot":"docs/images/ship-blocks.png"},
+ {"tapSel":".slotpick[data-slot='0']"}, {"wait":250},
+ {"tapSel":"#picker .pk[data-block='nav']"}, {"wait":300},
+ {"tapSel":".slotpick[data-slot='2']"}, {"wait":250},
+ {"tapSel":"#picker .pk[data-block='ops']"}, {"wait":300},
+ {"tapSel":".slotpick[data-slot='3']"}, {"wait":250},
+ {"tapSel":"#picker .pk[data-block='feed']"}, {"wait":1300},
+ {"shot":"docs/images/data-blocks.png"},
+ {"tapSel":".vtab[data-view='ground']"}, {"wait":500},
+ {"shot":"docs/images/ground.png"},
+ {"tapSel":".vtab[data-view='foot']"}, {"wait":500},
+ {"shot":"docs/images/on-foot.png"},
+ {"eval":"'tabs: ' + [].map.call(document.querySelectorAll('.vtab'), function(e){return e.getAttribute('data-view')}).join(',')"}
+]
