@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tr('Verse Deck')</title>
+  <link rel="icon" type="image/svg+xml" href="resources/icon.svg" />
+  <link rel="stylesheet" href="styles/deck.css" />
+  <meta name="x-icue-widget-preview" content="resources/preview.png" />
+
+  <meta name="x-icue-property" content="logFolder" data-label="tr('Star Citizen Folder')" data-type="textfield" data-default="'C:/Program Files/Roberts Space Industries/StarCitizen/LIVE'" />
+  <meta name="x-icue-property" content="dataSource" data-label="tr('Log Source')" data-type="combobox" data-default="'auto'" data-values="[{'key':'auto','value':tr('Automatic')},{'key':'icue','value':tr('iCUE file watch')},{'key':'companion','value':tr('Companion app')}]" />
+  <meta name="x-icue-property" content="showDeck" data-label="tr('Show Control Deck')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="autoPage" data-label="tr('Auto Switch Ship / On Foot')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="showBinds" data-label="tr('Show Key Binds')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="showPickers" data-label="tr('Block Selectors')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="textScale" data-label="tr('Text Size')" data-type="combobox" data-default="'normal'" data-values="[{'key':'normal','value':tr('Normal')},{'key':'large','value':tr('Large')},{'key':'xlarge','value':tr('Extra large')}]" />
+  <meta name="x-icue-property" content="shipTheme" data-label="tr('Ship Maker Colors')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="motion" data-label="tr('Animation')" data-type="combobox" data-default="'full'" data-values="[{'key':'full','value':tr('Full')},{'key':'calm','value':tr('Calm')},{'key':'off','value':tr('Off')}]" />
+
+  <meta name="x-icue-property" content="gpuTempSensor" data-label="tr('GPU Temperature')" data-type="sensors-combobox" data-default="plugins.Sensorsdataprovider.getDefaultSensorIdBlock('temperature', 'gpu-temp')" />
+  <meta name="x-icue-property" content="gpuLoadSensor" data-label="tr('GPU Load')" data-type="sensors-combobox" data-default="plugins.Sensorsdataprovider.getDefaultSensorIdBlock('load', 'gpu-load')" />
+  <meta name="x-icue-property" content="cpuTempSensor" data-label="tr('CPU Temperature')" data-type="sensors-combobox" data-default="plugins.Sensorsdataprovider.getDefaultSensorIdBlock('temperature', 'cpu-temp')" />
+  <meta name="x-icue-property" content="cpuLoadSensor" data-label="tr('CPU Load')" data-type="sensors-combobox" data-default="plugins.Sensorsdataprovider.getDefaultSensorIdBlock('load', 'default')" />
+
+  <meta name="x-icue-property" content="textColor" data-label="tr('Text Color')" data-type="color" data-default="'#e8f4ff'" />
+  <meta name="x-icue-property" content="accentColor" data-label="tr('Accent Color')" data-type="color" data-default="'#35d6ff'" />
+  <meta name="x-icue-property" content="backgroundColor" data-label="tr('Background Color')" data-type="color" data-default="'#04070d'" />
+  <meta name="x-icue-property" content="transparency" data-label="tr('Background Transparency')" data-type="slider" data-default="0" data-min="0" data-max="100" data-step="1" data-unit-label="'%'" />
+
+  <script id="x-icue-groups" type="application/json">
+  [
+    {
+      "title": "tr('Verse Deck')",
+      "properties": ["logFolder", "dataSource", "showDeck", "autoPage", "showBinds", "showPickers", "textScale", "shipTheme", "motion"],
+      "info": "tr('Reads Game.log from this folder. The control deck needs the Verse Deck Link companion app.')"
+    },
+    {
+      "title": "tr('Rig Sensors')",
+      "properties": ["gpuTempSensor", "gpuLoadSensor", "cpuTempSensor", "cpuLoadSensor"]
+    },
+    {
+      "title": "tr('Widget Personalization')",
+      "properties": ["textColor", "accentColor", "backgroundColor", "transparency"]
+    }
+  ]
+  </script>
+</head>
+<body>
+  <div id="app" class="app is-standby">
+    <canvas id="fx" class="fx"></canvas>
+    <div class="veil"></div>
+
+    <div class="shell" id="shell">
+
+      <div class="top" id="top">
+        <nav class="vtabs" id="vtabs"></nav>
+
+        <div class="cell c-ship" id="c-ship">
+          <div class="ck" id="shipk">VERSE DECK</div>
+          <div class="cv" id="shipname">AWAITING TELEMETRY</div>
+        </div>
+
+        <div class="cell c-loc" id="c-loc">
+          <div class="ck" id="lock">POSITION</div>
+          <div class="cv" id="locname">UNKNOWN</div>
+        </div>
+
+        <div class="cell c-qt" id="c-qt">
+          <div class="ck" id="qtk">QUANTUM ROUTE</div>
+          <div class="cv" id="qtv">--</div>
+        </div>
+
+        <div class="cell c-ops" id="c-ops">
+          <div class="ck" id="opsk">CONTRACTS</div>
+          <div class="cv" id="opsv">No active contract</div>
+          <div class="cbar" id="opsbar"><div class="barfill" id="opsfill"></div></div>
+        </div>
+
+        <div class="cell c-rig" id="c-rig">
+          <div class="ck" id="rigk">RIG</div>
+          <div class="cv mono"><span id="fps">--</span><small>FPS</small></div>
+        </div>
+
+        <div class="cell c-stat" id="c-stat">
+          <div class="ck"><span class="dot" id="dot-log"></span><span>LOG</span><span class="dot" id="dot-link"></span><span>LINK</span></div>
+          <div class="cv mono" id="sess">--:--</div>
+        </div>
+      </div>
+
+      <nav class="pager" id="pager"></nav>
+
+      <main class="main" id="main">
+        <div class="groups" id="groups"></div>
+        <div class="picker" id="picker"></div>
+
+        <div class="data" id="data">
+          <section class="panel p-nav" id="p-nav">
+            <div class="phead">
+              <span class="ptag">NAV</span>
+              <span class="pval" id="system">NO FIX</span>
+              <span class="grow"></span>
+              <span class="pmeta mono" id="clock">--:--</span>
+            </div>
+            <div class="locblock">
+              <div class="kicker" id="lockick">CURRENT POSITION</div>
+              <div class="hero" id="dlocname">UNKNOWN</div>
+              <div class="sub" id="locsub">No position data yet</div>
+            </div>
+            <div class="chips" id="zonechips"></div>
+            <div class="route" id="route">
+              <div class="rt-track">
+                <svg class="routesvg" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true">
+                  <path class="rt-base" d="M14 30 H386" />
+                  <path class="rt-flow" d="M14 30 H386" />
+                </svg>
+                <div class="rt-node rt-a"></div>
+                <div class="rt-node rt-b"></div>
+                <div class="rt-ship" id="rtship"></div>
+                <div class="rt-state" id="rtstate">NO ROUTE</div>
+              </div>
+              <div class="rt-labels">
+                <div class="rt-from"><div class="k">ORIGIN</div><div class="v" id="rtfrom">--</div></div>
+                <div class="rt-to"><div class="k">DESTINATION</div><div class="v" id="rtto">--</div></div>
+              </div>
+            </div>
+            <div class="statrow">
+              <div class="stat"><div class="k">QT JUMPS</div><div class="v mono" id="jumps">0</div></div>
+              <div class="stat"><div class="k">ON STATION</div><div class="v mono" id="lochere">--:--</div></div>
+              <div class="stat"><div class="k">DEATHS</div><div class="v mono" id="deaths">0</div></div>
+              <div class="stat"><div class="k">UEE DATE</div><div class="v mono" id="uee">----</div></div>
+            </div>
+          </section>
+
+          <section class="panel p-ops" id="p-ops">
+            <div class="phead">
+              <span class="ptag">OPS</span>
+              <span class="pval">CONTRACTS</span>
+              <span class="grow"></span>
+              <span class="tally good" id="t-done">0</span><span class="dotlbl">DONE</span>
+              <span class="tally bad" id="t-fail">0</span><span class="dotlbl">FAILED</span>
+            </div>
+            <div class="contract" id="contract">
+              <div class="kicker" id="ckick">NO ACTIVE CONTRACT</div>
+              <div class="cname" id="cname">Accept a contract and it will appear here</div>
+              <div class="cobj" id="cobj"></div>
+              <div class="bar" id="cbarwrap"><div class="barfill" id="cbar"></div></div>
+            </div>
+            <div class="feed" id="feed"></div>
+          </section>
+
+          <section class="panel p-sys" id="p-sys">
+            <div class="phead">
+              <span class="ptag">SYS</span>
+              <span class="pval" id="gamestate">RIG</span>
+            </div>
+            <div class="fps">
+              <svg class="fpsarc" viewBox="0 0 120 70" aria-hidden="true">
+                <path class="arc-base" d="M12 62 A48 48 0 0 1 108 62" />
+                <path class="arc-fill" id="fpsarc" d="M12 62 A48 48 0 0 1 108 62" />
+              </svg>
+              <div class="fpsnum mono" id="dfps">--</div>
+              <div class="fpslbl">FPS</div>
+            </div>
+            <div class="meters" id="meters">
+              <div class="meter" id="m-gput"><div class="mk">GPU TEMP</div><div class="mv mono">--</div><div class="bar"><div class="barfill"></div></div></div>
+              <div class="meter" id="m-gpul"><div class="mk">GPU LOAD</div><div class="mv mono">--</div><div class="bar"><div class="barfill"></div></div></div>
+              <div class="meter" id="m-cput"><div class="mk">CPU TEMP</div><div class="mv mono">--</div><div class="bar"><div class="barfill"></div></div></div>
+              <div class="meter" id="m-cpul"><div class="mk">CPU LOAD</div><div class="mv mono">--</div><div class="bar"><div class="barfill"></div></div></div>
+            </div>
+            <div class="ledger">
+              <div class="kicker">SESSION LEDGER</div>
+              <div class="net mono" id="net">0</div>
+              <div class="ledrow"><span>IN</span><span class="mono good" id="led-in">0</span></div>
+              <div class="ledrow"><span>OUT</span><span class="mono bad" id="led-out">0</span></div>
+            </div>
+            <div class="buildline mono" id="build">--</div>
+          </section>
+        </div>
+      </main>
+
+      <footer class="tick" id="tick">
+        <span class="dot" id="dot-game"></span>
+        <span class="tk-status" id="deckstatus">LINK OFFLINE</span>
+        <span class="tk-last mono" id="decklast"></span>
+        <div class="tk-feed" id="tkfeed"></div>
+        <span class="tk-led mono" id="tkled"></span>
+      </footer>
+
+    </div>
+    <div class="toast" id="toast"><div class="toast-t" id="toast-t"></div><div class="toast-s" id="toast-s"></div></div>
+    <div class="probe" id="probe"></div>
+  </div>
+
+  <script src="scripts/names.js"></script>
+  <script src="scripts/parser.js"></script>
+  <script src="scripts/state.js"></script>
+  <script src="scripts/deckdata.js"></script>
+  <script src="scripts/demo.js"></script>
+  <script src="scripts/fx.js"></script>
+  <script src="scripts/ui.js"></script>
+  <script src="scripts/link.js"></script>
+  <script src="scripts/main.js"></script>
+  <script>
+    // iCUE looks for these assignments. Keep them as bare assignments (no var/let/const).
+    icueEvents = {
+      onICUEInitialized: function (payload) { VD.main.onIcueReady(payload); },
+      onDataUpdated: function (payload) { VD.main.onSettings(payload); }
+    };
+    pluginFilesystemproviderEvents = { onInitialized: function () { VD.main.onFilePlugin(); } };
+    pluginFpsdataproviderEvents = { onInitialized: function () { VD.main.onFpsPlugin(); } };
+    pluginSensorsdataproviderEvents = { onInitialized: function () { VD.main.onSensorPlugin(); } };
+    VD.main.boot();
+  </script>
+</body>
+</html>

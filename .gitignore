@@ -1,0 +1,12 @@
+# Build output
+dist/
+companion/VerseDeckLink.exe
+
+# Fetched with: npm install (run inside tools/)
+tools/node_modules/
+
+# Test and screenshot scratch
+dev/shots/
+dev/.companion-test-*/
+dev/.edge-cdp-*/
+dev/.source-stage/

@@ -1,0 +1,978 @@
+/* Verse Deck - DOM rendering. Reads the session state and writes it into the status bar, the
+ * control groups, the ticker and the telemetry panels. */
+(function (VD) {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var cache = {};
+  var deck = null;          // normalised: { views: [...], groups: { id: group } }
+  var viewId = '';          // a view id, or 'data' for the telemetry panels
+  var lastDeckView = {};    // context -> the view last used for it
+  var screens = [];         // the current view's blocks, split into as many screens as the slot needs
+  var screenIdx = 0;
+  var layoutSig = '';
+  var userPickedAt = 0;
+  var lastCtx = null;
+  var deckShown = true;
+  var topFeedKey = '';
+  var toastTimer = 0;
+  var onKey = function () {};
+  var onLayout = function () {};
+  var held = {};
+  var picks = {};           // view id -> { base, groups }: the blocks the user put in that view's slots
+  var pickSlot = -1;        // the slot whose block list is open, or -1
+  var pickTimer = 0;
+  var pickersOn = true;
+
+  // Blocks that show information instead of keys. Their content is rebuilt on every render.
+  var INFO = {
+    feed: { label: 'Event Feed', icon: 'contract' },
+    nav: { label: 'Navigation', icon: 'nav' },
+    ops: { label: 'Contract', icon: 'objective' },
+    rig: { label: 'Rig', icon: 'system' }
+  };
+  var INFO_IDS = ['feed', 'nav', 'ops', 'rig'];
+  var infoHtml = { feed: '', nav: '', ops: '', rig: '' };
+  var CHEVRON = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
+  // Vehicles that drive (or hover) rather than fly, for the Ground view.
+  var GROUND = /\b(ursa|cyclone|nova|ballista|centurion|spartan|storm|lynx|roc|mule|stv|ptv|g12[ar]?|ranger|nox|dragonfly|pulse|x1|hoverquad)\b/i;
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function text(id, v) {
+    v = String(v);
+    if (cache[id] === v) return;
+    cache[id] = v;
+    var el = $(id);
+    if (el) el.textContent = v;
+  }
+  function html(id, v) {
+    if (cache[id] === v) return false;
+    cache[id] = v;
+    var el = $(id);
+    if (el) el.innerHTML = v;
+    return true;
+  }
+  function cls(id, name, on) {
+    var k = id + '|' + name;
+    on = !!on;
+    if (cache[k] === on) return;
+    cache[k] = on;
+    var el = $(id);
+    if (el) el.classList.toggle(name, on);
+  }
+  function icon(name) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (VD.icons[name] || VD.icons.hud) + '</svg>';
+  }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function dur(ms) {
+    if (!(ms > 0)) return '00:00';
+    var s = Math.floor(ms / 1000);
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return h > 0 ? h + ':' + pad2(m) + ':' + pad2(sec) : pad2(m) + ':' + pad2(sec);
+  }
+  function hhmm(ts) { var d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function compact(n) {
+    var a = Math.abs(n);
+    if (a >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+    if (a >= 1e7) return (n / 1e6).toFixed(1) + 'M';
+    return VD.state.money(n);
+  }
+  /** The key combo a deck key will send. `bind` comes from the companion; without it the deck default is shown. */
+  function keyBind(key) {
+    if (key.bind !== undefined && key.bind !== null) return key.bind;
+    return key.keys || key.suggest || '';
+  }
+  function bindLabel(key) {
+    if (key.seq) return 'MACRO';
+    var b = keyBind(key);
+    if (!b) return key.suggest ? 'SET UP' : 'UNBOUND';
+    return b.replace(/mouse1/g, 'LMB').replace(/mouse2/g, 'RMB').replace(/mouse3/g, 'MMB')
+      .replace(/np_/g, 'NUM').replace(/lbracket/g, '[').replace(/rbracket/g, ']').replace(/backspace/g, 'BKSP')
+      .replace(/comma/g, ',').replace(/period/g, '.').replace(/slash/g, '/')
+      .replace(/\+/g, '+').toUpperCase();
+  }
+
+  /* ---------- deck model ---------- */
+  function normalise(d) {
+    var groups = {};
+    var order = [];
+    var list = d.groups || d.pages || [];
+    for (var i = 0; i < list.length; i++) {
+      var g = list[i];
+      if (!g || !g.id || !g.keys) continue;
+      groups[g.id] = g;
+      order.push(g);
+    }
+    var views = [];
+    var given = d.views || [];
+    for (var v = 0; v < given.length; v++) {
+      var vw = given[v];
+      if (!vw || !vw.id || !vw.groups) continue;
+      var ids = [], pins = [];
+      for (var j = 0; j < vw.groups.length; j++) if (INFO[vw.groups[j]] || groups[vw.groups[j]]) ids.push(vw.groups[j]);
+      var pl = vw.pinned || [];
+      for (var q = 0; q < pl.length; q++) if (groups[pl[q]] && ids.indexOf(pl[q]) < 0) pins.push(pl[q]);
+      if (ids.length) views.push({ id: vw.id, label: vw.label || vw.id, short: vw.short || vw.label || vw.id, context: vw.context || 'any',
+        groups: ids, pinned: pins, base: ids.join(',') });
+    }
+    if (!views.length) {
+      // An older deck.json that only lists pages: one view for ship pages and one for the rest.
+      var ship = [], foot = [];
+      for (var n = 0; n < order.length; n++) (order[n].context === 'foot' ? foot : ship).push(order[n].id);
+      if (ship.length) views.push({ id: 'ship', label: 'Ship', short: 'SHIP', context: 'ship', groups: ship, pinned: [], base: ship.join(',') });
+      if (foot.length) views.push({ id: 'foot', label: 'On Foot', short: 'FOOT', context: 'foot', groups: foot, pinned: [], base: foot.join(',') });
+    }
+    return { views: views, groups: groups, order: order };
+  }
+
+  function blockExists(id) { return !!(INFO[id] || (deck && deck.groups[id])); }
+  function blockLabel(id) {
+    if (INFO[id]) return INFO[id].label;
+    var g = deck.groups[id];
+    return g.label || g.title || g.id;
+  }
+
+  /** The blocks in a view's slots: the user's picks when they still fit the view, else its defaults. */
+  function slotsOf(view) {
+    var p = picks[view.id];
+    if (!p || p.base !== view.base || !p.groups || p.groups.length !== view.groups.length) return view.groups;
+    var seen = {};
+    for (var i = 0; i < p.groups.length; i++) {
+      var id = p.groups[i];
+      if (!blockExists(id) || seen[id] || view.pinned.indexOf(id) >= 0) return view.groups;
+      seen[id] = true;
+    }
+    return p.groups;
+  }
+
+  /** Every block that can be put in a slot: ship blocks, on-foot blocks, then the information blocks. */
+  function pickable() {
+    var pinned = {}, out = [], i;
+    for (i = 0; i < deck.views.length; i++) for (var j = 0; j < deck.views[i].pinned.length; j++) pinned[deck.views[i].pinned[j]] = true;
+    for (var pass = 0; pass < 2; pass++) {
+      for (i = 0; i < deck.order.length; i++) {
+        var g = deck.order[i];
+        if (pinned[g.id] || deck.groups[g.id] !== g) continue;
+        var foot = g.kind === 'foot' || g.context === 'foot';
+        if (foot === (pass === 1)) out.push({ id: g.id, kind: foot ? 'foot' : 'ship', icon: g.icon || (g.keys[0] && g.keys[0].icon) || 'hud' });
+      }
+    }
+    for (i = 0; i < INFO_IDS.length; i++) out.push({ id: INFO_IDS[i], kind: 'info', icon: INFO[INFO_IDS[i]].icon });
+    return out;
+  }
+
+  function currentView() {
+    if (!deck || viewId === 'data') return null;
+    for (var i = 0; i < deck.views.length; i++) if (deck.views[i].id === viewId) return deck.views[i];
+    return deck.views[0] || null;
+  }
+
+  function findKey(id) {
+    if (!deck) return null;
+    for (var g in deck.groups) {
+      var ks = deck.groups[g].keys;
+      for (var j = 0; j < ks.length; j++) if (ks[j].id === id) return ks[j];
+    }
+    return null;
+  }
+
+  function keyEls(id) {
+    var out = [];
+    var list = $('groups').querySelectorAll('.key');
+    for (var i = 0; i < list.length; i++) if (list[i].getAttribute('data-key') === id) out.push(list[i]);
+    return out;
+  }
+
+  /* ---------- layout: how many groups fit on one screen ---------- */
+  function metrics() {
+    var main = $('main'), probe = $('probe'), app = $('app');
+    var u = probe ? probe.getBoundingClientRect().width / 100 : 7;
+    if (!(u > 0)) u = 7;
+    var W = main.clientWidth, H = main.clientHeight;
+    var vertical = app.clientWidth < app.clientHeight * 0.99;
+    return { u: u, W: W, H: H, vertical: vertical };
+  }
+
+  /** Size of one group in the current slot: columns and rows of keys, and its cost against the capacity. */
+  function shape(id, m, rows) {
+    var info = !!INFO[id];
+    var n = info ? 0 : deck.groups[id].keys.length;
+    if (m.vertical) {
+      var gc = info ? 4 : Math.min(4, Math.max(1, n));
+      var gr = info ? 3 : Math.ceil(n / gc);
+      return { id: id, gc: gc, gr: gr, cost: gr + 0.4, flat: gr * 0.85 };
+    }
+    var cols = info ? (rows === 3 ? 3 : 4) : Math.max(1, Math.ceil(n / rows));
+    return { id: id, gc: cols, gr: rows, cost: cols };
+  }
+
+  /** Splits shapes into the fewest contiguous screens that fit, as evenly as possible. */
+  function partition(shapes, cap) {
+    var n = shapes.length;
+    if (!n) return [];
+    var total = 0, i;
+    for (i = 0; i < n; i++) total += shapes[i].cost;
+    for (var k = Math.max(1, Math.ceil(total / cap - 1e-9)); k <= n; k++) {
+      var best = null, bestMax = Infinity;
+      // try every way to cut the list into k runs (n is small)
+      (function walk(start, left, cuts, worst) {
+        if (left === 1) {
+          var sum = 0;
+          for (var a = start; a < n; a++) sum += shapes[a].cost;
+          if (sum > cap + 1e-9 && n - start > 1) return;
+          var w = Math.max(worst, sum);
+          if (w < bestMax) { bestMax = w; best = cuts.slice(); }
+          return;
+        }
+        var run = 0;
+        for (var e = start; e <= n - left; e++) {
+          run += shapes[e].cost;
+          if (run > cap + 1e-9 && e > start) break;
+          cuts.push(e + 1);
+          walk(e + 1, left - 1, cuts, Math.max(worst, run));
+          cuts.pop();
+        }
+      })(0, k, [], 0);
+      if (best) {
+        var out = [], from = 0;
+        best.push(n);
+        for (i = 0; i < best.length; i++) { out.push(shapes.slice(from, best[i])); from = best[i]; }
+        return out;
+      }
+    }
+    return shapes.map(function (s) { return [s]; });
+  }
+
+  function computeScreens() {
+    var view = currentView();
+    if (!view) return [];
+    var m = metrics();
+    var rows = m.H >= m.u * 52 ? 3 : 2;
+    var slots = slotsOf(view);
+    var shapes = [], pins = [], pinCost = 0, i;
+    for (i = 0; i < slots.length; i++) {
+      var s = shape(slots[i], m, rows);
+      s.slot = i;
+      shapes.push(s);
+    }
+    // Pinned blocks are on every screen, so they come off the room the slots can share.
+    for (i = 0; i < view.pinned.length; i++) {
+      var ps = shape(view.pinned[i], m, rows);
+      ps.slot = -1; ps.pinned = true;
+      pins.push(ps);
+      pinCost += ps.flat || ps.cost;
+    }
+    var cap = m.vertical ? Math.max(3.4, m.H / (m.u * 17.5)) : Math.max(1, Math.floor(m.W / (m.u * (rows === 3 ? 17.6 : 13.6))));
+    var out = partition(shapes, Math.max(1, cap - pinCost));
+    for (i = 0; i < out.length; i++) out[i] = out[i].concat(pins);
+    return out;
+  }
+
+  /* ---------- deck rendering ---------- */
+  function headHtml(s, label, note) {
+    if (s.pinned || !pickersOn) {
+      return '<div class="ghead"><span class="gtag">' + esc(label) + '</span><span class="gnote">' + esc(note || '') + '</span></div>';
+    }
+    return '<div class="ghead"><div class="slotpick" data-slot="' + s.slot + '"><span class="gtag">' + esc(label) + '</span>' + CHEVRON + '</div></div>';
+  }
+
+  function keyHtml(key) {
+    var unbound = !key.seq && !keyBind(key);
+    return '<button type="button" class="key' + (key.tone ? ' ' + esc(key.tone) : '') + (unbound ? ' unbound' : '') + '" data-key="' + esc(key.id) + '">' +
+      '<span class="kp"></span><span class="kb">' + esc(bindLabel(key)) + '</span>' +
+      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : '') +
+      icon(key.icon) + '<span class="kl' + (/[^\s\/]{11,}/.test(key.label) ? ' long' : '') + '">' + esc(key.label) + '</span></button>';
+  }
+
+  function groupHtml(s) {
+    var attrs = ' style="--gc:' + s.gc + ';--gr:' + s.gr + '" data-slot="' + s.slot + '" data-group="' + esc(s.id) + '"';
+    var open = s.slot >= 0 && s.slot === pickSlot ? ' picking' : '';
+    if (INFO[s.id]) {
+      var body = s.id === 'feed' ? '<div class="feed" id="gfeed">' + infoHtml.feed + '</div>'
+        : '<div class="ib ib-' + s.id + '" id="g-' + s.id + '">' + infoHtml[s.id] + '</div>';
+      return '<section class="grp infogrp' + (s.id === 'feed' ? ' feedgrp' : '') + open + '"' + attrs + '>' +
+        headHtml(s, INFO[s.id].label, s.id === 'feed' ? 'From Game.log' : '') + body + '</section>';
+    }
+    var g = deck.groups[s.id];
+    var keys = '';
+    for (var j = 0; j < g.keys.length; j++) keys += keyHtml(g.keys[j]);
+    return '<section class="grp' + (s.id === 'emr' || g.tone === 'bad' ? ' danger' : '') + (s.pinned ? ' pinned' : '') + open + '"' + attrs + '>' +
+      headHtml(s, g.label || g.title || g.id, g.note) + '<div class="gkeys">' + keys + '</div></section>';
+  }
+
+  /* ---------- block list (pick what a slot shows) ---------- */
+  function pickerHtml(view, cancelTile) {
+    var slots = slotsOf(view);
+    var list = pickable();
+    var out = '<div class="pkhead"><span>Slot ' + (pickSlot + 1) + ' / pick a block</span><span class="pkx">Cancel</span></div><div class="pkgrid">';
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      var at = slots.indexOf(b.id);
+      var tag = at === pickSlot ? 'Shown here' : at >= 0 ? 'In slot ' + (at + 1) : '';
+      out += '<div class="pk kind-' + b.kind + (at === pickSlot ? ' cur' : at >= 0 ? ' used' : '') + '" data-block="' + esc(b.id) + '">' + icon(b.icon) +
+        '<span class="pkl">' + esc(blockLabel(b.id)) + '</span>' + (tag ? '<span class="tagx">' + tag + '</span>' : '') + '</div>';
+    }
+    out += '<div class="pk reset" data-block="@reset">' + icon('reset') + '<span class="pkl">Defaults</span></div>';
+    if (cancelTile) out += '<div class="pk reset" data-block="@close">' + icon('cross') + '<span class="pkl">Cancel</span></div>';
+    return { html: out + '</div>', count: list.length + (cancelTile ? 2 : 1) };
+  }
+
+  /** Draws the block list over the open slot, or over the whole deck where the slot is too small for it. */
+  function placePicker() {
+    var box = $('picker');
+    if (!box) return;
+    var view = currentView();
+    var el = pickSlot >= 0 && view ? $('groups').querySelector('.grp[data-slot="' + pickSlot + '"]') : null;
+    if (!el) {
+      pickSlot = -1;
+      if (cache.picker !== '') { cache.picker = ''; box.innerHTML = ''; box.className = 'picker'; }
+      return;
+    }
+    var m = metrics();
+    // Over a slot the bar above the list closes it. Where the list covers the whole deck it needs its
+    // own way out: a title row when there is room, a Cancel tile on the small slots.
+    var full = m.vertical || m.H < m.u * 52;
+    var small = m.H < m.u * 52;
+    var p = pickerHtml(view, full && small);
+    var mr = $('main').getBoundingClientRect(), r = el.getBoundingClientRect();
+    var head = el.querySelector('.ghead').getBoundingClientRect();
+    var left = 0, top = 0, width = mr.width, height = mr.height;
+    if (!full) {
+      top = head.bottom - mr.top + m.u * 0.9;
+      height = r.bottom - mr.top - top;
+    }
+    var rowsFit = Math.max(1, Math.floor((height - m.u * (full && !small ? 9.3 : 2)) / (m.u * 8.9)));
+    var cols = Math.max(3, Math.ceil(p.count / rowsFit));
+    var gridMax = Math.ceil(p.count / cols) * m.u * 13;
+    if (!full) {
+      width = Math.min(mr.width, Math.max(r.width, m.u * 26 * cols));
+      left = Math.max(0, Math.min(r.left - mr.left, mr.width - width));
+    }
+    var sig = p.html + '|' + [left, top, width, height, cols, full, small].join(',');
+    if (cache.picker === sig) return;
+    cache.picker = sig;
+    box.className = 'picker on' + (full ? ' full' : '') + (small ? ' small' : '') + (width / cols < m.u * 24 ? ' tight' : '');
+    box.style.cssText = 'left:' + left.toFixed(1) + 'px;top:' + top.toFixed(1) + 'px;width:' + width.toFixed(1) + 'px;height:' + height.toFixed(1) + 'px;--pc:' + cols + ';--pgh:' + gridMax.toFixed(0) + 'px';
+    box.innerHTML = p.html;
+  }
+
+  function closePicker() {
+    clearTimeout(pickTimer);
+    if (pickSlot < 0) return;
+    pickSlot = -1;
+    cache.groups = null;
+    renderDeck();
+  }
+
+  function openPicker(slot) {
+    if (pickSlot === slot) { closePicker(); return; }
+    pickSlot = slot;
+    clearTimeout(pickTimer);
+    pickTimer = setTimeout(closePicker, 25000);
+    cache.groups = null;
+    renderDeck();
+  }
+
+  /** Puts a block in the open slot. A block that is already in another slot trades places with it. */
+  function choose(id) {
+    var view = currentView();
+    var slot = pickSlot;
+    if (!view || slot < 0) return;
+    clearTimeout(pickTimer);
+    pickSlot = -1;
+    if (id === '@reset') {
+      delete picks[view.id];
+    } else {
+      var slots = slotsOf(view).slice();
+      var at = slots.indexOf(id);
+      if (at !== slot && blockExists(id) && view.pinned.indexOf(id) < 0) {
+        if (at >= 0) slots[at] = slots[slot];
+        slots[slot] = id;
+        picks[view.id] = { base: view.base, groups: slots };
+      }
+    }
+    userPickedAt = Date.now();
+    relayout(true);
+    // stay on the screen that holds the slot that was just changed
+    for (var i = 0; i < screens.length; i++) {
+      for (var j = 0; j < screens[i].length; j++) {
+        if (screens[i][j].slot === slot && i !== screenIdx) { screenIdx = i; cache.groups = null; cache.pager = null; renderDeck(); }
+      }
+    }
+    onLayout(layout());
+  }
+
+  function layout() {
+    var out = {};
+    for (var id in picks) out[id] = { base: picks[id].base, groups: picks[id].groups.slice() };
+    return out;
+  }
+
+  function setLayout(obj) {
+    var next = {};
+    if (obj && typeof obj === 'object') {
+      for (var id in obj) {
+        var p = obj[id];
+        if (!p || typeof p.base !== 'string' || !p.groups || typeof p.groups.length !== 'number') continue;
+        var list = [];
+        for (var i = 0; i < p.groups.length && i < 12; i++) list.push(String(p.groups[i]));
+        next[id] = { base: p.base, groups: list };
+      }
+    }
+    if (JSON.stringify(next) === JSON.stringify(picks)) return;
+    picks = next;
+    pickSlot = -1;
+    relayout(true);
+  }
+
+  function renderTabs() {
+    if (!deck) return;
+    var tabs = '';
+    for (var i = 0; i < deck.views.length; i++) {
+      var v = deck.views[i];
+      tabs += '<div class="vtab' + (v.id === viewId ? ' on' : '') + '" data-view="' + esc(v.id) + '"><span class="lg">' + esc(v.label) + '</span><span class="sm">' + esc(v.short) + '</span></div>';
+    }
+    tabs += '<div class="vtab vt-data' + (viewId === 'data' ? ' on' : '') + '" data-view="data"><span class="lg">Data</span><span class="sm">DATA</span></div>';
+    html('vtabs', tabs);
+  }
+
+  function renderDeck() {
+    if (!deck) return;
+    var app = $('app');
+    app.classList.toggle('view-data', viewId === 'data');
+    renderTabs();
+    if (viewId === 'data') {
+      screens = [];
+      pickSlot = -1;
+      html('pager', '');
+      $('pager').classList.remove('on');
+      html('groups', '');
+      placePicker();
+      return;
+    }
+    screens = computeScreens();
+    if (screenIdx >= screens.length) screenIdx = 0;
+    var pager = '';
+    if (screens.length > 1) {
+      for (var p = 0; p < screens.length; p++) {
+        var names = [];
+        for (var q = 0; q < screens[p].length; q++) {
+          if (screens[p][q].pinned) continue;
+          var id = screens[p][q].id;
+          names.push(id === 'feed' ? 'Feed' : blockLabel(id));
+        }
+        pager += '<div class="pg' + (p === screenIdx ? ' on' : '') + '" data-screen="' + p + '">' + esc(names.join(' + ')) + '</div>';
+      }
+    }
+    html('pager', pager);
+    $('pager').classList.toggle('on', screens.length > 1);
+    var out = '';
+    var scr = screens[screenIdx] || [];
+    for (var i = 0; i < scr.length; i++) out += groupHtml(scr[i]);
+    held = {};
+    cache.gfeed = infoHtml.feed;
+    cache['g-nav'] = infoHtml.nav; cache['g-ops'] = infoHtml.ops; cache['g-rig'] = infoHtml.rig;
+    html('groups', out);
+    placePicker();
+  }
+
+  /** Re-runs the layout when the slot size, the view or the pager row changed what fits. */
+  function relayout(force) {
+    if (!deck) return;
+    var m = metrics();
+    var sig = viewId + '|' + Math.round(m.W) + 'x' + Math.round(m.H) + '|' + m.u.toFixed(2) + '|' + (m.vertical ? 'v' : 'h');
+    if (!force && sig === layoutSig) return;
+    layoutSig = sig;
+    cache.groups = null; cache.pager = null; cache.vtabs = null; cache.picker = null;
+    renderDeck();
+    // Showing or hiding the pager row changes the height that was just measured.
+    var m2 = metrics();
+    var sig2 = viewId + '|' + Math.round(m2.W) + 'x' + Math.round(m2.H) + '|' + m2.u.toFixed(2) + '|' + (m2.vertical ? 'v' : 'h');
+    if (sig2 !== sig) { layoutSig = sig2; cache.groups = null; cache.pager = null; renderDeck(); }
+  }
+
+  function setView(id, byUser) {
+    if (!deck) return;
+    if (id !== 'data') {
+      var ok = false;
+      for (var i = 0; i < deck.views.length; i++) if (deck.views[i].id === id) { ok = true; lastDeckView[deck.views[i].context] = id; }
+      if (!ok) id = deck.views.length ? deck.views[0].id : 'data';
+    }
+    if (byUser) userPickedAt = Date.now();
+    if (id === viewId) { if (pickSlot >= 0) closePicker(); return; }
+    viewId = id;
+    screenIdx = 0;
+    pickSlot = -1;
+    relayout(true);
+  }
+
+  /** The view to show for a context. A ground vehicle falls back to the ship view when there is no Ground view. */
+  function viewFor(context) {
+    if (!deck) return '';
+    if (lastDeckView[context]) return lastDeckView[context];
+    for (var i = 0; i < deck.views.length; i++) if (deck.views[i].context === context) return deck.views[i].id;
+    return context === 'ground' ? viewFor('ship') : '';
+  }
+
+  function seatContext(S) {
+    if (!S.ship.inSeat) return 'foot';
+    return GROUND.test((S.ship.name || '') + ' ' + (S.ship.cls || '')) ? 'ground' : 'ship';
+  }
+
+  /* ---------- touch ---------- */
+  function release(el, key, cancelled) {
+    var h = held[key.id];
+    if (!h) return;
+    delete held[key.id];
+    el.classList.remove('down');
+    el.classList.remove('arming');
+    if (h.timer) {
+      clearTimeout(h.timer);
+      if (!h.fired && !cancelled) toast('Hold to confirm', key.label, 'warn');
+    }
+    if (h.passthrough) onKey(key, 'up');
+  }
+
+  function press(el, key) {
+    if (held[key.id]) return;
+    var h = held[key.id] = { fired: false, timer: 0, passthrough: false };
+    el.classList.add('down');
+    if (key.confirm) {
+      el.style.setProperty('--arm', '900ms');
+      // restart the fill transition
+      el.classList.remove('arming');
+      void el.offsetWidth;
+      el.classList.add('arming');
+      h.timer = setTimeout(function () {
+        h.fired = true; h.timer = 0;
+        el.classList.remove('arming');
+        onKey(key, 'tap');
+      }, 900);
+    } else if (key.mode === 'hold') {
+      h.passthrough = true;
+      onKey(key, 'down');
+    } else {
+      h.fired = true;
+      onKey(key, 'tap');
+    }
+  }
+
+  function wireDeck() {
+    var box = $('groups');
+    box.addEventListener('pointerdown', function (e) {
+      var sp = e.target.closest ? e.target.closest('.slotpick') : null;
+      if (sp) {
+        e.preventDefault();
+        openPicker(Number(sp.getAttribute('data-slot')));
+        return;
+      }
+      // With a block list open, a touch anywhere else only closes it. No key is pressed.
+      if (pickSlot >= 0) { e.preventDefault(); closePicker(); return; }
+      var el = e.target.closest ? e.target.closest('.key') : null;
+      if (!el) return;
+      e.preventDefault();
+      var key = findKey(el.getAttribute('data-key'));
+      if (!key) return;
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
+      press(el, key);
+    });
+    function up(e, cancelled) {
+      var el = e.target.closest ? e.target.closest('.key') : null;
+      if (!el) return;
+      var key = findKey(el.getAttribute('data-key'));
+      if (key) release(el, key, cancelled);
+    }
+    box.addEventListener('pointerup', function (e) { up(e, false); });
+    box.addEventListener('pointercancel', function (e) { up(e, true); });
+    box.addEventListener('lostpointercapture', function (e) { up(e, true); });
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    $('vtabs').addEventListener('pointerdown', function (e) {
+      var el = e.target.closest ? e.target.closest('.vtab') : null;
+      if (!el) return;
+      e.preventDefault();
+      setView(el.getAttribute('data-view'), true);
+    });
+    $('pager').addEventListener('pointerdown', function (e) {
+      var el = e.target.closest ? e.target.closest('.pg') : null;
+      if (!el) return;
+      e.preventDefault();
+      screenIdx = Number(el.getAttribute('data-screen')) || 0;
+      userPickedAt = Date.now();
+      pickSlot = -1;
+      cache.groups = null; cache.pager = null;
+      renderDeck();
+    });
+    var picker = $('picker');
+    if (picker) {
+      picker.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        var el = e.target.closest ? e.target.closest('.pk') : null;
+        if (el && el.getAttribute('data-block') === '@close') { closePicker(); return; }
+        if (el) { choose(el.getAttribute('data-block')); return; }
+        if (e.target.closest && e.target.closest('.pkx')) closePicker();
+      });
+      picker.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(function () { relayout(false); }).observe($('main'));
+    window.addEventListener('resize', function () { relayout(false); });
+  }
+
+  function keyResult(id, ok, message) {
+    var els = keyEls(id);
+    for (var i = 0; i < els.length; i++) {
+      els[i].classList.remove('sent'); els[i].classList.remove('fail');
+      void els[i].offsetWidth;
+      els[i].classList.add(ok ? 'sent' : 'fail');
+    }
+    var key = findKey(id);
+    text('decklast', (key ? key.label.toUpperCase() : '') + (ok ? ' SENT' : ' / ' + (message || 'FAILED').toUpperCase()));
+    cls('decklast', 'bad', !ok);
+  }
+
+  /* ---------- toast and pulses ---------- */
+  function toast(title, sub, tone) {
+    var el = $('toast');
+    if (!el) return;
+    $('toast-t').textContent = title;
+    $('toast-s').textContent = sub || '';
+    el.className = 'toast show' + (tone ? ' ' + tone : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = 'toast' + (tone ? ' ' + tone : ''); }, 3600);
+  }
+
+  function pulse(id) {
+    var el = $(id);
+    if (!el) return;
+    el.classList.remove('pulse');
+    void el.offsetWidth;
+    el.classList.add('pulse');
+  }
+
+  function fx(f) {
+    if (!f) return;
+    var app = $('app');
+    var big = f.tone === 'bad' || f.kind === 'contract' || f.kind === 'reward' || (f.kind === 'nav' && f.tone === 'good') || f.kind === 'party';
+    if (big) toast(f.title, f.text, f.tone === 'info' ? '' : f.tone);
+    if (f.tone === 'bad') { app.classList.remove('fx-bad'); void app.offsetWidth; app.classList.add('fx-bad'); }
+    else if (f.tone === 'good') { app.classList.remove('fx-good'); void app.offsetWidth; app.classList.add('fx-good'); }
+    if (f.kind === 'nav' && f.tone === 'good') VD.fx.flash();
+    var cell = { contract: 'c-ops', objective: 'c-ops', reward: 'c-ops', nav: 'c-loc', zone: 'c-loc', ship: 'c-ship',
+      crime: 'c-loc', medical: 'c-ship', party: 'c-ops', system: 'c-ship' };
+    var panel = { contract: 'p-ops', objective: 'p-ops', reward: 'p-ops', nav: 'p-nav', zone: 'p-nav', trade: 'p-sys',
+      shop: 'p-sys', crime: 'p-nav', party: 'p-ops' };
+    if (cell[f.kind]) pulse(cell[f.kind]);
+    if (panel[f.kind]) pulse(panel[f.kind]);
+  }
+
+  /* ---------- panels ---------- */
+  function meter(id, value, unit, lo, hi, hotAt) {
+    var el = $(id);
+    if (!el) return;
+    var ok = typeof value === 'number' && isFinite(value);
+    var sig = ok ? Math.round(value) + unit : 'na';
+    if (cache[id] === sig) return;
+    cache[id] = sig;
+    el.classList.toggle('na', !ok);
+    el.classList.toggle('hot', ok && hotAt !== null && value >= hotAt);
+    el.querySelector('.mv').textContent = ok ? Math.round(value) + unit : '--';
+    el.querySelector('.barfill').style.width = ok ? Math.max(0, Math.min(100, ((value - lo) / (hi - lo)) * 100)).toFixed(0) + '%' : '0%';
+  }
+  function num(v) { return typeof v === 'number' && isFinite(v); }
+  var SEP = '<span class="sep">/</span>';
+  function stat(label, value, tone) {
+    return '<div class="stat"><div class="k">' + label + '</div><div class="v mono' + (tone ? ' ' + tone : '') + '">' + esc(value) + '</div></div>';
+  }
+  function gauge(label, value, unit, lo, hi, hotAt) {
+    var ok = num(value);
+    var pct = ok ? Math.max(0, Math.min(100, ((value - lo) / (hi - lo)) * 100)).toFixed(0) : 0;
+    return '<div class="meter' + (ok ? '' : ' na') + (ok && hotAt !== null && value >= hotAt ? ' hot' : '') + '"><div class="mk">' + label + '</div><div class="mv mono">' +
+      (ok ? Math.round(value) + unit : '--') + '</div><div class="bar"><div class="barfill" style="width:' + pct + '%"></div></div></div>';
+  }
+
+  function render(S, env) {
+    var now = Date.now();
+    var ses = S.session;
+    var has = ses.start > 0;
+    var live = has && !ses.ended && env.log.live;
+    var end = live ? now : ses.last;
+    cls('app', 'is-standby', !has);
+    cls('app', 'no-deck', !env.settings.showDeck);
+    cls('app', 'no-binds', !env.settings.showBinds);
+    cls('app', 'motion-off', env.settings.motion === 'off');
+    var linkOn = env.link.state === 'on';
+    cls('app', 'link-off', !linkOn);
+
+    var wantPickers = env.settings.showPickers !== false;
+    cls('app', 'no-pick', !wantPickers);
+    if (wantPickers !== pickersOn) { pickersOn = wantPickers; pickSlot = -1; relayout(true); }
+
+    // which view
+    var ctx = seatContext(S);
+    if (deckShown !== env.settings.showDeck) {
+      deckShown = env.settings.showDeck;
+      if (!deckShown) setView('data', false);
+      else if (viewId === 'data') setView(viewFor(ctx) || viewFor('ship'), false);
+    }
+    if (deck && deckShown && has) {
+      var free = viewId !== 'data' && pickSlot < 0 && now - userPickedAt > 4000;
+      if (lastCtx === null) {
+        if (free) setView(viewFor(ctx) || viewId, false);
+      } else if (ctx !== lastCtx && env.settings.autoPage && free) {
+        // Taking or leaving a seat changes the view, unless the current one already suits it.
+        var v = currentView();
+        if (v && v.context !== ctx) setView(viewFor(ctx) || viewId, false);
+      }
+      lastCtx = ctx;
+    }
+    if (!has) lastCtx = null;
+
+    // ----- status bar: ship
+    var seatTxt = !has ? 'STANDBY' : ses.ended ? 'OFFLINE' : ses.loading ? 'LOADING' : S.status.incap ? 'DOWNED' : S.ship.inSeat ? 'AT THE HELM' : ses.inPU ? 'ON FOOT' : 'MENU';
+    var shipk = '<b>' + esc(seatTxt) + '</b>';
+    if (S.ship.name) shipk += SEP + esc(S.ship.maker || S.ship.makerFull || S.ship.mfr || '');
+    else if (ses.handle) shipk += SEP + esc(ses.handle);
+    if (S.status.incap) shipk = '<span class="bad">DOWNED</span>' + (S.ship.name ? SEP + esc(S.ship.maker || S.ship.mfr || '') : '');
+    else if (S.status.injuries.length) shipk += SEP + '<span class="warn">INJURED</span>';
+    html('shipk', shipk);
+    text('shipname', S.ship.name || (has ? (ses.inPU ? 'No ship yet' : 'Entering the verse') : 'Awaiting telemetry'));
+    cls('shipname', 'idle', !S.ship.name);
+
+    // ----- status bar: location
+    var lk = S.loc.system ? esc(S.loc.system) : 'POSITION';
+    if (S.loc.armistice === true) lk += SEP + '<span class="good">ARMISTICE</span>';
+    else if (S.loc.armistice === false) lk += SEP + '<span class="warn">WEAPONS FREE</span>';
+    if (S.loc.restricted) lk += SEP + '<span class="bad">RESTRICTED</span>';
+    if (S.status.crimeUps > 0) lk += SEP + '<span class="bad">CRIMESTAT +' + S.status.crimeUps + '</span>';
+    if (S.loc.commsDown) lk += SEP + '<span class="bad">COMMS DOWN</span>';
+    if (S.loc.jurisdiction) lk += SEP + esc(S.loc.jurisdiction);
+    if (S.loc.privateProp) lk += SEP + '<span class="warn">PRIVATE</span>';
+    html('lock', lk);
+    text('locname', S.loc.name || 'Unknown');
+    cls('locname', 'idle', !S.loc.name);
+
+    // ----- status bar: quantum route (only while it matters)
+    var qs = S.qt.state;
+    var justArrived = qs === 'arrived' && live && now - S.qt.arrivedAt < 90000;
+    cls('c-qt', 'on', (qs === 'plotted' && has) || justArrived);
+    cls('c-qt', 'plotted', qs === 'plotted' && live);
+    text('qtk', qs === 'plotted' ? 'QT ROUTE LOCKED ' + dur(end - S.qt.since) : 'QUANTUM ARRIVAL');
+    text('qtv', S.qt.destName || '--');
+
+    // ----- status bar: contract
+    var a = S.contract.active, o = S.contract.objective;
+    var ratio = 0;
+    if (a) {
+      html('opsk', '<b>CONTRACT</b>' + SEP + esc(a.name));
+      text('opsv', o ? (o.done ? 'Done: ' : '') + o.text : 'Waiting for an objective');
+      cls('opsv', 'done', !!(o && o.done));
+      cls('opsv', 'idle', !o);
+      ratio = o && o.need ? Math.max(0, Math.min(1, o.have / o.need)) : (o && o.done ? 1 : 0);
+    } else {
+      html('opsk', 'CONTRACTS' + SEP + '<span class="good">' + S.contract.completed + ' DONE</span>' + SEP +
+        (S.contract.failed ? '<span class="bad">' + S.contract.failed + ' FAILED</span>' : '0 FAILED'));
+      text('opsv', has ? 'No active contract' : 'Contracts and objectives appear here');
+      cls('opsv', 'done', false);
+      cls('opsv', 'idle', true);
+    }
+    cls('opsbar', 'hide', !(a && o && (o.need || o.done)));
+    var fill = $('opsfill');
+    if (fill && cache.opsfill !== ratio) { cache.opsfill = ratio; fill.style.width = (ratio * 100).toFixed(0) + '%'; }
+
+    // ----- status bar: rig and session
+    var r = env.rig;
+    var unit = r.tempUnit || '°';
+    var parts = [];
+    if (num(r.gpuTemp) || num(r.gpuLoad)) parts.push('GPU' + (num(r.gpuTemp) ? ' ' + Math.round(r.gpuTemp) + unit : '') + (num(r.gpuLoad) ? ' ' + Math.round(r.gpuLoad) + '%' : ''));
+    if (num(r.cpuTemp) || num(r.cpuLoad)) parts.push('CPU' + (num(r.cpuTemp) ? ' ' + Math.round(r.cpuTemp) + unit : '') + (num(r.cpuLoad) ? ' ' + Math.round(r.cpuLoad) + '%' : ''));
+    var hot = (num(r.gpuTemp) && r.gpuTemp >= 86) || (num(r.cpuTemp) && r.cpuTemp >= 92);
+    html('rigk', parts.length ? (hot ? '<span class="bad">' + esc(parts.join('  ')) + '</span>' : esc(parts.join('  '))) : 'RIG');
+    var fpsOk = num(r.fps) && r.fps > 0;
+    text('fps', fpsOk ? Math.round(r.fps) : '--');
+    text('dfps', fpsOk ? Math.round(r.fps) : '--');
+    var sessMs = has ? (end - ses.start) : 0;
+    text('sess', has ? dur(sessMs) : '--:--');
+    var d = new Date(now);
+    text('uee', (d.getFullYear() + 930) + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()));
+    text('clock', pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
+
+    var ld = $('dot-log'), kd = $('dot-link'), gd = $('dot-game');
+    if (ld) ld.className = 'dot ' + (env.log.live ? 'on' : env.log.state === 'watching' ? 'wait' : 'off');
+    if (kd) kd.className = 'dot ' + (linkOn ? 'on' : env.link.state === 'connecting' ? 'wait' : 'off');
+    if (gd) gd.className = 'dot ' + (!linkOn ? 'off' : env.game.focused ? 'on' : env.game.running ? 'wait' : 'off');
+
+    // ----- feed: OPS panel, feed group and ticker
+    var feed = '', tick = '';
+    if (S.feed.length) {
+      var newest = S.feed[0].ts + S.feed[0].title;
+      var fresh = topFeedKey && newest !== topFeedKey;
+      var count = Math.min(S.feed.length, 14);
+      for (var i = 0; i < count; i++) {
+        var f = S.feed[i];
+        feed += '<div class="fi ' + esc(f.tone) + (fresh && i === 0 ? ' new' : '') + '">' + icon(f.kind) + '<span class="ft mono">' + hhmm(f.ts) +
+          '</span><span class="fb"><b>' + esc(f.title) + '</b>' + (f.text ? '<span>' + esc(f.text) + '</span>' : '') + '</span></div>';
+        if (i < 8) tick += '<span class="tki ' + esc(f.tone) + (fresh && i === 0 ? ' new' : '') + '"><span class="tt mono">' + hhmm(f.ts) + '</span><b>' + esc(f.title) + '</b>' +
+          (f.text ? '<span>' + esc(f.text) + '</span>' : '') + '</span>';
+      }
+      topFeedKey = newest;
+    } else {
+      feed = '<div class="hint">' + esc(env.log.hint || 'Waiting for the game log.') + '</div>';
+      tick = '<span class="tki"><span>' + esc(has ? 'No events yet' : 'Waiting for Star Citizen. Events from the game log appear here.') + '</span></span>';
+    }
+    infoHtml.feed = feed;
+    html('feed', feed);
+    html('gfeed', feed);
+    html('tkfeed', tick);
+
+    // ----- telemetry panels
+    text('system', S.loc.system ? S.loc.system + ' SYSTEM' : 'NO FIX');
+    text('lockick', !has ? 'CURRENT POSITION' : ses.ended ? 'LAST KNOWN POSITION' : S.loc.kind === 'city' ? 'LANDING ZONE' : S.loc.kind === 'station' ? 'STATION' : S.loc.kind === 'outpost' ? 'SURFACE SITE' : 'CURRENT POSITION');
+    text('dlocname', S.loc.name || 'Unknown');
+    text('locsub', S.loc.name ? (S.loc.sub || S.loc.system || 'Deep space') : 'No position data yet');
+    var chips = '';
+    if (S.loc.armistice === true) chips += '<span class="chip good">Armistice</span>';
+    else if (S.loc.armistice === false) chips += '<span class="chip warn">Weapons free</span>';
+    if (S.loc.jurisdiction) chips += '<span class="chip">' + esc(S.loc.jurisdiction) + '</span>';
+    if (S.loc.commsDown) chips += '<span class="chip bad">Comm array down</span>';
+    else if (S.loc.monitored === false) chips += '<span class="chip mute">Unmonitored</span>';
+    else if (S.loc.monitored === true) chips += '<span class="chip mute">Monitored</span>';
+    if (S.loc.restricted) chips += '<span class="chip bad">Restricted area</span>';
+    if (S.loc.privateProp) chips += '<span class="chip warn">Private property</span>';
+    if (S.status.crimeUps > 0) chips += '<span class="chip bad">CrimeStat +' + S.status.crimeUps + '</span>';
+    if (S.status.incap) chips += '<span class="chip bad">Incapacitated</span>';
+    else if (S.status.injuries.length) chips += '<span class="chip warn">Injured x' + S.status.injuries.length + '</span>';
+    if (S.party.active) chips += '<span class="chip">Party ' + (S.party.members.length + 1) + '</span>';
+    if (!chips) chips = '<span class="chip mute">No zone data</span>';
+    html('zonechips', chips);
+
+    var stale = qs === 'arrived' && now - S.qt.arrivedAt > 15 * 60000 && live;
+    cls('route', 'plotted', qs === 'plotted');
+    cls('route', 'arrived', qs === 'arrived');
+    text('rtfrom', S.qt.from || (qs === 'idle' ? '--' : 'Open space'));
+    text('rtto', S.qt.destName || '--');
+    text('rtstate', qs === 'plotted' ? 'ROUTE LOCKED ' + dur(end - S.qt.since) : qs === 'arrived' ? (stale ? 'LAST JUMP' : 'ARRIVED') : 'NO ROUTE');
+    text('jumps', S.qt.jumps);
+    text('lochere', S.loc.since ? dur(end - S.loc.since) : '--:--');
+    text('deaths', S.status.deaths);
+
+    text('t-done', S.contract.completed);
+    text('t-fail', S.contract.failed);
+    cls('contract', 'live', !!a);
+    if (a) {
+      text('ckick', 'ACTIVE CONTRACT / ' + dur(end - a.ts));
+      text('cname', a.name);
+      text('cobj', o ? (o.done ? 'Done: ' : 'Objective: ') + o.text : 'Waiting for an objective');
+      cls('cobj', 'done', !!(o && o.done));
+      cls('cbarwrap', 'hide', !(o && (o.need || o.done)));
+      var bar = $('cbar');
+      if (bar && cache.cbar !== ratio) { cache.cbar = ratio; bar.style.width = (ratio * 100).toFixed(0) + '%'; }
+    } else {
+      text('ckick', S.contract.accepted ? 'NO ACTIVE CONTRACT / ' + S.contract.accepted + ' ACCEPTED' : 'NO ACTIVE CONTRACT');
+      text('cname', has ? 'Accept a contract and it will appear here' : 'Contracts, objectives and comms appear here');
+      text('cobj', '');
+      cls('cbarwrap', 'hide', true);
+    }
+
+    text('gamestate', env.game.running || env.rig.inGame ? 'STAR CITIZEN' : 'RIG');
+    var arc = $('fpsarc');
+    if (arc) {
+      var frac = fpsOk ? Math.min(1, r.fps / 144) : 0;
+      var sig = frac.toFixed(2) + (fpsOk && r.fps < 30 ? 'b' : fpsOk && r.fps < 50 ? 'w' : '');
+      if (cache.fpsarc !== sig) {
+        cache.fpsarc = sig;
+        arc.style.strokeDashoffset = (151 * (1 - frac)).toFixed(1);
+        arc.style.stroke = fpsOk && r.fps < 30 ? 'var(--bad)' : fpsOk && r.fps < 50 ? 'var(--warn)' : 'var(--accent)';
+      }
+    }
+    meter('m-gput', r.gpuTemp, unit, 30, 95, 86);
+    meter('m-gpul', r.gpuLoad, '%', 0, 100, null);
+    meter('m-cput', r.cpuTemp, unit, 30, 100, 92);
+    meter('m-cpul', r.cpuLoad, '%', 0, 100, null);
+    var inn = S.ledger.earned + S.ledger.received, out = S.ledger.spent + S.ledger.shop, net = inn - out;
+    text('net', (net > 0 ? '+' : '') + compact(net));
+    cls('net', 'pos', net > 0);
+    cls('net', 'neg', net < 0);
+    text('led-in', compact(inn));
+    text('led-out', compact(out));
+    text('tkled', inn || out ? 'aUEC ' + (net > 0 ? '+' : '') + compact(net) : '');
+    cls('tkled', 'pos', net > 0);
+    cls('tkled', 'neg', net < 0);
+    var buildTxt = ses.build ? 'SC ' + ses.build + ' ' + ses.channel + (ses.shard ? ' / ' + ses.shard : '') : 'aUEC FROM TRADE, SHOP AND TRANSFER REQUESTS';
+    text('build', buildTxt);
+
+    // ----- information blocks (the same data as the panels, sized for one slot)
+    var locKick = !has ? 'POSITION' : ses.ended ? 'LAST KNOWN' : S.loc.kind === 'city' ? 'LANDING ZONE' : S.loc.kind === 'station' ? 'STATION' : S.loc.kind === 'outpost' ? 'SURFACE SITE' : 'POSITION';
+    infoHtml.nav = '<div class="ib-k">' + locKick + (S.loc.system ? SEP + esc(S.loc.system) : '') + '</div>' +
+      '<div class="ib-hero' + (S.loc.name ? '' : ' idle') + '">' + esc(S.loc.name || 'Unknown') + '</div>' +
+      '<div class="ib-sub">' + esc(S.loc.name ? (S.loc.sub || S.loc.system || 'Deep space') : 'No position data yet') + '</div>' +
+      '<div class="chips">' + chips + '</div>' +
+      '<div class="ib-box' + (qs === 'plotted' ? ' hot' : '') + '"><div class="ib-k">' +
+      (qs === 'plotted' ? 'ROUTE LOCKED ' + dur(end - S.qt.since) : qs === 'arrived' ? (stale ? 'LAST JUMP' : 'ARRIVED') : 'NO ROUTE') + '</div>' +
+      '<div class="ib-rt"><span>' + esc(S.qt.from || (qs === 'idle' ? '--' : 'Open space')) + '</span>' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17"/><path d="M14 6l6 6-6 6"/></svg><b>' + esc(S.qt.destName || '--') + '</b></div></div>' +
+      '<div class="ib-stats">' + stat('QT JUMPS', S.qt.jumps) + stat('HERE', S.loc.since ? dur(end - S.loc.since) : '--:--') + stat('DEATHS', S.status.deaths) + '</div>';
+
+    var ob = '';
+    if (a) {
+      ob = '<div class="ib-box hot"><div class="ib-k">ACTIVE / ' + dur(end - a.ts) + '</div><div class="ib-name">' + esc(a.name) + '</div>' +
+        '<div class="ib-obj' + (o && o.done ? ' done' : '') + '">' + esc(o ? (o.done ? 'Done: ' : '') + o.text : 'Waiting for an objective') + '</div>' +
+        (o && (o.need || o.done) ? '<div class="bar"><div class="barfill" style="width:' + (ratio * 100).toFixed(0) + '%"></div></div>' : '') + '</div>';
+    } else {
+      ob = '<div class="ib-box"><div class="ib-k">NO ACTIVE CONTRACT</div><div class="ib-obj">' +
+        (has ? 'Accept a contract and it will appear here' : 'Contracts and objectives appear here') + '</div></div>';
+    }
+    infoHtml.ops = ob +
+      '<div class="ib-stats">' + stat('DONE', S.contract.completed, S.contract.completed ? 'good' : '') + stat('FAILED', S.contract.failed, S.contract.failed ? 'bad' : '') +
+      stat('ACCEPTED', S.contract.accepted || 0) + '</div>' +
+      '<div class="ib-box ib-ledger"><div class="ib-k">SESSION aUEC</div><div class="ib-net mono' + (net > 0 ? ' pos' : net < 0 ? ' neg' : '') + '">' + (net > 0 ? '+' : '') + compact(net) + '</div>' +
+      '<div class="ib-led"><span>IN <b class="mono good">' + compact(inn) + '</b></span><span>OUT <b class="mono bad">' + compact(out) + '</b></span></div></div>';
+
+    infoHtml.rig = '<div class="ib-fps' + (fpsOk && r.fps < 30 ? ' bad' : fpsOk && r.fps < 50 ? ' warn' : '') + '"><span class="mono">' + (fpsOk ? Math.round(r.fps) : '--') + '</span><small>FPS</small></div>' +
+      '<div class="ib-meters">' + gauge('GPU TEMP', r.gpuTemp, unit, 30, 95, 86) + gauge('GPU LOAD', r.gpuLoad, '%', 0, 100, null) +
+      gauge('CPU TEMP', r.cpuTemp, unit, 30, 100, 92) + gauge('CPU LOAD', r.cpuLoad, '%', 0, 100, null) + '</div>' +
+      '<div class="ib-stats">' + stat('SESSION', has ? dur(sessMs) : '--:--') + stat('CLOCK', pad2(d.getHours()) + ':' + pad2(d.getMinutes())) + '</div>' +
+      '<div class="ib-sub">' + esc(ses.build ? buildTxt : (env.game.running || env.rig.inGame ? 'Star Citizen' : 'Game not running')) + '</div>';
+    html('g-nav', infoHtml.nav);
+    html('g-ops', infoHtml.ops);
+    html('g-rig', infoHtml.rig);
+
+    // ----- ticker status
+    text('deckstatus', env.link.demo ? 'DEMO' : !linkOn ? (env.link.state === 'connecting' ? 'LINKING' : 'LINK OFFLINE / START VERSE DECK LINK') :
+      !env.game.running ? 'LINKED / GAME NOT RUNNING' : env.game.focused ? 'LINKED' : 'LINKED / GAME IN BACKGROUND');
+
+    // effects
+    var accent = env.settings.shipTheme && S.ship.color ? S.ship.color : env.settings.accent;
+    if (cache.accent !== accent) { cache.accent = accent; document.documentElement.style.setProperty('--accent', accent); }
+    VD.fx.set({ color: accent, seed: S.ship.cls || S.ship.name || 'standby', dim: !has || ses.ended, warp: qs === 'plotted' && live, motion: env.settings.motion });
+    relayout(false);
+  }
+
+  VD.ui = {
+    init: function (handlers) {
+      onKey = handlers.onKey || onKey;
+      onLayout = handlers.onLayout || onLayout;
+      wireDeck();
+    },
+    setDeck: function (d) {
+      deck = normalise(d);
+      var ok = viewId === 'data';
+      for (var i = 0; i < deck.views.length; i++) if (deck.views[i].id === viewId) ok = true;
+      if (!ok) viewId = deck.views.length ? deck.views[0].id : 'data';
+      lastDeckView = {};
+      pickSlot = -1;
+      relayout(true);
+    },
+    setLayout: setLayout,
+    layout: layout,
+    findKey: findKey,
+    setView: function (id) { setView(id, true); },
+    setScreen: function (n) { screenIdx = n; cache.groups = null; cache.pager = null; renderDeck(); },
+    render: render,
+    fx: fx,
+    toast: toast,
+    keyResult: keyResult
+  };
+})(globalThis.VD = globalThis.VD || {});

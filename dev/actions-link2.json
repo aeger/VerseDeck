@@ -1,0 +1,4 @@
+[
+ {"eval":"VD.ui.setView('flight'); 'second widget, fresh browser profile'"}, {"wait":300},
+ {"eval":"'layout from the companion: ' + [].map.call(document.querySelectorAll('#groups .grp'), function(e){return e.getAttribute('data-group')}).join(',') + ' | nav block: ' + (document.querySelector('#g-nav .ib-hero')||{}).textContent"}
+]

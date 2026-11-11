@@ -1,0 +1,1894 @@
+// Verse Deck Link - companion for the Verse Deck iCUE widget.
+//
+// What it does, and nothing more:
+//   * listens on localhost for the widget (WebSocket),
+//   * presses the keys the widget asks for, as ordinary keyboard/mouse input,
+//   * forwards the interesting lines of Star Citizen's Game.log to the widget.
+// It never reads or writes game memory. The only game files it touches are Game.log and
+// actionmaps.xml, which it reads. It writes actionmaps.xml in one case only: when you choose
+// "Set up missing keys" it adds key binds for deck keys the game ships without one, after saving a backup.
+//
+// Builds with the C# compiler that ships with Windows (.NET Framework 4.x), see build.ps1.
+
+using System;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Net;
+using System.Net.WebSockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using System.Xml;
+using Microsoft.Win32;
+
+[assembly: AssemblyTitle("Verse Deck Link")]
+[assembly: AssemblyProduct("Verse Deck Link")]
+[assembly: AssemblyVersion("1.2.0.0")]
+
+namespace VerseDeckLink
+{
+    static class App
+    {
+        public const string Version = "1.2.0";
+        public const string Name = "Verse Deck Link";
+        public static string DataDir;
+        public static bool DryRun;
+        public static Config Config;
+        public static Binds Binds;
+        public static Deck Deck;
+        public static LogTail Tail;
+        public static Server Server;
+        public static InputWorker Input;
+        public static GameWatch Game;
+        public static LayoutStore Layout = new LayoutStore();
+
+        public static JavaScriptSerializer Json()
+        {
+            JavaScriptSerializer s = new JavaScriptSerializer();
+            s.MaxJsonLength = int.MaxValue;
+            return s;
+        }
+
+        public static string Resource(string name)
+        {
+            using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+            {
+                if (s == null) return null;
+                using (StreamReader r = new StreamReader(s, Encoding.UTF8)) return r.ReadToEnd();
+            }
+        }
+
+        static readonly object logLock = new object();
+        public static void Log(string msg)
+        {
+            try
+            {
+                lock (logLock)
+                {
+                    string file = Path.Combine(DataDir, "link.log");
+                    FileInfo fi = new FileInfo(file);
+                    if (fi.Exists && fi.Length > 1024 * 1024) File.Delete(file);
+                    File.AppendAllText(file, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + msg + Environment.NewLine);
+                }
+            }
+            catch { }
+        }
+
+        [STAThread]
+        static int Main(string[] args)
+        {
+            bool noTray = false;
+            bool testMode = false;
+            bool setupBinds = false;
+            string data = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--no-tray") noTray = true;
+                else if (args[i] == "--dry-run") DryRun = true;
+                else if (args[i] == "--test-mode") testMode = true;
+                else if (args[i] == "--setup-binds") setupBinds = true;
+                else if (args[i] == "--data" && i + 1 < args.Length) data = args[++i];
+            }
+            DataDir = data ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VerseDeckLink");
+            Directory.CreateDirectory(DataDir);
+
+            if (setupBinds)
+            {
+                // One-shot mode: add the suggested keys and exit. Works next to a running copy.
+                Log("---- " + Name + " " + Version + " key setup");
+                Config = Config.Load();
+                Binds = new Binds();
+                Deck = new Deck();
+                Game = new GameWatch();
+                Binds.Reload();
+                Deck.Reload();
+                string report = BindSetup.Apply();
+                Log("key setup: " + report.Replace("\n", " | "));
+                Console.WriteLine(report);
+                return BindSetup.LastOk ? 0 : 3;
+            }
+
+            bool first;
+            Mutex mutex = new Mutex(true, "VerseDeckLink.Singleton." + DataDir.ToLowerInvariant().GetHashCode(), out first);
+            if (!first)
+            {
+                if (!noTray) MessageBox.Show(Name + " is already running. Look for its icon in the system tray.", Name);
+                return 1;
+            }
+
+            Log("---- " + Name + " " + Version + " starting" + (DryRun ? " (dry run)" : ""));
+            Config = Config.Load();
+            if (testMode) Config.TestMode = true;
+            Binds = new Binds();
+            Deck = new Deck();
+            Game = new GameWatch();
+            Input = new InputWorker();
+            Tail = new LogTail();
+            Server = new Server();
+
+            Binds.Reload();
+            Deck.Reload();
+            Layout.Load();
+            string error = Server.Start();
+            if (error != null)
+            {
+                Log("server failed: " + error);
+                if (!noTray) MessageBox.Show("Could not listen on port " + Config.Port + ".\n\n" + error, Name);
+                return 2;
+            }
+            Input.Start();
+            Housekeeping.Start();
+
+            if (noTray)
+            {
+                Thread.Sleep(Timeout.Infinite);
+            }
+            else
+            {
+                Application.EnableVisualStyles();
+                Application.Run(new Tray());
+            }
+            Input.ReleaseAll();
+            GC.KeepAlive(mutex);
+            return 0;
+        }
+    }
+
+    // ------------------------------------------------------------------ config
+    class Config
+    {
+        public int Port = 47823;
+        public string GameFolder = @"C:\Program Files\Roberts Space Industries\StarCitizen\LIVE";
+        public bool RequireGameFocus = true;
+        public bool RefocusGame = true;
+        public bool TestMode = false;
+        public int TapMs = 60;
+
+        static string FilePath { get { return Path.Combine(App.DataDir, "config.json"); } }
+
+        public static Config Load()
+        {
+            Config c = new Config();
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    Dictionary<string, object> d = App.Json().Deserialize<Dictionary<string, object>>(File.ReadAllText(FilePath));
+                    if (d.ContainsKey("port")) c.Port = Convert.ToInt32(d["port"]);
+                    if (d.ContainsKey("gameFolder")) c.GameFolder = Convert.ToString(d["gameFolder"]);
+                    if (d.ContainsKey("requireGameFocus")) c.RequireGameFocus = Convert.ToBoolean(d["requireGameFocus"]);
+                    if (d.ContainsKey("refocusGame")) c.RefocusGame = Convert.ToBoolean(d["refocusGame"]);
+                    if (d.ContainsKey("tapMs")) c.TapMs = Math.Max(20, Math.Min(500, Convert.ToInt32(d["tapMs"])));
+                }
+                else c.Save();
+            }
+            catch (Exception e) { App.Log("config: " + e.Message); }
+            return c;
+        }
+
+        public void Save()
+        {
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("{");
+                sb.AppendLine("  \"port\": " + Port + ",");
+                sb.AppendLine("  \"gameFolder\": " + App.Json().Serialize(GameFolder) + ",");
+                sb.AppendLine("  \"requireGameFocus\": " + (RequireGameFocus ? "true" : "false") + ",");
+                sb.AppendLine("  \"refocusGame\": " + (RefocusGame ? "true" : "false") + ",");
+                sb.AppendLine("  \"tapMs\": " + TapMs);
+                sb.AppendLine("}");
+                File.WriteAllText(FilePath, sb.ToString());
+            }
+            catch (Exception e) { App.Log("config save: " + e.Message); }
+        }
+    }
+
+    // ------------------------------------------------------------------ native input
+    static class Native
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+        [StructLayout(LayoutKind.Sequential)]
+        public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+        [StructLayout(LayoutKind.Explicit)]
+        public struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+        [StructLayout(LayoutKind.Sequential)]
+        public struct INPUT { public uint type; public InputUnion U; }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("user32.dll")]
+        public static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        public static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        public static extern bool ShowWindow(IntPtr hWnd, int cmd);
+        [DllImport("kernel32.dll")]
+        public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll")]
+        public static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
+
+        public const uint KEYUP = 0x0002, SCANCODE = 0x0008, EXTENDED = 0x0001;
+        public const uint M_LEFTDOWN = 0x0002, M_LEFTUP = 0x0004, M_RIGHTDOWN = 0x0008, M_RIGHTUP = 0x0010,
+            M_MIDDLEDOWN = 0x0020, M_MIDDLEUP = 0x0040, M_XDOWN = 0x0080, M_XUP = 0x0100, M_WHEEL = 0x0800;
+    }
+
+    /// <summary>One key or mouse button as Star Citizen names it ("ralt", "f5", "mouse1").</summary>
+    class KeyDef
+    {
+        public string Name;
+        public ushort Scan;
+        public bool Extended;
+        public int Mouse; // 0 = keyboard, 1..5 = buttons, 6 = wheel up, 7 = wheel down
+        public bool Modifier;
+    }
+
+    static class Keys2
+    {
+        static readonly Dictionary<string, KeyDef> map = new Dictionary<string, KeyDef>(StringComparer.OrdinalIgnoreCase);
+
+        static void K(string name, ushort scan, bool ext, bool mod)
+        {
+            KeyDef d = new KeyDef(); d.Name = name; d.Scan = scan; d.Extended = ext; d.Modifier = mod; map[name] = d;
+        }
+        static void M(string name, int button)
+        {
+            KeyDef d = new KeyDef(); d.Name = name; d.Mouse = button; map[name] = d;
+        }
+
+        static Keys2()
+        {
+            string row1 = "1234567890";
+            for (int i = 0; i < row1.Length; i++) K(row1[i].ToString(), (ushort)(0x02 + i), false, false);
+            string[] rows = { "qwertyuiop", "asdfghjkl", "zxcvbnm" };
+            ushort[] start = { 0x10, 0x1E, 0x2C };
+            for (int r = 0; r < rows.Length; r++)
+                for (int i = 0; i < rows[r].Length; i++) K(rows[r][i].ToString(), (ushort)(start[r] + i), false, false);
+            for (int f = 1; f <= 10; f++) K("f" + f, (ushort)(0x3A + f), false, false);
+            K("f11", 0x57, false, false); K("f12", 0x58, false, false);
+            K("escape", 0x01, false, false); K("esc", 0x01, false, false);
+            K("minus", 0x0C, false, false); K("equals", 0x0D, false, false); K("backspace", 0x0E, false, false);
+            K("tab", 0x0F, false, false); K("lbracket", 0x1A, false, false); K("rbracket", 0x1B, false, false);
+            K("[", 0x1A, false, false); K("]", 0x1B, false, false);
+            K("enter", 0x1C, false, false); K("return", 0x1C, false, false);
+            K("semicolon", 0x27, false, false); K("apostrophe", 0x28, false, false); K("tilde", 0x29, false, false);
+            K("grave", 0x29, false, false); K("backslash", 0x2B, false, false); K("comma", 0x33, false, false);
+            K("period", 0x34, false, false); K("slash", 0x35, false, false); K("space", 0x39, false, false);
+            K("capslock", 0x3A, false, false);
+            K("lctrl", 0x1D, false, true); K("rctrl", 0x1D, true, true);
+            K("lshift", 0x2A, false, true); K("rshift", 0x36, false, true);
+            K("lalt", 0x38, false, true); K("ralt", 0x38, true, true);
+            K("up", 0x48, true, false); K("down", 0x50, true, false); K("left", 0x4B, true, false); K("right", 0x4D, true, false);
+            K("insert", 0x52, true, false); K("delete", 0x53, true, false); K("home", 0x47, true, false); K("end", 0x4F, true, false);
+            K("pgup", 0x49, true, false); K("pgdn", 0x51, true, false); K("pgdown", 0x51, true, false);
+            ushort[] np = { 0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49 };
+            for (int i = 0; i < 10; i++) K("np_" + i, np[i], false, false);
+            K("np_add", 0x4E, false, false); K("np_subtract", 0x4A, false, false); K("np_multiply", 0x37, false, false);
+            K("np_divide", 0x35, true, false); K("np_period", 0x53, false, false); K("np_enter", 0x1C, true, false);
+            M("mouse1", 1); M("mouse2", 2); M("mouse3", 3); M("mouse4", 4); M("mouse5", 5);
+            M("mwheel_up", 6); M("mwheel_down", 7);
+        }
+
+        public static KeyDef Find(string name)
+        {
+            KeyDef d;
+            return map.TryGetValue(name.Trim(), out d) ? d : null;
+        }
+
+        /// <summary>"ralt+r" -> ordered key list, modifiers first. Null when any token is unknown.</summary>
+        public static List<KeyDef> Combo(string combo)
+        {
+            if (string.IsNullOrWhiteSpace(combo)) return null;
+            List<KeyDef> mods = new List<KeyDef>();
+            List<KeyDef> rest = new List<KeyDef>();
+            foreach (string part in combo.Split('+'))
+            {
+                string token = part.Trim();
+                if (token.Length == 0) continue;
+                KeyDef d = Find(token);
+                if (d == null) return null;
+                if (d.Modifier) mods.Add(d); else rest.Add(d);
+            }
+            mods.AddRange(rest);
+            return mods.Count == 0 ? null : mods;
+        }
+
+        public static void Send(KeyDef k, bool down)
+        {
+            if (k.Mouse >= 6 && !down) return; // wheel has no release
+            App.Log((App.DryRun ? "[dry] " : "") + (down ? "down " : "up   ") + k.Name);
+            if (App.DryRun) return;
+            Native.INPUT[] input = new Native.INPUT[1];
+            if (k.Mouse > 0)
+            {
+                input[0].type = 0;
+                uint flags; uint data = 0;
+                switch (k.Mouse)
+                {
+                    case 1: flags = down ? Native.M_LEFTDOWN : Native.M_LEFTUP; break;
+                    case 2: flags = down ? Native.M_RIGHTDOWN : Native.M_RIGHTUP; break;
+                    case 3: flags = down ? Native.M_MIDDLEDOWN : Native.M_MIDDLEUP; break;
+                    case 4: flags = down ? Native.M_XDOWN : Native.M_XUP; data = 1; break;
+                    case 5: flags = down ? Native.M_XDOWN : Native.M_XUP; data = 2; break;
+                    case 6: flags = Native.M_WHEEL; data = 120; break;
+                    default: flags = Native.M_WHEEL; data = unchecked((uint)-120); break;
+                }
+                input[0].U.mi.dwFlags = flags;
+                input[0].U.mi.mouseData = data;
+            }
+            else
+            {
+                input[0].type = 1;
+                input[0].U.ki.wScan = k.Scan;
+                input[0].U.ki.dwFlags = Native.SCANCODE | (k.Extended ? Native.EXTENDED : 0) | (down ? 0 : Native.KEYUP);
+            }
+            Native.SendInput(1, input, Marshal.SizeOf(typeof(Native.INPUT)));
+        }
+    }
+
+    // ------------------------------------------------------------------ keybinds
+    class Binds
+    {
+        Dictionary<string, string> defaults = new Dictionary<string, string>();
+        Dictionary<string, string> overrides = new Dictionary<string, string>();
+        DateTime stamp = DateTime.MinValue;
+        string loadedFrom = "";
+        public int OverrideCount { get { return overrides.Count; } }
+
+        public Binds()
+        {
+            try
+            {
+                Dictionary<string, object> d = App.Json().Deserialize<Dictionary<string, object>>(App.Resource("sc-defaults.json"));
+                foreach (KeyValuePair<string, object> kv in d) defaults[kv.Key] = Convert.ToString(kv.Value);
+            }
+            catch (Exception e) { App.Log("defaults: " + e.Message); }
+        }
+
+        public static string ActionMapsPath()
+        {
+            return Path.Combine(App.Config.GameFolder, @"user\client\0\Profiles\default\actionmaps.xml");
+        }
+
+        /// <summary>True when the player's rebind file changed since the last load.</summary>
+        public bool Changed()
+        {
+            string p = ActionMapsPath();
+            DateTime t = File.Exists(p) ? File.GetLastWriteTimeUtc(p) : DateTime.MinValue;
+            return t != stamp || p != loadedFrom;
+        }
+
+        public void Reload()
+        {
+            Dictionary<string, string> found = new Dictionary<string, string>();
+            string p = ActionMapsPath();
+            loadedFrom = p;
+            stamp = File.Exists(p) ? File.GetLastWriteTimeUtc(p) : DateTime.MinValue;
+            try
+            {
+                if (File.Exists(p))
+                {
+                    XmlDocument doc = new XmlDocument();
+                    using (FileStream fs = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) doc.Load(fs);
+                    foreach (XmlNode action in doc.SelectNodes("//action"))
+                    {
+                        XmlAttribute nameAttr = action.Attributes["name"];
+                        if (nameAttr == null) continue;
+                        string best = null;
+                        foreach (XmlNode rb in action.SelectNodes("rebind"))
+                        {
+                            XmlAttribute inp = rb.Attributes["input"];
+                            if (inp == null) continue;
+                            string v = inp.Value;
+                            Match m = Regex.Match(v, @"^(kb|mo)\d+_(.*)$");
+                            if (!m.Success) continue;
+                            string keys = m.Groups[2].Value.Trim();
+                            if (m.Groups[1].Value == "kb") { best = keys; break; }
+                            if (best == null) best = keys;
+                        }
+                        if (best != null) found[nameAttr.Value] = best; // empty string means the player unbound it
+                    }
+                }
+            }
+            catch (Exception e) { App.Log("actionmaps: " + e.Message); }
+            overrides = found;
+            App.Log("keybinds: " + defaults.Count + " defaults, " + overrides.Count + " rebinds from " + p);
+        }
+
+        /// <summary>Effective key combo for a deck key. Empty string when the player unbound the action.</summary>
+        static string Norm(string combo)
+        {
+            List<string> parts = new List<string>();
+            foreach (string p in (combo ?? "").ToLowerInvariant().Split('+')) { string t = p.Trim(); if (t.Length > 0) parts.Add(t); }
+            parts.Sort(StringComparer.Ordinal);
+            return string.Join("+", parts.ToArray());
+        }
+
+        /// <summary>Every key combo in use: the game defaults plus the player's own rebinds.</summary>
+        public HashSet<string> UsedCombos()
+        {
+            HashSet<string> used = new HashSet<string>();
+            foreach (KeyValuePair<string, string> kv in defaults) if (!overrides.ContainsKey(kv.Key)) used.Add(Norm(kv.Value));
+            foreach (KeyValuePair<string, string> kv in overrides) if (kv.Value.Length > 0) used.Add(Norm(kv.Value));
+            used.Remove("");
+            return used;
+        }
+
+        public static string Normalise(string combo) { return Norm(combo); }
+
+        public string Resolve(string scAction, string deckKeys)
+        {
+            string v;
+            if (!string.IsNullOrEmpty(scAction) && overrides.TryGetValue(scAction, out v)) return v;
+            if (!string.IsNullOrEmpty(deckKeys)) return deckKeys;
+            if (!string.IsNullOrEmpty(scAction) && defaults.TryGetValue(scAction, out v)) return v;
+            return "";
+        }
+    }
+
+    // ------------------------------------------------------------------ deck
+    class DeckKey
+    {
+        public string Label = "", Map = "", Suggest = "";
+        public string Id, Sc, Keys, Mode, Bind;
+        public int HoldMs;
+        public ArrayList Seq;
+    }
+
+    class Deck
+    {
+        Dictionary<string, DeckKey> keys = new Dictionary<string, DeckKey>();
+        Dictionary<string, object> raw;
+        DateTime stamp = DateTime.MinValue;
+        public string LastError = "";
+
+        public static string FilePath { get { return Path.Combine(App.DataDir, "deck.json"); } }
+
+        public bool Changed()
+        {
+            return File.Exists(FilePath) && File.GetLastWriteTimeUtc(FilePath) != stamp;
+        }
+
+        public void Reload()
+        {
+            string text = null;
+            try
+            {
+                if (!File.Exists(FilePath)) File.WriteAllText(FilePath, App.Resource("deck.default.json"));
+                text = File.ReadAllText(FilePath);
+                text = Migrate(text);
+                stamp = File.GetLastWriteTimeUtc(FilePath);
+                Parse(text);
+                LastError = "";
+            }
+            catch (Exception e)
+            {
+                LastError = e.Message;
+                App.Log("deck.json is not valid (" + e.Message + "), using the built-in deck");
+                try { Parse(App.Resource("deck.default.json")); } catch (Exception e2) { App.Log("built-in deck: " + e2.Message); }
+            }
+        }
+
+        static int VersionOf(string text)
+        {
+            try
+            {
+                Dictionary<string, object> d = App.Json().Deserialize<Dictionary<string, object>>(text);
+                return d != null && d.ContainsKey("version") ? Convert.ToInt32(d["version"]) : 1;
+            }
+            catch { return -1; }
+        }
+
+        /// <summary>A deck.json written by an older release is kept as a backup and replaced by the new layout.</summary>
+        string Migrate(string text)
+        {
+            string builtIn = App.Resource("deck.default.json");
+            int have = VersionOf(text), want = VersionOf(builtIn);
+            if (have < 0 || have >= want) return text;
+            string backup = Path.Combine(App.DataDir, "deck.v" + have + ".backup.json");
+            if (!File.Exists(backup)) File.Copy(FilePath, backup);
+            File.WriteAllText(FilePath, builtIn);
+            App.Log("deck.json was version " + have + ". Saved it as " + backup + " and installed the version " + want + " layout");
+            return builtIn;
+        }
+
+        void Parse(string text)
+        {
+            Dictionary<string, object> d = App.Json().Deserialize<Dictionary<string, object>>(text);
+            Dictionary<string, DeckKey> found = new Dictionary<string, DeckKey>();
+            ArrayList pages = (d.ContainsKey("groups") ? d["groups"] : d.ContainsKey("pages") ? d["pages"] : null) as ArrayList;
+            if (pages == null) throw new Exception("\"groups\" is missing");
+            foreach (object po in pages)
+            {
+                Dictionary<string, object> page = (Dictionary<string, object>)po;
+                foreach (object ko in (ArrayList)page["keys"])
+                {
+                    Dictionary<string, object> k = (Dictionary<string, object>)ko;
+                    DeckKey key = new DeckKey();
+                    key.Id = Convert.ToString(k["id"]);
+                    key.Sc = k.ContainsKey("sc") ? Convert.ToString(k["sc"]) : "";
+                    key.Keys = k.ContainsKey("keys") ? Convert.ToString(k["keys"]) : "";
+                    key.Mode = k.ContainsKey("mode") ? Convert.ToString(k["mode"]) : "tap";
+                    key.HoldMs = k.ContainsKey("holdMs") ? Convert.ToInt32(k["holdMs"]) : 0;
+                    key.Seq = k.ContainsKey("seq") ? k["seq"] as ArrayList : null;
+                    key.Label = k.ContainsKey("label") ? Convert.ToString(k["label"]) : key.Id;
+                    key.Map = k.ContainsKey("map") ? Convert.ToString(k["map"]) : "";
+                    key.Suggest = k.ContainsKey("suggest") ? Convert.ToString(k["suggest"]) : "";
+                    key.Bind = key.Seq != null ? "" : App.Binds.Resolve(key.Sc, key.Keys);
+                    k["bind"] = key.Bind;
+                    found[key.Id] = key;
+                }
+            }
+            keys = found;
+            raw = d;
+            App.Log("deck: " + pages.Count + " groups, " + keys.Count + " keys");
+        }
+
+        public DeckKey Find(string id)
+        {
+            DeckKey k;
+            return id != null && keys.TryGetValue(id, out k) ? k : null;
+        }
+
+        public object ForWidget() { return raw; }
+
+        public List<DeckKey> All() { return new List<DeckKey>(keys.Values); }
+    }
+
+    // ------------------------------------------------------------------ slot layout
+    /// <summary>
+    /// Which block the user put in each slot of each view. The widget owns the meaning; this only
+    /// keeps it in layout.json so it survives restarts and is the same on every widget instance.
+    /// </summary>
+    class LayoutStore
+    {
+        readonly object gate = new object();
+        Dictionary<string, object> current = new Dictionary<string, object>();
+
+        public static string FilePath { get { return Path.Combine(App.DataDir, "layout.json"); } }
+
+        public object ForWidget() { lock (gate) return current; }
+
+        public void Load()
+        {
+            try
+            {
+                if (!File.Exists(FilePath)) return;
+                Dictionary<string, object> clean = Clean(App.Json().Deserialize<Dictionary<string, object>>(File.ReadAllText(FilePath)));
+                if (clean != null) lock (gate) current = clean;
+            }
+            catch (Exception e) { App.Log("layout.json: " + e.Message); }
+        }
+
+        /// <summary>Takes a layout from a widget. False when it is not a layout.</summary>
+        public bool Set(object value)
+        {
+            Dictionary<string, object> clean = Clean(value as Dictionary<string, object>);
+            if (clean == null) return false;
+            lock (gate)
+            {
+                current = clean;
+                try { File.WriteAllText(FilePath, App.Json().Serialize(clean)); }
+                catch (Exception e) { App.Log("layout.json: " + e.Message); }
+            }
+            return true;
+        }
+
+        static bool Name(string v, int max)
+        {
+            return v != null && v.Length > 0 && v.Length <= max && Regex.IsMatch(v, "^[A-Za-z0-9_., -]+$");
+        }
+
+        /// <summary>Keeps only { view: { base: "a,b", groups: ["a","b"] } } with short, plain names.</summary>
+        static Dictionary<string, object> Clean(Dictionary<string, object> raw)
+        {
+            if (raw == null) return null;
+            Dictionary<string, object> clean = new Dictionary<string, object>();
+            foreach (KeyValuePair<string, object> kv in raw)
+            {
+                if (clean.Count >= 24 || !Name(kv.Key, 40)) continue;
+                Dictionary<string, object> v = kv.Value as Dictionary<string, object>;
+                if (v == null || !v.ContainsKey("base") || !v.ContainsKey("groups")) continue;
+                string b = Convert.ToString(v["base"]);
+                ArrayList groups = v["groups"] as ArrayList;
+                if (!Name(b, 400) || groups == null || groups.Count == 0 || groups.Count > 12) continue;
+                List<string> ids = new List<string>();
+                foreach (object g in groups) { string id = Convert.ToString(g); if (Name(id, 40)) ids.Add(id); }
+                if (ids.Count != groups.Count) continue;
+                Dictionary<string, object> entry = new Dictionary<string, object>();
+                entry["base"] = b;
+                entry["groups"] = ids;
+                clean[kv.Key] = entry;
+            }
+            return clean;
+        }
+    }
+
+    // ------------------------------------------------------------------ key setup
+    /// <summary>
+    /// Some actions (emotes, MFD views, shield faces...) have no key in the game's defaults, so the deck cannot press them.
+    /// For every deck key that names an action map and a suggested combo, this adds
+    /// &lt;rebind input="kb1_..."/&gt; to actionmaps.xml, exactly as the in-game keybinding screen would.
+    /// It only adds: an action that already has a keyboard bind is left alone, and a combo that is
+    /// already used by anything else is skipped. The file is backed up first.
+    /// </summary>
+    static class BindSetup
+    {
+        public static bool LastOk;
+
+        public class Item { public DeckKey Key; public string Combo; }
+
+        /// <summary>Deck keys that still need a key, with the combo each would get.</summary>
+        public static List<Item> Plan(out List<string> skipped)
+        {
+            skipped = new List<string>();
+            List<Item> plan = new List<Item>();
+            HashSet<string> used = App.Binds.UsedCombos();
+            List<DeckKey> wanting = new List<DeckKey>();
+            foreach (DeckKey k in App.Deck.All())
+            {
+                if (k.Seq != null || k.Sc.Length == 0 || k.Map.Length == 0 || k.Suggest.Length == 0) continue;
+                if (!string.IsNullOrEmpty(k.Bind)) continue;
+                wanting.Add(k);
+            }
+            wanting.Sort(delegate (DeckKey a, DeckKey b) { return string.CompareOrdinal(a.Id, b.Id); });
+            // Two deck keys for the same action share one bind.
+            HashSet<string> actions = new HashSet<string>();
+            List<DeckKey> unique = new List<DeckKey>();
+            foreach (DeckKey k in wanting) if (actions.Add(k.Map + "|" + k.Sc)) unique.Add(k);
+            wanting = unique;
+            // Keys whose suggested combo is taken get the first free one from this pool instead.
+            // Numpad digits and the navigation keys only: their plain binds are harmless in a cockpit.
+            HashSet<string> wanted = new HashSet<string>();
+            foreach (DeckKey k in wanting) wanted.Add(Binds.Normalise(k.Suggest));
+            List<string> pool = new List<string>();
+            foreach (string mod in new string[] { "rctrl", "ralt", "lalt" })
+                foreach (string num in new string[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" })
+                    pool.Add(mod + "+np_" + num);
+            foreach (string mod in new string[] { "rctrl", "ralt", "lalt" })
+                foreach (string nav in new string[] { "insert", "home", "pgup", "end", "pgdn" })
+                    pool.Add(mod + "+" + nav);
+            pool.Add("rctrl+delete"); pool.Add("ralt+delete");
+            foreach (DeckKey k in wanting)
+            {
+                if (Keys2.Combo(k.Suggest) != null && used.Contains(Binds.Normalise(k.Suggest)))
+                {
+                    foreach (string spare in pool)
+                    {
+                        string n = Binds.Normalise(spare);
+                        if (used.Contains(n) || wanted.Contains(n)) continue;
+                        k.Suggest = spare; wanted.Add(n);
+                        break;
+                    }
+                }
+                string norm = Binds.Normalise(k.Suggest);
+                if (Keys2.Combo(k.Suggest) == null) { skipped.Add(k.Label + " (" + k.Suggest + " is not a key name)"); continue; }
+                if (used.Contains(norm)) { skipped.Add(k.Label + " (" + k.Suggest + " is already used)"); continue; }
+                used.Add(norm);
+                Item it = new Item(); it.Key = k; it.Combo = k.Suggest.Trim().ToLowerInvariant();
+                plan.Add(it);
+            }
+            plan.Sort(delegate (Item a, Item b) { return string.CompareOrdinal(a.Key.Id, b.Key.Id); });
+            return plan;
+        }
+
+        public static string Apply()
+        {
+            LastOk = false;
+            List<string> skipped;
+            List<Item> plan = Plan(out skipped);
+            if (plan.Count == 0)
+            {
+                LastOk = true;
+                return skipped.Count == 0 ? "Nothing to do. Every deck key already has a key."
+                    : "No keys were added.\nSkipped: " + string.Join(", ", skipped.ToArray());
+            }
+            App.Game.Refresh();
+            if (App.Game.Running) return "Star Citizen is running. Close the game first: it only reads keybinds at startup and saves its own copy when it exits.";
+            string file = Binds.ActionMapsPath();
+            if (!File.Exists(file)) return "Keybind file not found:\n" + file + "\nStart Star Citizen once, change any keybind, exit, then try again.";
+            try
+            {
+                XmlDocument doc = new XmlDocument();
+                doc.Load(file);
+                XmlNode profile = doc.SelectSingleNode("/ActionMaps/ActionProfiles[@profileName='default']") ?? doc.SelectSingleNode("/ActionMaps/ActionProfiles");
+                if (profile == null) return "The keybind file has an unexpected layout, so it was left alone:\n" + file;
+
+                List<string> added = new List<string>();
+                foreach (Item it in plan)
+                {
+                    XmlElement map = null;
+                    foreach (XmlNode n in profile.SelectNodes("actionmap"))
+                        if (n.Attributes["name"] != null && n.Attributes["name"].Value == it.Key.Map) { map = (XmlElement)n; break; }
+                    if (map == null)
+                    {
+                        map = doc.CreateElement("actionmap");
+                        map.SetAttribute("name", it.Key.Map);
+                        profile.AppendChild(map);
+                    }
+                    XmlElement action = null;
+                    foreach (XmlNode n in map.SelectNodes("action"))
+                        if (n.Attributes["name"] != null && n.Attributes["name"].Value == it.Key.Sc) { action = (XmlElement)n; break; }
+                    if (action == null)
+                    {
+                        action = doc.CreateElement("action");
+                        action.SetAttribute("name", it.Key.Sc);
+                        map.AppendChild(action);
+                    }
+                    bool hasKeyboard = false;
+                    foreach (XmlNode n in action.SelectNodes("rebind"))
+                    {
+                        XmlAttribute input = n.Attributes["input"];
+                        if (input != null && Regex.IsMatch(input.Value, "^kb\\d+_\\s*\\S")) hasKeyboard = true;
+                    }
+                    if (hasKeyboard) continue;
+                    // an emptied keyboard slot ("kb1_ ") is replaced instead of duplicated
+                    foreach (XmlNode n in action.SelectNodes("rebind"))
+                    {
+                        XmlAttribute input = n.Attributes["input"];
+                        if (input != null && Regex.IsMatch(input.Value, "^kb\\d+_\\s*$")) action.RemoveChild(n);
+                    }
+                    XmlElement rebind = doc.CreateElement("rebind");
+                    rebind.SetAttribute("input", "kb1_" + it.Combo);
+                    action.AppendChild(rebind);
+                    added.Add(it.Key.Label + " = " + it.Combo);
+                }
+                if (added.Count == 0) { LastOk = true; return "Nothing to do. Every deck key already has a key."; }
+
+                string backupDir = Path.Combine(App.DataDir, "backups");
+                Directory.CreateDirectory(backupDir);
+                string backup = Path.Combine(backupDir, "actionmaps." + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".xml");
+                File.Copy(file, backup, false);
+
+                XmlWriterSettings ws = new XmlWriterSettings();
+                ws.Indent = true; ws.IndentChars = " "; ws.OmitXmlDeclaration = true; ws.Encoding = new UTF8Encoding(false);
+                string tmp = file + ".versedeck.tmp";
+                using (XmlWriter w = XmlWriter.Create(tmp, ws)) doc.Save(w);
+                File.Copy(tmp, file, true);
+                File.Delete(tmp);
+
+                LastOk = true;
+                string report = "Added " + added.Count + " key" + (added.Count == 1 ? "" : "s") + " to your Star Citizen keybinds:\n" + string.Join("\n", added.ToArray());
+                if (skipped.Count > 0) report += "\nSkipped: " + string.Join(", ", skipped.ToArray());
+                report += "\nBackup of the old file: " + backup;
+                return report;
+            }
+            catch (Exception e)
+            {
+                return "The keybind file could not be updated (" + e.Message + "). Nothing was changed.";
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ game process
+    class GameWatch
+    {
+        public bool Running, Focused;
+        List<int> pids = new List<int>();
+        IntPtr window = IntPtr.Zero;
+
+        public bool Refresh()
+        {
+            bool wasRunning = Running, wasFocused = Focused;
+            List<int> list = new List<int>();
+            IntPtr hwnd = IntPtr.Zero;
+            foreach (Process p in Process.GetProcessesByName("StarCitizen"))
+            {
+                try { list.Add(p.Id); if (p.MainWindowHandle != IntPtr.Zero) hwnd = p.MainWindowHandle; } catch { }
+                p.Dispose();
+            }
+            pids = list;
+            window = hwnd;
+            Running = list.Count > 0;
+            Focused = Running && list.Contains(ForegroundPid());
+            return wasRunning != Running || wasFocused != Focused;
+        }
+
+        static int ForegroundPid()
+        {
+            uint pid;
+            Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out pid);
+            return (int)pid;
+        }
+
+        public bool IsFocusedNow() { return pids.Contains(ForegroundPid()); }
+
+        public void TryFocus()
+        {
+            if (window == IntPtr.Zero) return;
+            if (Native.IsIconic(window)) Native.ShowWindow(window, 9);
+            if (Native.SetForegroundWindow(window) || App.DryRun) return;
+            // Windows refuses focus changes from background apps. A tap of ALT counts as user
+            // input for this process, after which the request is accepted.
+            KeyDef alt = Keys2.Find("lalt");
+            Keys2.Send(alt, true);
+            Keys2.Send(alt, false);
+            Native.SetForegroundWindow(window);
+        }
+
+        /// <summary>Folder that holds Game.log for the running game (parent of Bin64), or null.</summary>
+        public string RunningGameFolder()
+        {
+            foreach (int pid in pids)
+            {
+                IntPtr h = Native.OpenProcess(0x1000, false, pid);
+                if (h == IntPtr.Zero) continue;
+                try
+                {
+                    StringBuilder sb = new StringBuilder(1024);
+                    int size = sb.Capacity;
+                    if (Native.QueryFullProcessImageName(h, 0, sb, ref size))
+                    {
+                        DirectoryInfo bin = Directory.GetParent(sb.ToString());
+                        if (bin != null && bin.Parent != null) return bin.Parent.FullName;
+                    }
+                }
+                finally { Native.CloseHandle(h); }
+            }
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------ input worker
+    class InputWorker
+    {
+        class Job { public string Type, Button; public Action<bool, string> Reply; }
+
+        BlockingCollection<Job> queue = new BlockingCollection<Job>();
+        Dictionary<string, List<KeyDef>> held = new Dictionary<string, List<KeyDef>>();
+        Dictionary<string, DateTime> heldSince = new Dictionary<string, DateTime>();
+        readonly object heldLock = new object();
+
+        public void Start()
+        {
+            Thread t = new Thread(Run);
+            t.IsBackground = true;
+            t.Name = "input";
+            t.Start();
+        }
+
+        public void Enqueue(string type, string button, Action<bool, string> reply)
+        {
+            if (queue.Count > 12) { reply(false, "busy"); return; }
+            Job j = new Job(); j.Type = type; j.Button = button; j.Reply = reply;
+            queue.Add(j);
+        }
+
+        void Run()
+        {
+            foreach (Job job in queue.GetConsumingEnumerable())
+            {
+                try { Handle(job); }
+                catch (Exception e) { App.Log("input: " + e); try { job.Reply(false, "error"); } catch { } }
+            }
+        }
+
+        string CheckTarget()
+        {
+            if (App.Config.TestMode || !App.Config.RequireGameFocus) return null;
+            App.Game.Refresh();
+            if (!App.Game.Running) return "game_not_running";
+            if (App.Game.IsFocusedNow()) return null;
+            if (App.Config.RefocusGame)
+            {
+                App.Game.TryFocus();
+                for (int i = 0; i < 6; i++) { Thread.Sleep(50); if (App.Game.IsFocusedNow()) return null; }
+            }
+            return "not_focused";
+        }
+
+        void Handle(Job job)
+        {
+            DeckKey key = App.Deck.Find(job.Button);
+            if (job.Type == "up") { Release(job.Button); return; }
+            if (key == null) { job.Reply(false, "unknown_button"); return; }
+
+            if (key.Seq != null)
+            {
+                string why = CheckTarget();
+                if (why != null) { job.Reply(false, why); return; }
+                job.Reply(true, null);
+                RunSequence(key.Seq);
+                return;
+            }
+
+            List<KeyDef> combo = Keys2.Combo(key.Bind);
+            if (combo == null) { job.Reply(false, "unbound"); return; }
+            string err = CheckTarget();
+            if (err != null) { job.Reply(false, err); return; }
+            job.Reply(true, null);
+
+            if (job.Type == "down")
+            {
+                Release(job.Button);
+                lock (heldLock) { held[job.Button] = combo; heldSince[job.Button] = DateTime.UtcNow; }
+                Press(combo);
+                return;
+            }
+            int ms = key.Mode == "long" && key.HoldMs > 0 ? Math.Min(key.HoldMs, 5000) : App.Config.TapMs;
+            Press(combo);
+            Thread.Sleep(ms);
+            Lift(combo);
+            Thread.Sleep(25);
+        }
+
+        static void Press(List<KeyDef> combo)
+        {
+            foreach (KeyDef k in combo) { Keys2.Send(k, true); Thread.Sleep(k.Modifier ? 18 : 6); }
+        }
+
+        static void Lift(List<KeyDef> combo)
+        {
+            for (int i = combo.Count - 1; i >= 0; i--) { Keys2.Send(combo[i], false); Thread.Sleep(6); }
+        }
+
+        void Release(string button)
+        {
+            List<KeyDef> combo = null;
+            lock (heldLock)
+            {
+                if (held.TryGetValue(button, out combo)) { held.Remove(button); heldSince.Remove(button); }
+            }
+            if (combo != null) Lift(combo);
+        }
+
+        public void ReleaseAll()
+        {
+            List<string> ids;
+            lock (heldLock) ids = new List<string>(held.Keys);
+            foreach (string id in ids) Release(id);
+        }
+
+        /// <summary>Safety net: nothing stays held for more than 15 seconds.</summary>
+        public void ReleaseStale()
+        {
+            List<string> ids = new List<string>();
+            lock (heldLock)
+            {
+                foreach (KeyValuePair<string, DateTime> kv in heldSince)
+                    if ((DateTime.UtcNow - kv.Value).TotalSeconds > 15) ids.Add(kv.Key);
+            }
+            foreach (string id in ids) { App.Log("auto release " + id); Release(id); }
+        }
+
+        void RunSequence(ArrayList seq)
+        {
+            foreach (object so in seq)
+            {
+                Dictionary<string, object> step = so as Dictionary<string, object>;
+                if (step == null) continue;
+                if (step.ContainsKey("wait")) Thread.Sleep(Math.Max(0, Math.Min(3000, Convert.ToInt32(step["wait"]))));
+                if (step.ContainsKey("keys"))
+                {
+                    List<KeyDef> combo = Keys2.Combo(Convert.ToString(step["keys"]));
+                    if (combo != null) { Press(combo); Thread.Sleep(App.Config.TapMs); Lift(combo); Thread.Sleep(30); }
+                }
+                if (step.ContainsKey("text")) TypeText(Convert.ToString(step["text"]));
+            }
+        }
+
+        static void TypeText(string text)
+        {
+            KeyDef shift = Keys2.Find("lshift");
+            foreach (char raw in text)
+            {
+                char c = raw;
+                bool up = false;
+                string token = null;
+                if (c >= 'A' && c <= 'Z') { up = true; c = char.ToLowerInvariant(c); }
+                if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) token = c.ToString();
+                else if (c == ' ') token = "space";
+                else if (c == '/') token = "slash";
+                else if (c == '-') token = "minus";
+                else if (c == '_') { token = "minus"; up = true; }
+                else if (c == '.') token = "period";
+                else if (c == ',') token = "comma";
+                else if (c == '\'') token = "apostrophe";
+                else if (c == '!') { token = "1"; up = true; }
+                else if (c == '?') { token = "slash"; up = true; }
+                if (token == null) continue;
+                KeyDef k = Keys2.Find(token);
+                if (up) { Keys2.Send(shift, true); Thread.Sleep(12); }
+                Keys2.Send(k, true); Thread.Sleep(22); Keys2.Send(k, false);
+                if (up) { Thread.Sleep(8); Keys2.Send(shift, false); }
+                Thread.Sleep(18);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Game.log tail
+    internal class LogTail
+    {
+        private static readonly Regex NoticeDone = new Regex("\" \\[\\d+\\] to queue", RegexOptions.Compiled);
+
+        private string[] markers = new string[0];
+
+        private List<string> kept = new List<string>();
+
+        private readonly object keptLock = new object();
+
+        private string path = "";
+
+        private long pos;
+
+        private DateTime created = DateTime.MinValue;
+
+        private byte[] carry = new byte[0];
+
+        private int continuation;
+
+        public bool Found;
+
+        public string CurrentPath
+        {
+            get
+            {
+                return path;
+            }
+        }
+
+        public LogTail()
+        {
+            try
+            {
+                ArrayList arrayList = App.Json().Deserialize<ArrayList>(App.Resource("markers.json"));
+                markers = (string[])arrayList.ToArray(typeof(string));
+            }
+            catch (Exception ex)
+            {
+                App.Log("markers: " + ex.Message);
+            }
+        }
+
+        private bool Wanted(string line)
+        {
+            if (continuation > 0)
+            {
+                continuation--;
+                if (line.IndexOf("to queue. New queue size", StringComparison.Ordinal) >= 0)
+                {
+                    continuation = 0;
+                }
+                return true;
+            }
+            for (int i = 0; i < markers.Length; i++)
+            {
+                if (line.IndexOf(markers[i], StringComparison.Ordinal) >= 0)
+                {
+                    if (line.IndexOf("Added notification \"", StringComparison.Ordinal) >= 0 && !NoticeDone.IsMatch(line))
+                    {
+                        continuation = 8;
+                    }
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public List<string> Snapshot()
+        {
+            lock (keptLock)
+            {
+                return new List<string>(kept);
+            }
+        }
+
+        public bool Poll()
+        {
+            string text = Path.Combine(App.Config.GameFolder, "Game.log");
+            bool found = Found;
+            if (!File.Exists(text))
+            {
+                Found = false;
+                if (path != text)
+                {
+                    path = text;
+                    Reset();
+                }
+                return found != Found;
+            }
+            DateTime creationTimeUtc = File.GetCreationTimeUtc(text);
+            long length = new FileInfo(text).Length;
+            bool flag = text != path || length < pos || (created != DateTime.MinValue && creationTimeUtc != created);
+            if (flag)
+            {
+                path = text;
+                Reset();
+                created = creationTimeUtc;
+                App.Log("log: reading " + text);
+            }
+            Found = true;
+            List<string> list = new List<string>();
+            try
+            {
+                using (FileStream fileStream = new FileStream(text, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    if (fileStream.Length > pos)
+                    {
+                        fileStream.Seek(pos, SeekOrigin.Begin);
+                        byte[] array = new byte[(int)Math.Min(fileStream.Length - pos, 67108864L)];
+                        int i;
+                        int num;
+                        for (i = 0; i < array.Length; i += num)
+                        {
+                            num = fileStream.Read(array, i, array.Length - i);
+                            if (num <= 0)
+                            {
+                                break;
+                            }
+                        }
+                        pos += i;
+                        byte[] array2 = new byte[carry.Length + i];
+                        Buffer.BlockCopy(carry, 0, array2, 0, carry.Length);
+                        Buffer.BlockCopy(array, 0, array2, carry.Length, i);
+                        int num2 = Array.LastIndexOf(array2, (byte)10);
+                        if (num2 < 0)
+                        {
+                            carry = array2;
+                        }
+                        else
+                        {
+                            string text2 = Encoding.UTF8.GetString(array2, 0, num2);
+                            carry = new byte[array2.Length - num2 - 1];
+                            Buffer.BlockCopy(array2, num2 + 1, carry, 0, carry.Length);
+                            string[] array3 = text2.Split('\n');
+                            foreach (string text3 in array3)
+                            {
+                                string text4 = text3.TrimEnd('\r');
+                                if (text4.Length > 0 && Wanted(text4))
+                                {
+                                    list.Add(text4);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                App.Log("log read: " + ex.Message);
+            }
+            if (list.Count > 0)
+            {
+                lock (keptLock)
+                {
+                    kept.AddRange(list);
+                    if (kept.Count > 60000)
+                    {
+                        kept.RemoveRange(0, kept.Count - 50000);
+                    }
+                }
+            }
+            if (flag)
+            {
+                App.Server.SendReplayToAll();
+            }
+            else if (list.Count > 0)
+            {
+                App.Server.SendLines(list);
+            }
+            if (found == Found)
+            {
+                return flag;
+            }
+            return true;
+        }
+
+        private void Reset()
+        {
+            pos = 0L;
+            carry = new byte[0];
+            continuation = 0;
+            created = DateTime.MinValue;
+            lock (keptLock)
+            {
+                kept.Clear();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ widget connection
+    internal class Client
+    {
+        public WebSocket Socket;
+
+        public bool WantsLog;
+
+        public string Origin;
+
+        // Messages go out one at a time and in the order they were queued. The widget relies on
+        // that order (replay chunks, then replayEnd).
+        private readonly Queue<ArraySegment<byte>> outbox = new Queue<ArraySegment<byte>>();
+
+        private bool pumping;
+
+        public void Enqueue(ArraySegment<byte> data)
+        {
+            lock (outbox)
+            {
+                outbox.Enqueue(data);
+                if (pumping) return;
+                pumping = true;
+            }
+            Task.Run((Func<Task>)Pump);
+        }
+
+        private async Task Pump()
+        {
+            for (;;)
+            {
+                ArraySegment<byte> data;
+                lock (outbox)
+                {
+                    if (outbox.Count == 0) { pumping = false; return; }
+                    data = outbox.Dequeue();
+                }
+                try
+                {
+                    if (Socket.State == WebSocketState.Open) await Socket.SendAsync(data, WebSocketMessageType.Text, true, CancellationToken.None);
+                }
+                catch { }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ WebSocket server
+    internal class Server
+    {
+        private HttpListener listener;
+
+        private List<Client> clients = new List<Client>();
+
+        private readonly object clientLock = new object();
+
+        public int ClientCount
+        {
+            get
+            {
+                lock (clientLock)
+                {
+                    return clients.Count;
+                }
+            }
+        }
+
+        public string Start()
+        {
+            try
+            {
+                listener = new HttpListener();
+                listener.Prefixes.Add("http://localhost:" + App.Config.Port + "/");
+                listener.Prefixes.Add("http://127.0.0.1:" + App.Config.Port + "/");
+                listener.Start();
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    listener = new HttpListener();
+                    listener.Prefixes.Add("http://localhost:" + App.Config.Port + "/");
+                    listener.Start();
+                }
+                catch (Exception ex2)
+                {
+                    return ex2.Message + " (" + ex.Message + ")";
+                }
+            }
+            App.Log("listening on localhost:" + App.Config.Port);
+            Task.Run((Func<Task>)AcceptLoop);
+            return null;
+        }
+
+        private static bool OriginAllowed(string origin)
+        {
+            if (string.IsNullOrEmpty(origin))
+            {
+                return true;
+            }
+            Uri result;
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out result))
+            {
+                return true;
+            }
+            if (result.Scheme != "http" && result.Scheme != "https")
+            {
+                return true;
+            }
+            return result.IsLoopback;
+        }
+
+        private async Task AcceptLoop()
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext ctx;
+                try
+                {
+                    ctx = await listener.GetContextAsync();
+                }
+                catch
+                {
+                    break;
+                }
+                try
+                {
+                    string origin = ctx.Request.Headers["Origin"];
+                    if (!ctx.Request.IsWebSocketRequest)
+                    {
+                        byte[] bytes = Encoding.UTF8.GetBytes(App.Name + " " + App.Version + " is running.");
+                        ctx.Response.ContentType = "text/plain";
+                        ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                        ctx.Response.Close();
+                        continue;
+                    }
+                    if (!OriginAllowed(origin))
+                    {
+                        App.Log("refused connection from origin " + origin);
+                        ctx.Response.StatusCode = 403;
+                        ctx.Response.Close();
+                        continue;
+                    }
+                    HttpListenerWebSocketContext wsc = await ctx.AcceptWebSocketAsync(null);
+                    Client c = new Client();
+                    c.Socket = wsc.WebSocket;
+                    c.Origin = origin ?? "(none)";
+                    lock (clientLock)
+                    {
+                        clients.Add(c);
+                    }
+                    App.Log("widget connected, origin " + c.Origin);
+                    Task.Run(() => Receive(c));
+                }
+                catch (Exception ex)
+                {
+                    App.Log("accept: " + ex.Message);
+                }
+            }
+        }
+
+        private async Task Receive(Client c)
+        {
+            byte[] buf = new byte[16384];
+            try
+            {
+                while (c.Socket.State == WebSocketState.Open)
+                {
+                    MemoryStream ms = new MemoryStream();
+                    WebSocketReceiveResult r;
+                    do
+                    {
+                        r = await c.Socket.ReceiveAsync(new ArraySegment<byte>(buf), CancellationToken.None);
+                        if (r.MessageType == WebSocketMessageType.Close)
+                        {
+                            break;
+                        }
+                        ms.Write(buf, 0, r.Count);
+                        if (ms.Length > 262144)
+                        {
+                            throw new Exception("message too large");
+                        }
+                    }
+                    while (!r.EndOfMessage);
+                    if (r.MessageType != WebSocketMessageType.Close)
+                    {
+                        if (r.MessageType == WebSocketMessageType.Text)
+                        {
+                            OnMessage(c, Encoding.UTF8.GetString(ms.ToArray()));
+                        }
+                        continue;
+                    }
+                    break;
+                }
+            }
+            catch (Exception ex)
+            {
+                App.Log("client: " + ex.Message);
+            }
+            lock (clientLock)
+            {
+                clients.Remove(c);
+            }
+            App.Input.ReleaseAll();
+            try
+            {
+                c.Socket.Abort();
+                c.Socket.Dispose();
+            }
+            catch
+            {
+            }
+            App.Log("widget disconnected");
+        }
+
+        private void OnMessage(Client c, string text)
+        {
+            Dictionary<string, object> dictionary;
+            try
+            {
+                dictionary = App.Json().Deserialize<Dictionary<string, object>>(text);
+            }
+            catch
+            {
+                return;
+            }
+            if (dictionary == null || !dictionary.ContainsKey("t"))
+            {
+                return;
+            }
+            string text2 = Convert.ToString(dictionary["t"]);
+            switch (text2)
+            {
+            case "hello":
+                Send(c, Hello());
+                break;
+            case "ping":
+                Send(c, Obj("t", "pong"));
+                break;
+            case "sub":
+                c.WantsLog = dictionary.ContainsKey("log") && Convert.ToBoolean(dictionary["log"]);
+                if (c.WantsLog)
+                {
+                    SendReplay(c);
+                }
+                break;
+            case "press":
+            case "down":
+            {
+                object id = (dictionary.ContainsKey("id") ? dictionary["id"] : ((object)0));
+                string button = (dictionary.ContainsKey("btn") ? Convert.ToString(dictionary["btn"]) : null);
+                App.Input.Enqueue(text2, button, (bool ok, string err) =>
+                {
+                    Dictionary<string, object> dictionary2 = Obj("t", "ack", "id", id, "ok", ok);
+                    if (err != null)
+                    {
+                        dictionary2["err"] = err;
+                    }
+                    Send(c, dictionary2);
+                });
+                break;
+            }
+            case "layout":
+                // A widget changed what its slots show: keep it and tell every widget.
+                if (dictionary.ContainsKey("layout") && App.Layout.Set(dictionary["layout"]))
+                {
+                    Broadcast(Obj("t", "layout", "layout", App.Layout.ForWidget()));
+                }
+                break;
+            case "up":
+                App.Input.Enqueue("up", dictionary.ContainsKey("btn") ? Convert.ToString(dictionary["btn"]) : null, (bool param0, string param1) =>
+                {
+                });
+                break;
+            }
+        }
+
+        private static Dictionary<string, object> Obj(params object[] kv)
+        {
+            Dictionary<string, object> dictionary = new Dictionary<string, object>();
+            for (int i = 0; i + 1 < kv.Length; i += 2)
+            {
+                dictionary[(string)kv[i]] = kv[i + 1];
+            }
+            return dictionary;
+        }
+
+        private Dictionary<string, object> Hello()
+        {
+            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode);
+        }
+
+        private void Send(Client c, object message)
+        {
+            string s = App.Json().Serialize(message);
+            c.Enqueue(new ArraySegment<byte>(Encoding.UTF8.GetBytes(s)));
+        }
+
+        private List<Client> Snapshot()
+        {
+            lock (clientLock)
+            {
+                return new List<Client>(clients);
+            }
+        }
+
+        public void Broadcast(object message)
+        {
+            foreach (Client item in Snapshot())
+            {
+                Send(item, message);
+            }
+        }
+
+        public void BroadcastHello()
+        {
+            Broadcast(Hello());
+        }
+
+        public void BroadcastGame()
+        {
+            Broadcast(Obj("t", "game", "running", App.Game.Running, "focused", App.Game.Focused));
+        }
+
+        public void BroadcastDeck()
+        {
+            Broadcast(Obj("t", "deck", "deck", App.Deck.ForWidget()));
+        }
+
+        public void BroadcastLog()
+        {
+            Broadcast(Obj("t", "log", "found", App.Tail.Found, "path", App.Tail.CurrentPath));
+        }
+
+        private void SendReplay(Client c)
+        {
+            List<string> list = App.Tail.Snapshot();
+            if (list.Count == 0)
+            {
+                Send(c, Obj("t", "replay", "reset", true, "lines", new string[0]));
+            }
+            for (int i = 0; i < list.Count; i += 400)
+            {
+                Send(c, Obj("t", "replay", "reset", i == 0, "lines", list.GetRange(i, Math.Min(400, list.Count - i))));
+            }
+            Send(c, Obj("t", "replayEnd"));
+        }
+
+        public void SendReplayToAll()
+        {
+            foreach (Client item in Snapshot())
+            {
+                if (item.WantsLog)
+                {
+                    SendReplay(item);
+                }
+            }
+        }
+
+        public void SendLines(List<string> lines)
+        {
+            object message = Obj("t", "lines", "lines", lines);
+            foreach (Client item in Snapshot())
+            {
+                if (item.WantsLog)
+                {
+                    Send(item, message);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ tray icon
+    internal class Tray : ApplicationContext
+    {
+        private const string RunKey = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+        private NotifyIcon icon;
+
+        private MenuItem status1;
+
+        private MenuItem status2;
+
+        private MenuItem status3;
+
+        private MenuItem autostart;
+
+        private MenuItem testMode;
+
+        public Tray()
+        {
+            ContextMenu contextMenu = new ContextMenu();
+            MenuItem item = new MenuItem(App.Name + " " + App.Version)
+            {
+                Enabled = false
+            };
+            status1 = new MenuItem("Widget: waiting");
+            status1.Enabled = false;
+            status2 = new MenuItem("Game: not running");
+            status2.Enabled = false;
+            status3 = new MenuItem("Log: not found");
+            status3.Enabled = false;
+            contextMenu.MenuItems.Add(item);
+            contextMenu.MenuItems.Add(status1);
+            contextMenu.MenuItems.Add(status2);
+            contextMenu.MenuItems.Add(status3);
+            contextMenu.MenuItems.Add("-");
+            contextMenu.MenuItems.Add("Edit control deck (deck.json)", (object param0, EventArgs param1) =>
+            {
+                Open("notepad.exe", "\"" + Deck.FilePath + "\"");
+            });
+            contextMenu.MenuItems.Add("Reload deck and keybinds", (object param0, EventArgs param1) =>
+            {
+                App.Binds.Reload();
+                App.Deck.Reload();
+                App.Server.BroadcastDeck();
+                Balloon((App.Deck.LastError == "") ? "Deck reloaded." : ("deck.json has an error: " + App.Deck.LastError));
+            });
+            contextMenu.MenuItems.Add("Set up missing keys in Star Citizen...", (object param0, EventArgs param1) =>
+            {
+                SetupBinds();
+            });
+            contextMenu.MenuItems.Add("Set Star Citizen folder...", (object param0, EventArgs param1) =>
+            {
+                PickFolder();
+            });
+            contextMenu.MenuItems.Add("Open settings folder", (object param0, EventArgs param1) =>
+            {
+                Open("explorer.exe", "\"" + App.DataDir + "\"");
+            });
+            contextMenu.MenuItems.Add("-");
+            autostart = new MenuItem("Start with Windows", (object param0, EventArgs param1) =>
+            {
+                ToggleAutostart();
+            });
+            testMode = new MenuItem("Test mode: send keys to any window", (object param0, EventArgs param1) =>
+            {
+                App.Config.TestMode = !App.Config.TestMode;
+            });
+            contextMenu.MenuItems.Add(autostart);
+            contextMenu.MenuItems.Add(testMode);
+            contextMenu.MenuItems.Add("-");
+            contextMenu.MenuItems.Add("Exit", (object param0, EventArgs param1) =>
+            {
+                icon.Visible = false;
+                App.Input.ReleaseAll();
+                ExitThread();
+            });
+            contextMenu.Popup += (object param0, EventArgs param1) =>
+            {
+                RefreshMenu();
+            };
+            icon = new NotifyIcon();
+            icon.Icon = MakeIcon();
+            icon.Text = "Verse Deck Link";
+            icon.ContextMenu = contextMenu;
+            icon.Visible = true;
+            if (!File.Exists(Path.Combine(App.Config.GameFolder, "Game.log")))
+            {
+                Balloon("Running. Game.log was not found yet. If Star Citizen is installed somewhere else, right-click this icon and set the folder.");
+            }
+            else
+            {
+                Balloon("Running. Waiting for the Verse Deck widget.");
+            }
+        }
+
+        private void SetupBinds()
+        {
+            App.Binds.Reload();
+            App.Deck.Reload();
+            List<string> skipped;
+            List<BindSetup.Item> plan = BindSetup.Plan(out skipped);
+            if (plan.Count == 0)
+            {
+                MessageBox.Show(skipped.Count == 0 ? "Every deck key already has a key. Nothing to set up."
+                    : "No free key was found for: " + string.Join(", ", skipped.ToArray()) + "\n\nEdit \"suggest\" for those keys in deck.json.", App.Name);
+                return;
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("Star Citizen has these actions but gives them no keys, so the deck cannot press them yet.");
+            sb.AppendLine("This adds the keys below to your keybinds (actionmaps.xml). Nothing else is changed and the old file is backed up first. The game must be closed.");
+            sb.AppendLine();
+            foreach (BindSetup.Item it in plan) sb.AppendLine("    " + it.Key.Label + "  =  " + it.Combo.ToUpperInvariant());
+            sb.AppendLine();
+            sb.Append("Add these keys now?");
+            if (MessageBox.Show(sb.ToString(), App.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            string report = BindSetup.Apply();
+            App.Log("key setup: " + report.Replace("\n", " | "));
+            App.Binds.Reload();
+            App.Deck.Reload();
+            App.Server.BroadcastDeck();
+            MessageBox.Show(report, App.Name, MessageBoxButtons.OK, BindSetup.LastOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+
+        private void RefreshMenu()
+        {
+            int clientCount = App.Server.ClientCount;
+            status1.Text = ((clientCount > 0) ? "Widget: connected" : "Widget: waiting for connection");
+            MenuItem menuItem = status2;
+            string text;
+            if (App.Game.Running)
+            {
+                text = (App.Game.Focused ? "Game: running, focused" : "Game: running in background");
+            }
+            else
+            {
+                text = "Game: not running";
+            }
+            menuItem.Text = text;
+            status3.Text = (App.Tail.Found ? ("Log: " + App.Tail.CurrentPath) : "Log: Game.log not found");
+            testMode.Checked = App.Config.TestMode;
+            using (RegistryKey registryKey = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run"))
+            {
+                autostart.Checked = registryKey != null && registryKey.GetValue("VerseDeckLink") != null;
+            }
+        }
+
+        private void ToggleAutostart()
+        {
+            using (RegistryKey registryKey = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run", true))
+            {
+                if (registryKey != null)
+                {
+                    if (registryKey.GetValue("VerseDeckLink") != null)
+                    {
+                        registryKey.DeleteValue("VerseDeckLink", false);
+                    }
+                    else
+                    {
+                        registryKey.SetValue("VerseDeckLink", "\"" + Application.ExecutablePath + "\"");
+                    }
+                }
+            }
+        }
+
+        private void PickFolder()
+        {
+            using (FolderBrowserDialog folderBrowserDialog = new FolderBrowserDialog())
+            {
+                folderBrowserDialog.Description = "Choose the Star Citizen folder that contains Game.log (for example ...\\StarCitizen\\LIVE).";
+                folderBrowserDialog.SelectedPath = (Directory.Exists(App.Config.GameFolder) ? App.Config.GameFolder : "");
+                if (folderBrowserDialog.ShowDialog() == DialogResult.OK)
+                {
+                    App.Config.GameFolder = folderBrowserDialog.SelectedPath;
+                    App.Config.Save();
+                    Balloon(File.Exists(Path.Combine(folderBrowserDialog.SelectedPath, "Game.log")) ? "Game.log found." : "There is no Game.log in that folder yet. It appears after the game has run once.");
+                }
+            }
+        }
+
+        private void Balloon(string text)
+        {
+            try
+            {
+                icon.ShowBalloonTip(4000, "Verse Deck Link", text, ToolTipIcon.None);
+            }
+            catch
+            {
+            }
+        }
+
+        private static void Open(string exe, string args)
+        {
+            try
+            {
+                Process.Start(exe, args);
+            }
+            catch (Exception ex)
+            {
+                App.Log("open: " + ex.Message);
+            }
+        }
+
+        private static Icon MakeIcon()
+        {
+            using (Bitmap bitmap = new Bitmap(32, 32))
+            {
+                using (Graphics graphics = Graphics.FromImage(bitmap))
+                {
+                    graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    graphics.Clear(Color.Transparent);
+                    using (Pen pen = new Pen(Color.FromArgb(53, 214, 255), 3f))
+                    {
+                        graphics.DrawArc(pen, 3, 3, 26, 26, 270, 90);
+                        graphics.DrawArc(pen, 3, 3, 26, 26, 90, 90);
+                    }
+                    using (Brush brush = new SolidBrush(Color.White))
+                    {
+                        graphics.FillPolygon(brush, new PointF[4]
+                        {
+                            new PointF(16f, 8f),
+                            new PointF(22f, 23f),
+                            new PointF(16f, 19.5f),
+                            new PointF(10f, 23f)
+                        });
+                    }
+                }
+                return Icon.FromHandle(bitmap.GetHicon());
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ housekeeping
+    internal static class Housekeeping
+    {
+        private static System.Threading.Timer timer;
+
+        private static int busy;
+
+        private static int ticks;
+
+        public static void Start()
+        {
+            timer = new System.Threading.Timer(Tick, null, 200, 400);
+        }
+
+        private static void Tick(object state)
+        {
+            if (Interlocked.Exchange(ref busy, 1) == 1)
+            {
+                return;
+            }
+            try
+            {
+                ticks++;
+                if (ticks % 2 == 0 && App.Game.Refresh())
+                {
+                    App.Server.BroadcastGame();
+                }
+                if (ticks % 12 == 0 && App.Game.Running)
+                {
+                    string text = App.Game.RunningGameFolder();
+                    if (text != null && !string.Equals(text.TrimEnd('\\'), App.Config.GameFolder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(text, "Game.log")))
+                    {
+                        App.Log("game folder detected: " + text);
+                        App.Config.GameFolder = text;
+                        App.Config.Save();
+                    }
+                }
+                if (App.Tail.Poll())
+                {
+                    App.Server.BroadcastLog();
+                }
+                if (ticks % 5 == 0)
+                {
+                    bool flag = App.Binds.Changed();
+                    if (flag)
+                    {
+                        App.Binds.Reload();
+                    }
+                    if (flag || App.Deck.Changed())
+                    {
+                        App.Deck.Reload();
+                        App.Server.BroadcastDeck();
+                    }
+                    App.Input.ReleaseStale();
+                }
+            }
+            catch (Exception ex)
+            {
+                App.Log("tick: " + ex.Message);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref busy, 0);
+            }
+        }
+    }
+}

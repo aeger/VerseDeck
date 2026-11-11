@@ -1,0 +1,3 @@
+[
+ {"eval":"JSON.stringify({status: document.getElementById('deckstatus').textContent, ship: document.getElementById('shipname').textContent, loc: document.getElementById('locname').textContent, wave: (document.querySelector('[data-key=\"emo.wave\"] .kb')||{}).textContent, unbound: document.querySelectorAll('.key.unbound').length, view: document.querySelector('.vtab.on').textContent})"}
+]

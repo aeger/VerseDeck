@@ -1,0 +1,19 @@
+[
+ {"eval":"JSON.stringify({status: document.getElementById('deckstatus').textContent, keys: document.querySelectorAll('.key').length, groups: document.querySelectorAll('.grp').length, ship: document.getElementById('shipname').textContent, loc: document.getElementById('locname').textContent, fps: document.getElementById('fps').textContent, rig: document.getElementById('rigk').textContent, readyBind: document.querySelector('[data-key=\"flt.ready\"] .kb').textContent})"},
+ {"eval":"VD.ui.setView('flight'); 'flight'"}, {"wait":300},
+ {"tapSel":"[data-key='flt.ready']"}, {"wait":500},
+ {"eval":"document.getElementById('decklast').textContent"},
+ {"eval":"VD.ui.setView('foot'); 'foot'"}, {"wait":300},
+ {"eval":"JSON.stringify({wave: document.querySelector('[data-key=\"emo.wave\"] .kb').textContent, unbound: document.querySelectorAll('.key.unbound').length, feedItems: document.querySelectorAll('#gfeed .fi').length})"},
+ {"tapSel":"[data-key='emo.wave']"}, {"wait":600},
+ {"eval":"JSON.stringify({last: document.getElementById('decklast').textContent, toast: document.getElementById('toast-t').textContent + ' | ' + document.getElementById('toast-s').textContent})"},
+ {"shot":"mock-link-foot.png"},
+ {"eval":"VD.ui.setView('flight'); 'flight'"}, {"wait":300},
+ {"tapSel":".slotpick[data-slot='1']"}, {"wait":250},
+ {"tapSel":"#picker .pk[data-block='mfd']"}, {"wait":300},
+ {"tapSel":".slotpick[data-slot='3']"}, {"wait":250},
+ {"tapSel":"#picker .pk[data-block='nav']"}, {"wait":600},
+ {"eval":"'picked through the widget: ' + [].map.call(document.querySelectorAll('#groups .grp'), function(e){return e.getAttribute('data-group')}).join(',') + ' | unbound MFD keys: ' + document.querySelectorAll('[data-group=\"mfd\"] .key.unbound').length"},
+ {"tapSel":"[data-key='mfd.self']"}, {"wait":500},
+ {"eval":"JSON.stringify({last: document.getElementById('decklast').textContent, toast: document.getElementById('toast-t').textContent + ' | ' + document.getElementById('toast-s').textContent})"}
+]

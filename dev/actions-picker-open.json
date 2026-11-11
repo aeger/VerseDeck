@@ -1,0 +1,5 @@
+[
+ {"eval":"'blocks: ' + [].map.call(document.querySelectorAll('#groups .grp'), function(e){return e.getAttribute('data-group')}).join(',') + ' | pager: ' + [].map.call(document.querySelectorAll('#pager .pg'), function(e){return e.textContent}).join(' | ')"},
+ {"tapSel":".slotpick"}, {"wait":300},
+ {"eval":"(function(){var p=document.getElementById('picker'),r=p.getBoundingClientRect(),t=document.querySelector('#picker .pk').getBoundingClientRect();var clipped=[].filter.call(document.querySelectorAll('#picker .pkl'),function(e){return e.scrollWidth>e.clientWidth+1}).map(function(e){return e.textContent});return 'picker ' + p.className + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' tile ' + Math.round(t.width) + 'x' + Math.round(t.height) + ' clipped: ' + clipped.join(',')})()"}
+]

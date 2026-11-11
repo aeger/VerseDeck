@@ -1,0 +1,230 @@
+# Verse Deck
+
+A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDGE.
+
+- **Touch control deck.** 150 keys in 14 blocks: Flight, Power, Targeting, Weapons, Shields, MFD, Systems,
+  Industry, Ground, Danger, Suit, Loadout, Emotes and Comms. In the Extra Large slot four blocks are on screen
+  at once, and you choose which block goes in each slot. Key presses are sent by a small tray app,
+  Verse Deck Link.
+- **Live telemetry.** A status bar shows your ship, location, armistice state, quantum route, active contract
+  and objective, FPS and temperatures. A ticker along the bottom shows the latest events from `Game.log`.
+  A slot can also show data instead of keys (Navigation, Contract, Rig or the Event Feed), and the **Data** tab
+  swaps the whole deck for the full panels.
+
+Two files:
+
+| File | What it is |
+| --- | --- |
+| `VerseDeck.icuewidget` | The iCUE widget. |
+| `VerseDeckLink.exe` | The tray app that presses keys. Only needed for the control deck. |
+
+## Install
+
+Needs iCUE 5.52 or newer and Windows 10 or 11.
+
+1. In iCUE open the XENEON EDGE, go to Widgets, click **+** and pick `VerseDeck.icuewidget`
+   (double-clicking the file also works).
+2. iCUE lists two permissions. Approve both:
+   - read `C:/Program Files/Roberts Space Industries/StarCitizen/LIVE/Game.log`
+   - connect to `localhost` port `47823` (the tray app on this PC, nothing leaves the machine)
+3. Place **Verse Deck** in the Extra Large slot. It also fits every other size and the vertical mount; smaller
+   slots show fewer blocks at a time and add a row of buttons to switch between them.
+4. Run `VerseDeckLink.exe`. It sits in the system tray. Right-click it and tick **Start with Windows** if you
+   want it always available.
+5. With the game closed, right-click the tray icon and choose **Set up missing keys in Star Citizen...**
+   (see Keys the game ships without, below).
+6. Start Star Citizen. The status bar fills in as the game writes to its log.
+
+Updating from an earlier version: import the new widget over the old one, replace `VerseDeckLink.exe` and run
+the key setup again for the new blocks. The tray app saves your old `deck.json` as a backup
+(`deck.v2.backup.json`) and installs the new one.
+
+If the game is installed somewhere else, change **Star Citizen Folder** in the widget settings (iCUE will ask
+you to allow the new path) and use **Set Star Citizen folder...** in the tray menu. When the game is running
+the tray app finds the folder by itself.
+
+## The screen
+
+- **Tabs (top left):** Flight, Industry, Ground, On Foot and Data. Each of the first four is a layout of its
+  own. With **Auto Switch Ship / On Foot** on, the deck changes by itself when you take a seat or leave it,
+  and picks Ground when the vehicle is a ground vehicle or hover bike.
+- **Status bar:** ship and seat state, location with armistice and jurisdiction, quantum route (only while a
+  route is locked or you have just arrived), contract and objective with progress, FPS with GPU and CPU
+  readings, session time and the LOG and LINK lights.
+- **Slots:** each slot shows one block. Each key shows its icon, its name and the key it sends. Green keys
+  are the ones you use most, red ones are dangerous.
+- **Danger strip (right):** Eject, Self Destruct and Emergency Exit stay in the same place on the Flight,
+  Industry and Ground tabs. They only fire after a one second hold.
+- **Ticker:** link state, the last key sent, the newest events and the session's aUEC total.
+
+### Choosing what a slot shows
+
+Touch the bar at the top of a slot (the block's name and an arrow). The slot turns into a list of every
+block; touch one and it loads there.
+
+- Blocks already on screen are dimmed and say which slot they are in. Picking one swaps the two slots.
+- A green edge marks on-foot blocks, an amber edge marks data blocks.
+- **Defaults** puts the tab back the way it shipped.
+- Touching anywhere else closes the list without pressing a key.
+
+Each tab remembers its own choices. Verse Deck Link stores them (`layout.json`), so they survive iCUE and PC
+restarts. When you are happy with the layout you can turn **Block Selectors** off in the widget settings; the
+bars shrink back to plain titles and the keys get a little taller.
+
+### The blocks
+
+| Block | What is in it |
+| --- | --- |
+| Flight | Flight ready, gear, SCM / NAV, quantum, decoupled, cruise, VTOL, brake, landing, autoland, docking, exit seat |
+| Power | Power toggles, weapon / engine / shield power up and max, reset, port locks |
+| Targeting | Hostile, attacker, reticle lock, unlock, friendly, all, sub-target, pin, decoy, noise, gimbals, hail |
+| Weapons | Guns and missile mode, gimbals, aim mode, staggered fire, missile count, countermeasures, weapons power |
+| Shields | Raise a shield face (top, front, bottom, left, right, back), reset, shields power, more / less / max / min |
+| MFD | Move between the cockpit screens, cycle the view on the selected screen, jump to a view, repair all |
+| Systems | mobiGlas, star map, lights, scan mode, ping, light amplification, camera, look behind, freelook |
+| Industry | Mining mode and laser, modules, jettison, salvage beams and modes |
+| Ground | Engine, power, lights, brake, boost, brake on idle, doors, locks, camera, exit seat |
+| Suit, Loadout, Emotes, Comms | On-foot controls |
+| Navigation, Contract, Rig, Event Feed | Data instead of keys |
+
+**MFD:** the four MFD arrows move the highlight from one cockpit screen to the next. Prev View and Next View
+change what the highlighted screen shows, and the named keys (Self Status, Target Status, Scanning, Comms,
+IFCS, Config, Diagnostics, Resource Net) jump straight to that view.
+
+## Widget settings
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| Star Citizen Folder | `C:/Program Files/Roberts Space Industries/StarCitizen/LIVE` | Folder that contains `Game.log`. |
+| Log Source | Automatic | Automatic uses the tray app when it is running and iCUE's file watch otherwise. |
+| Show Control Deck | On | Off shows only the telemetry panels. |
+| Auto Switch Ship / On Foot | On | Flight keys when you take a seat, Ground keys in a ground vehicle, On Foot keys when you leave it. |
+| Show Key Binds | On | The small key name in the corner of each key. Keys with no bind always show it. |
+| Block Selectors | On | The bar on each slot that changes its block. Off locks the layout. |
+| Text Size | Normal | Large and Extra large scale all text up by 12% and 24%. |
+| Ship Maker Colors | On | The accent colour follows the manufacturer of your ship. |
+| Animation | Full | Calm lowers the frame rate, Off draws a still starfield. |
+| Rig Sensors | iCUE defaults | Which sensors feed the GPU and CPU readings. |
+| Text, Accent, Background, Transparency | | Standard personalization. |
+
+## The control deck
+
+- Keys use the Star Citizen 4.10 default keyboard binds. If you rebound an action in game, the tray app
+  reads your `actionmaps.xml` and uses your key instead. The bind is printed on each key.
+- Keys marked **HOLD** in red or amber (eject, self destruct, emergency exit, jettison) only fire after you
+  hold them for about a second.
+- Space Brake, Brake, Boost, Push To Talk, Look Behind, Freelook and Free Camera stay pressed for as long as
+  your finger is down.
+- Presses only go to Star Citizen. If the game is not the focused window the tray app brings it forward
+  first, and if the game is not running nothing is sent.
+
+### Keys the game ships without
+
+Star Citizen has an action for each of these but gives none of them a key, so there is nothing for the deck
+to press until they are bound: the 12 emotes, the 7 shield face keys, 13 MFD keys, 4 weapon keys (guns mode,
+missile mode, staggered fire, arm fewer missiles) and the 2 ground vehicle door keys. Until then those keys
+show **SET UP**.
+
+**Set up missing keys in Star Citizen...** in the tray menu binds them. With the game closed it adds the
+keys to your `actionmaps.xml`. It shows the full list before it changes anything.
+
+- It uses combos you would not press by hand: Right Ctrl, Right Alt or Left Alt with a numpad digit, and
+  Right Ctrl or Right Alt with Insert, Home, End, Page Up or Page Down.
+- It only adds keys to actions that have none, and never reuses a combo that is already taken.
+- Nothing else in the file is changed.
+- The old file is saved first in `%APPDATA%\VerseDeckLink\backups`.
+
+You can also bind any of these yourself in the game's keybinding screen; the deck picks up whatever you
+choose.
+
+### Changing the keys
+
+Right-click the tray icon and choose **Edit control deck (deck.json)**. Saving the file updates the widget
+straight away.
+
+```json
+{
+  "version": 3,
+  "views": [
+    { "id": "flight", "label": "Flight", "short": "FLT", "context": "ship", "groups": ["flt", "pwr", "tgt", "sys"], "pinned": ["emr"] }
+  ],
+  "groups": [
+    { "id": "flt", "icon": "ship", "kind": "ship", "label": "Flight", "keys": [
+      { "id": "flt.gear", "label": "Landing Gear", "icon": "gear", "sc": "v_toggle_landing_system", "keys": "n", "mode": "tap" }
+    ] }
+  ]
+}
+```
+
+- A **view** is one tab. `context` is `ship`, `ground` or `foot` and decides which tab the auto switch picks.
+  `groups` lists the block each slot starts with, left to right (`feed`, `nav`, `ops` and `rig` are the
+  built-in data blocks). `pinned` blocks are always shown and cannot be swapped out. Blocks you pick on the
+  widget are kept separately in `layout.json`; if you change a view's `groups` here, your picks for that tab
+  are dropped.
+- A **group** is one block. Twelve keys make a block four wide and three high. `kind` is `ship` or `foot`
+  and only sets its colour in the block list.
+- A **key**: `sc` is the game's action name (used to pick up your rebinds), `keys` is the fallback combo such
+  as `ralt+r`, `mode` is `tap`, `long` (with `holdMs`) or `hold`, `confirm: true` adds the hold-to-confirm
+  guard, `tone` is `go`, `warn` or `bad`. For an action with no default key, `map` (its action map) and
+  `suggest` (a combo) let the key setup bind it. `seq` runs a small macro, for example
+  `[{ "keys": "f1" }, { "wait": 400 }, { "keys": "f2" }]`.
+
+## What the log can and cannot tell you
+
+Star Citizen 4.10 no longer writes kills, damage or your wallet balance to `Game.log`, so there is no kill
+feed and the aUEC total counts only what passes through trade terminals, shops and player transfers. Ship
+state such as gear down or shields up is not logged either, so deck keys do not show on/off state.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| Status bar stays on "Awaiting telemetry" | Check the folder setting and that file access is allowed for the widget in iCUE. Or run Verse Deck Link, which reads the log itself. |
+| Ticker says LINK OFFLINE | Start `VerseDeckLink.exe`. Check that the localhost permission is allowed in iCUE. |
+| A key does nothing in game | The key shows the bind it sends. If it says UNBOUND, bind the action in game or set `keys` in `deck.json`. |
+| Keys say SET UP | Close the game and run **Set up missing keys in Star Citizen...** from the tray menu. |
+| Set-up keys stopped working after a patch or a keybind reset | The game replaced your keybinds. Run the key setup again. |
+| The block I picked is gone after a restart | Run Verse Deck Link; it is what stores the layout. |
+| Keys reach the wrong window | Leave **Test mode** unticked in the tray menu. |
+| Text is too small | Set **Text Size** to Large or Extra large in the widget settings. |
+| Something else | `%APPDATA%\VerseDeckLink\link.log` records connections and every key sent. |
+
+## Privacy and safety
+
+- The widget makes no internet requests. Its only connection is to the tray app on the same PC.
+- Verse Deck Link reads `Game.log` and `actionmaps.xml`, and sends ordinary keyboard and mouse input, the
+  same way a macro keyboard does. It does not read or change game memory.
+- The only game file it ever writes is `actionmaps.xml`, and only when you run the key setup.
+- It refuses connections from web pages, so a site open in your browser cannot press keys.
+- Not affiliated with Cloud Imperium Games, Roberts Space Industries, Corsair or Elgato.
+
+## Building from source
+
+The source is in `widget/VerseDeck` and `companion/src`.
+
+```
+cd tools; npm install; cd ..
+node dev/gen-companion-res.js
+powershell -ExecutionPolicy Bypass -File companion/build.ps1
+powershell -ExecutionPolicy Bypass -File dev/make-dist.ps1 -Version 1.2.0
+```
+
+- `npm install` fetches Corsair's widget packager. It is only needed once.
+- `gen-companion-res.js` copies the deck and the log markers from the widget into the tray app, so run it
+  after changing `deckdata.js` or `parser.js`.
+- The companion builds with the C# compiler that ships with Windows, so no SDK is needed.
+- `make-dist.ps1` writes the widget, the tray app, this README and a source zip to `dist/`.
+
+Tests:
+
+```
+powershell -ExecutionPolicy Bypass -File dev/run-companion-test.ps1 -Mode testmode
+powershell -ExecutionPolicy Bypass -File dev/run-companion-test.ps1 -Mode focus
+powershell -ExecutionPolicy Bypass -File dev/run-widget-link-test.ps1
+```
+
+The tray app runs in dry-run mode in all three, so no keys are pressed. The last one drives the widget in
+headless Edge against the tray app on port 47823, so quit Verse Deck Link first.
+
+`dev/fixtures/demo_game.log` is the example log from
+[sc-log-tracker](https://github.com/DefaultHahn/sc-log-tracker) (MIT licence).

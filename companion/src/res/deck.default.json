@@ -1,0 +1,1518 @@
+{
+  "version": 3,
+  "views": [
+    {
+      "id": "flight",
+      "label": "Flight",
+      "short": "FLT",
+      "context": "ship",
+      "groups": [
+        "flt",
+        "pwr",
+        "tgt",
+        "sys"
+      ],
+      "pinned": [
+        "emr"
+      ]
+    },
+    {
+      "id": "work",
+      "label": "Industry",
+      "short": "IND",
+      "context": "ship",
+      "groups": [
+        "flt",
+        "ind",
+        "pwr",
+        "sys"
+      ],
+      "pinned": [
+        "emr"
+      ]
+    },
+    {
+      "id": "ground",
+      "label": "Ground",
+      "short": "GND",
+      "context": "ground",
+      "groups": [
+        "gnd",
+        "tgt",
+        "sys",
+        "nav"
+      ],
+      "pinned": [
+        "emr"
+      ]
+    },
+    {
+      "id": "foot",
+      "label": "On Foot",
+      "short": "FOOT",
+      "context": "foot",
+      "groups": [
+        "suit",
+        "wpn",
+        "emo",
+        "com",
+        "feed"
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "flt",
+      "icon": "ship",
+      "kind": "ship",
+      "label": "Flight",
+      "note": "Cockpit",
+      "keys": [
+        {
+          "id": "flt.ready",
+          "label": "Flight Ready",
+          "icon": "power",
+          "sc": "v_flightready",
+          "keys": "ralt+r",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "flt.gear",
+          "label": "Landing Gear",
+          "icon": "gear",
+          "sc": "v_toggle_landing_system",
+          "keys": "n",
+          "mode": "tap"
+        },
+        {
+          "id": "flt.mode",
+          "label": "SCM / NAV",
+          "icon": "swap",
+          "sc": "v_master_mode_cycle_long",
+          "keys": "b",
+          "mode": "long",
+          "holdMs": 450
+        },
+        {
+          "id": "flt.qt",
+          "label": "Engage Quantum",
+          "icon": "quantum",
+          "sc": "v_toggle_qdrive_engagement",
+          "keys": "mouse1",
+          "mode": "long",
+          "holdMs": 900,
+          "tone": "go"
+        },
+        {
+          "id": "flt.decouple",
+          "label": "Decoupled",
+          "icon": "decouple",
+          "sc": "v_ifcs_vector_decoupling_toggle",
+          "keys": "c",
+          "mode": "tap"
+        },
+        {
+          "id": "flt.cruise",
+          "label": "Cruise",
+          "icon": "cruise",
+          "sc": "v_ifcs_throttle_swap_mode",
+          "keys": "lalt+c",
+          "mode": "tap"
+        },
+        {
+          "id": "flt.vtol",
+          "label": "VTOL",
+          "icon": "vtol",
+          "sc": "v_vtol_toggle",
+          "keys": "k",
+          "mode": "tap"
+        },
+        {
+          "id": "flt.brake",
+          "label": "Space Brake",
+          "icon": "brake",
+          "sc": "v_space_brake",
+          "keys": "x",
+          "mode": "hold"
+        },
+        {
+          "id": "flt.atc",
+          "label": "Request Landing",
+          "icon": "tower",
+          "sc": "v_atc_request",
+          "keys": "lalt+n",
+          "mode": "tap"
+        },
+        {
+          "id": "flt.autoland",
+          "label": "Autoland",
+          "icon": "autoland",
+          "sc": "v_autoland",
+          "keys": "n",
+          "mode": "long",
+          "holdMs": 700
+        },
+        {
+          "id": "flt.dock",
+          "label": "Dock / Cargo",
+          "icon": "cargo",
+          "sc": "v_toggle_docking_request",
+          "keys": "ralt+n",
+          "mode": "tap"
+        },
+        {
+          "id": "flt.exit",
+          "label": "Exit Seat",
+          "icon": "exit",
+          "sc": "pl_exit",
+          "keys": "y",
+          "mode": "long",
+          "holdMs": 700,
+          "tone": "warn"
+        }
+      ]
+    },
+    {
+      "id": "pwr",
+      "icon": "power",
+      "kind": "ship",
+      "label": "Power",
+      "note": "Engineering",
+      "keys": [
+        {
+          "id": "pwr.all",
+          "label": "Power All",
+          "icon": "power",
+          "sc": "v_power_toggle",
+          "keys": "u",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "pwr.thr",
+          "label": "Thrusters",
+          "icon": "thruster",
+          "sc": "v_power_toggle_thrusters",
+          "keys": "i",
+          "mode": "tap"
+        },
+        {
+          "id": "pwr.shd",
+          "label": "Shields",
+          "icon": "shield",
+          "sc": "v_power_toggle_shields",
+          "keys": "o",
+          "mode": "tap"
+        },
+        {
+          "id": "pwr.wpn",
+          "label": "Weapons",
+          "icon": "weapon",
+          "sc": "v_power_toggle_weapons",
+          "keys": "p",
+          "mode": "tap"
+        },
+        {
+          "id": "pwr.wpnup",
+          "label": "Weapons +",
+          "icon": "weapon",
+          "sc": "v_engineering_assignment_weapons_increase",
+          "keys": "f5",
+          "mode": "tap"
+        },
+        {
+          "id": "pwr.engup",
+          "label": "Engines +",
+          "icon": "thruster",
+          "sc": "v_engineering_assignment_engine_increase",
+          "keys": "f6",
+          "mode": "tap"
+        },
+        {
+          "id": "pwr.shdup",
+          "label": "Shields +",
+          "icon": "shield",
+          "sc": "v_engineering_assignment_shields_increase",
+          "keys": "f7",
+          "mode": "tap"
+        },
+        {
+          "id": "pwr.reset",
+          "label": "Reset Power",
+          "icon": "reset",
+          "sc": "v_engineering_assignment_reset",
+          "keys": "f8",
+          "mode": "tap"
+        },
+        {
+          "id": "pwr.wpnmax",
+          "label": "Weapons Max",
+          "icon": "weapon",
+          "sc": "v_engineering_assignment_weapons_max",
+          "keys": "f5",
+          "mode": "long",
+          "holdMs": 600
+        },
+        {
+          "id": "pwr.engmax",
+          "label": "Engines Max",
+          "icon": "thruster",
+          "sc": "v_engineering_assignment_engine_max",
+          "keys": "f6",
+          "mode": "long",
+          "holdMs": 600
+        },
+        {
+          "id": "pwr.shdmax",
+          "label": "Shields Max",
+          "icon": "shield",
+          "sc": "v_engineering_assignment_shields_max",
+          "keys": "f7",
+          "mode": "long",
+          "holdMs": 600
+        },
+        {
+          "id": "pwr.ports",
+          "label": "Port Locks",
+          "icon": "lock",
+          "sc": "v_toggle_all_portlocks",
+          "keys": "ralt+k",
+          "mode": "tap"
+        }
+      ]
+    },
+    {
+      "id": "tgt",
+      "icon": "target",
+      "kind": "ship",
+      "label": "Targeting",
+      "note": "Combat",
+      "keys": [
+        {
+          "id": "tgt.hostile",
+          "label": "Next Hostile",
+          "icon": "hostile",
+          "sc": "v_target_cycle_hostile_fwd",
+          "keys": "5",
+          "mode": "tap",
+          "tone": "warn"
+        },
+        {
+          "id": "tgt.attacker",
+          "label": "Attacker",
+          "icon": "target",
+          "sc": "v_target_cycle_attacker_fwd",
+          "keys": "4",
+          "mode": "tap",
+          "tone": "warn"
+        },
+        {
+          "id": "tgt.reticle",
+          "label": "Lock Reticle",
+          "icon": "weapon",
+          "sc": "v_target_cycle_in_view_fwd",
+          "keys": "t",
+          "mode": "tap"
+        },
+        {
+          "id": "tgt.unlock",
+          "label": "Unlock",
+          "icon": "unlock",
+          "sc": "v_target_unlock",
+          "keys": "lalt+t",
+          "mode": "tap"
+        },
+        {
+          "id": "tgt.friendly",
+          "label": "Friendly",
+          "icon": "friendly",
+          "sc": "v_target_cycle_friendly_fwd",
+          "keys": "6",
+          "mode": "tap"
+        },
+        {
+          "id": "tgt.all",
+          "label": "All Targets",
+          "icon": "target",
+          "sc": "v_target_cycle_all_fwd",
+          "keys": "7",
+          "mode": "tap"
+        },
+        {
+          "id": "tgt.sub",
+          "label": "Sub-Target",
+          "icon": "module",
+          "sc": "v_target_cycle_subitem_fwd",
+          "keys": "r",
+          "mode": "tap"
+        },
+        {
+          "id": "tgt.pin",
+          "label": "Pin Target",
+          "icon": "pin",
+          "sc": "v_target_toggle_pin_index_1",
+          "keys": "lalt+1",
+          "mode": "tap"
+        },
+        {
+          "id": "tgt.decoy",
+          "label": "Decoy",
+          "icon": "decoy",
+          "sc": "v_weapon_countermeasure_decoy_launch",
+          "keys": "h",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "tgt.noise",
+          "label": "Noise",
+          "icon": "noise",
+          "sc": "v_weapon_countermeasure_noise_launch",
+          "keys": "j",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "tgt.gimbal",
+          "label": "Gimbals",
+          "icon": "gimbal",
+          "sc": "v_weapon_gimbals_state_toggle",
+          "keys": "g",
+          "mode": "tap"
+        },
+        {
+          "id": "tgt.hail",
+          "label": "Hail Target",
+          "icon": "hail",
+          "sc": "v_target_hail",
+          "keys": "9",
+          "mode": "tap"
+        }
+      ]
+    },
+    {
+      "id": "ind",
+      "icon": "mining",
+      "kind": "ship",
+      "label": "Industry",
+      "note": "Mining and salvage",
+      "keys": [
+        {
+          "id": "ind.mine",
+          "label": "Mining Mode",
+          "icon": "mining",
+          "sc": "v_toggle_mining_mode",
+          "keys": "m",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "ind.laser",
+          "label": "Fire Laser",
+          "icon": "laser",
+          "sc": "v_toggle_mining_laser_fire",
+          "keys": "mouse1",
+          "mode": "tap"
+        },
+        {
+          "id": "ind.lasertype",
+          "label": "Switch Laser",
+          "icon": "swap",
+          "sc": "v_toggle_mining_laser_type",
+          "keys": "lalt+mouse1",
+          "mode": "tap"
+        },
+        {
+          "id": "ind.jettison",
+          "label": "Jettison Cargo",
+          "icon": "jettison",
+          "sc": "v_jettison_volatile_cargo",
+          "keys": "lalt+j",
+          "mode": "tap",
+          "confirm": true,
+          "tone": "bad"
+        },
+        {
+          "id": "ind.mod1",
+          "label": "Module 1",
+          "icon": "module",
+          "sc": "v_mining_use_consumable1",
+          "keys": "lalt+1",
+          "mode": "tap"
+        },
+        {
+          "id": "ind.mod2",
+          "label": "Module 2",
+          "icon": "module",
+          "sc": "v_mining_use_consumable2",
+          "keys": "lalt+2",
+          "mode": "tap"
+        },
+        {
+          "id": "ind.mod3",
+          "label": "Module 3",
+          "icon": "module",
+          "sc": "v_mining_use_consumable3",
+          "keys": "lalt+3",
+          "mode": "tap"
+        },
+        {
+          "id": "ind.gimbal",
+          "label": "Salvage Gimbal",
+          "icon": "gimbal",
+          "sc": "v_salvage_toggle_gimbal_mode",
+          "keys": "g",
+          "mode": "tap"
+        },
+        {
+          "id": "ind.fracture",
+          "label": "Fracture",
+          "icon": "cut",
+          "sc": "v_salvage_toggle_fire_fracture",
+          "keys": "ralt+w",
+          "mode": "tap"
+        },
+        {
+          "id": "ind.disint",
+          "label": "Disintegrate",
+          "icon": "cut",
+          "sc": "v_salvage_toggle_fire_disintegrate",
+          "keys": "ralt+s",
+          "mode": "tap"
+        },
+        {
+          "id": "ind.beaml",
+          "label": "Left Beam",
+          "icon": "beam",
+          "sc": "v_salvage_toggle_fire_left",
+          "keys": "ralt+a",
+          "mode": "tap"
+        },
+        {
+          "id": "ind.beamr",
+          "label": "Right Beam",
+          "icon": "beam",
+          "sc": "v_salvage_toggle_fire_right",
+          "keys": "ralt+d",
+          "mode": "tap"
+        }
+      ]
+    },
+    {
+      "id": "sys",
+      "icon": "eye",
+      "kind": "ship",
+      "label": "Systems",
+      "note": "Displays and view",
+      "keys": [
+        {
+          "id": "sys.mobi",
+          "label": "mobiGlas",
+          "icon": "mobi",
+          "sc": "mobiglas",
+          "keys": "f1",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "sys.map",
+          "label": "Star Map",
+          "icon": "map",
+          "sc": "v_starmap",
+          "keys": "f2",
+          "mode": "tap"
+        },
+        {
+          "id": "sys.lights",
+          "label": "Headlights",
+          "icon": "light",
+          "sc": "v_lights",
+          "keys": "l",
+          "mode": "tap"
+        },
+        {
+          "id": "sys.scan",
+          "label": "Scan Mode",
+          "icon": "scan",
+          "sc": "v_toggle_scan_mode",
+          "keys": "v",
+          "mode": "tap"
+        },
+        {
+          "id": "sys.ping",
+          "label": "Ping",
+          "icon": "ping",
+          "sc": "v_invoke_ping",
+          "keys": "tab",
+          "mode": "long",
+          "holdMs": 500
+        },
+        {
+          "id": "sys.lightamp",
+          "label": "Light Amp",
+          "icon": "eye",
+          "sc": "v_light_amplification_toggle",
+          "keys": "ralt+l",
+          "mode": "tap"
+        },
+        {
+          "id": "sys.cam",
+          "label": "Camera",
+          "icon": "camera",
+          "sc": "v_view_cycle_fwd",
+          "keys": "f4",
+          "mode": "tap"
+        },
+        {
+          "id": "sys.lookback",
+          "label": "Look Behind",
+          "icon": "camera",
+          "sc": "v_view_look_behind",
+          "keys": "comma",
+          "mode": "hold"
+        },
+        {
+          "id": "sys.freelook",
+          "label": "Freelook",
+          "icon": "eye",
+          "sc": "v_view_freelook_mode",
+          "keys": "z",
+          "mode": "hold"
+        }
+      ]
+    },
+    {
+      "id": "gun",
+      "icon": "weapon",
+      "kind": "ship",
+      "label": "Weapons",
+      "note": "Ship guns and missiles",
+      "keys": [
+        {
+          "id": "gun.guns",
+          "label": "Guns Mode",
+          "icon": "weapon",
+          "sc": "v_set_guns_mode",
+          "keys": "",
+          "mode": "tap",
+          "tone": "warn",
+          "map": "seat_general",
+          "suggest": "rctrl+end"
+        },
+        {
+          "id": "gun.missiles",
+          "label": "Missile Mode",
+          "icon": "missile",
+          "sc": "v_set_missile_mode",
+          "keys": "",
+          "mode": "tap",
+          "tone": "warn",
+          "map": "seat_general",
+          "suggest": "rctrl+pgdn"
+        },
+        {
+          "id": "gun.gimbal",
+          "label": "Gimbals",
+          "icon": "gimbal",
+          "sc": "v_weapon_gimbals_state_toggle",
+          "keys": "g",
+          "mode": "tap"
+        },
+        {
+          "id": "gun.aim",
+          "label": "Aim Mode",
+          "icon": "target",
+          "sc": "v_weapon_aim_type_cycle",
+          "keys": "ralt+g",
+          "mode": "tap"
+        },
+        {
+          "id": "gun.stagger",
+          "label": "Staggered Fire",
+          "icon": "firemode",
+          "sc": "v_weapon_staggered_fire_toggle",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_weapons",
+          "suggest": "ralt+insert"
+        },
+        {
+          "id": "gun.more",
+          "label": "Arm More",
+          "icon": "missile",
+          "sc": "v_weapon_increase_max_missiles",
+          "keys": "g",
+          "mode": "tap"
+        },
+        {
+          "id": "gun.fewer",
+          "label": "Arm Fewer",
+          "icon": "missile",
+          "sc": "v_weapon_decrease_max_missiles",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_missiles",
+          "suggest": "ralt+home"
+        },
+        {
+          "id": "gun.mreset",
+          "label": "Reset Missiles",
+          "icon": "reset",
+          "sc": "v_weapon_reset_max_missiles",
+          "keys": "lalt+g",
+          "mode": "tap"
+        },
+        {
+          "id": "gun.decoy",
+          "label": "Decoy",
+          "icon": "decoy",
+          "sc": "v_weapon_countermeasure_decoy_launch",
+          "keys": "h",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "gun.noise",
+          "label": "Noise",
+          "icon": "noise",
+          "sc": "v_weapon_countermeasure_noise_launch",
+          "keys": "j",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "gun.burst",
+          "label": "Decoy Burst +",
+          "icon": "decoy",
+          "sc": "v_weapon_countermeasure_decoy_burst_increase",
+          "keys": "ralt+h",
+          "mode": "tap"
+        },
+        {
+          "id": "gun.pwr",
+          "label": "Weapons Power",
+          "icon": "power",
+          "sc": "v_power_toggle_weapons",
+          "keys": "p",
+          "mode": "tap"
+        }
+      ]
+    },
+    {
+      "id": "shd",
+      "icon": "shield",
+      "kind": "ship",
+      "label": "Shields",
+      "note": "Faces and power",
+      "keys": [
+        {
+          "id": "shd.up",
+          "label": "Top",
+          "icon": "up",
+          "sc": "v_shield_raise_level_up",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_defensive",
+          "suggest": "ralt+np_9"
+        },
+        {
+          "id": "shd.fwd",
+          "label": "Front",
+          "icon": "shield",
+          "sc": "v_shield_raise_level_forward",
+          "keys": "",
+          "mode": "tap",
+          "tone": "go",
+          "map": "spaceship_defensive",
+          "suggest": "ralt+np_8"
+        },
+        {
+          "id": "shd.down",
+          "label": "Bottom",
+          "icon": "down",
+          "sc": "v_shield_raise_level_down",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_defensive",
+          "suggest": "ralt+np_3"
+        },
+        {
+          "id": "shd.pwr",
+          "label": "Shields Power",
+          "icon": "power",
+          "sc": "v_power_toggle_shields",
+          "keys": "o",
+          "mode": "tap",
+          "tone": "warn"
+        },
+        {
+          "id": "shd.left",
+          "label": "Left",
+          "icon": "left",
+          "sc": "v_shield_raise_level_left",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_defensive",
+          "suggest": "ralt+np_4"
+        },
+        {
+          "id": "shd.reset",
+          "label": "Reset Faces",
+          "icon": "reset",
+          "sc": "v_shield_reset_level",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_defensive",
+          "suggest": "ralt+np_0"
+        },
+        {
+          "id": "shd.right",
+          "label": "Right",
+          "icon": "right",
+          "sc": "v_shield_raise_level_right",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_defensive",
+          "suggest": "ralt+np_6"
+        },
+        {
+          "id": "shd.more",
+          "label": "Shields +",
+          "icon": "shield",
+          "sc": "v_engineering_assignment_shields_increase",
+          "keys": "f7",
+          "mode": "tap"
+        },
+        {
+          "id": "shd.max",
+          "label": "Shields Max",
+          "icon": "shield",
+          "sc": "v_engineering_assignment_shields_max",
+          "keys": "f7",
+          "mode": "long",
+          "holdMs": 600
+        },
+        {
+          "id": "shd.back",
+          "label": "Back",
+          "icon": "shield",
+          "sc": "v_shield_raise_level_back",
+          "keys": "",
+          "mode": "tap",
+          "tone": "go",
+          "map": "spaceship_defensive",
+          "suggest": "ralt+np_5"
+        },
+        {
+          "id": "shd.min",
+          "label": "Shields Min",
+          "icon": "shield",
+          "sc": "v_engineering_assignment_shields_min",
+          "keys": "lalt+f7",
+          "mode": "long",
+          "holdMs": 600
+        },
+        {
+          "id": "shd.less",
+          "label": "Shields -",
+          "icon": "shield",
+          "sc": "v_engineering_assignment_shields_decrease",
+          "keys": "lalt+f7",
+          "mode": "tap"
+        }
+      ]
+    },
+    {
+      "id": "mfd",
+      "icon": "screen",
+      "kind": "ship",
+      "label": "MFD",
+      "note": "Cockpit screens",
+      "keys": [
+        {
+          "id": "mfd.prev",
+          "label": "Prev View",
+          "icon": "swap",
+          "sc": "v_mfd_interact_cycle_backwards_short",
+          "keys": "lalt+q",
+          "mode": "tap"
+        },
+        {
+          "id": "mfd.up",
+          "label": "MFD Up",
+          "icon": "up",
+          "sc": "v_mfd_movement_up_short",
+          "keys": "",
+          "mode": "tap",
+          "tone": "go",
+          "map": "vehicle_mfd",
+          "suggest": "lalt+np_8"
+        },
+        {
+          "id": "mfd.next",
+          "label": "Next View",
+          "icon": "swap",
+          "sc": "v_mfd_interact_cycle_forwards_short",
+          "keys": "lalt+e",
+          "mode": "tap"
+        },
+        {
+          "id": "mfd.self",
+          "label": "Self Status",
+          "icon": "ship",
+          "sc": "v_mfd_select_view_self_status_short",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_mfd",
+          "suggest": "lalt+np_1"
+        },
+        {
+          "id": "mfd.target",
+          "label": "Target Status",
+          "icon": "target",
+          "sc": "v_mfd_select_view_target_status_short",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_mfd",
+          "suggest": "lalt+np_3"
+        },
+        {
+          "id": "mfd.left",
+          "label": "MFD Left",
+          "icon": "left",
+          "sc": "v_mfd_movement_left_short",
+          "keys": "",
+          "mode": "tap",
+          "tone": "go",
+          "map": "vehicle_mfd",
+          "suggest": "lalt+np_4"
+        },
+        {
+          "id": "mfd.down",
+          "label": "MFD Down",
+          "icon": "down",
+          "sc": "v_mfd_movement_down_short",
+          "keys": "",
+          "mode": "tap",
+          "tone": "go",
+          "map": "vehicle_mfd",
+          "suggest": "lalt+np_2"
+        },
+        {
+          "id": "mfd.right",
+          "label": "MFD Right",
+          "icon": "right",
+          "sc": "v_mfd_movement_right_short",
+          "keys": "",
+          "mode": "tap",
+          "tone": "go",
+          "map": "vehicle_mfd",
+          "suggest": "lalt+np_6"
+        },
+        {
+          "id": "mfd.scan",
+          "label": "Scanning",
+          "icon": "scan",
+          "sc": "v_mfd_select_view_scanning_short",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_mfd",
+          "suggest": "lalt+np_7"
+        },
+        {
+          "id": "mfd.comms",
+          "label": "Comms",
+          "icon": "comm",
+          "sc": "v_mfd_select_view_comms_short",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_mfd",
+          "suggest": "lalt+np_9"
+        },
+        {
+          "id": "mfd.ifcs",
+          "label": "IFCS",
+          "icon": "cruise",
+          "sc": "v_mfd_select_view_ifcs_short",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_mfd",
+          "suggest": "lalt+np_0"
+        },
+        {
+          "id": "mfd.config",
+          "label": "Config",
+          "icon": "module",
+          "sc": "v_mfd_select_view_configuration_short",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_mfd",
+          "suggest": "ralt+np_7"
+        },
+        {
+          "id": "mfd.diag",
+          "label": "Diagnostics",
+          "icon": "medical",
+          "sc": "v_mfd_select_view_diagnostics_short",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_mfd",
+          "suggest": "rctrl+insert"
+        },
+        {
+          "id": "mfd.power",
+          "label": "Resource Net",
+          "icon": "system",
+          "sc": "v_mfd_select_view_resource_network_short",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_mfd",
+          "suggest": "rctrl+home"
+        },
+        {
+          "id": "mfd.repair",
+          "label": "Repair All",
+          "icon": "wrench",
+          "sc": "v_mfd_quick_action_repair_all",
+          "keys": "",
+          "mode": "tap",
+          "tone": "warn",
+          "map": "vehicle_mfd",
+          "suggest": "rctrl+pgup"
+        }
+      ]
+    },
+    {
+      "id": "gnd",
+      "icon": "rover",
+      "kind": "ship",
+      "label": "Ground",
+      "note": "Wheels and tracks",
+      "keys": [
+        {
+          "id": "gnd.ready",
+          "label": "Engine On",
+          "icon": "power",
+          "sc": "v_flightready",
+          "keys": "ralt+r",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "gnd.power",
+          "label": "Power",
+          "icon": "power",
+          "sc": "v_power_toggle",
+          "keys": "u",
+          "mode": "tap"
+        },
+        {
+          "id": "gnd.lights",
+          "label": "Headlights",
+          "icon": "light",
+          "sc": "v_lights",
+          "keys": "l",
+          "mode": "tap"
+        },
+        {
+          "id": "gnd.brake",
+          "label": "Brake",
+          "icon": "brake",
+          "sc": "v_brake",
+          "keys": "x",
+          "mode": "hold"
+        },
+        {
+          "id": "gnd.boost",
+          "label": "Boost",
+          "icon": "boost",
+          "sc": "v_boost",
+          "keys": "lshift",
+          "mode": "hold"
+        },
+        {
+          "id": "gnd.idle",
+          "label": "Brake On Idle",
+          "icon": "brake",
+          "sc": "v_mgv_switch_brake_on_idle",
+          "keys": "c",
+          "mode": "tap"
+        },
+        {
+          "id": "gnd.doors",
+          "label": "Doors",
+          "icon": "door",
+          "sc": "v_toggle_all_doors",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_general",
+          "suggest": "ralt+pgup"
+        },
+        {
+          "id": "gnd.locks",
+          "label": "Door Locks",
+          "icon": "lock",
+          "sc": "v_toggle_all_doorlocks",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_general",
+          "suggest": "ralt+pgdn"
+        },
+        {
+          "id": "gnd.ports",
+          "label": "Port Locks",
+          "icon": "lock",
+          "sc": "v_toggle_all_portlocks",
+          "keys": "ralt+k",
+          "mode": "tap"
+        },
+        {
+          "id": "gnd.cam",
+          "label": "Camera",
+          "icon": "camera",
+          "sc": "v_view_cycle_fwd",
+          "keys": "f4",
+          "mode": "tap"
+        },
+        {
+          "id": "gnd.lookback",
+          "label": "Look Behind",
+          "icon": "camera",
+          "sc": "v_view_look_behind",
+          "keys": "comma",
+          "mode": "hold"
+        },
+        {
+          "id": "gnd.exit",
+          "label": "Exit Seat",
+          "icon": "exit",
+          "sc": "pl_exit",
+          "keys": "y",
+          "mode": "long",
+          "holdMs": 700,
+          "tone": "warn"
+        }
+      ]
+    },
+    {
+      "id": "emr",
+      "icon": "danger",
+      "kind": "ship",
+      "label": "Danger",
+      "note": "",
+      "keys": [
+        {
+          "id": "emr.eject",
+          "label": "Eject",
+          "icon": "eject",
+          "sc": "v_eject",
+          "keys": "ralt+y",
+          "mode": "tap",
+          "confirm": true,
+          "tone": "bad"
+        },
+        {
+          "id": "emr.destruct",
+          "label": "Self Destruct",
+          "icon": "danger",
+          "sc": "v_self_destruct",
+          "keys": "backspace",
+          "mode": "long",
+          "confirm": true,
+          "holdMs": 1500,
+          "tone": "bad"
+        },
+        {
+          "id": "emr.exit",
+          "label": "Emergency Exit",
+          "icon": "exit",
+          "sc": "v_emergency_exit",
+          "keys": "lshift+u",
+          "mode": "tap",
+          "confirm": true,
+          "tone": "warn"
+        }
+      ]
+    },
+    {
+      "id": "suit",
+      "icon": "helmet",
+      "kind": "foot",
+      "label": "Suit",
+      "note": "Personal",
+      "keys": [
+        {
+          "id": "suit.mobi",
+          "label": "mobiGlas",
+          "icon": "mobi",
+          "sc": "mobiglas",
+          "keys": "f1",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "suit.map",
+          "label": "Star Map",
+          "icon": "map",
+          "sc": "v_starmap",
+          "keys": "f2",
+          "mode": "tap"
+        },
+        {
+          "id": "suit.inv",
+          "label": "Inventory",
+          "icon": "bag",
+          "sc": "pc_pit_inventory",
+          "keys": "i",
+          "mode": "tap"
+        },
+        {
+          "id": "suit.torch",
+          "label": "Flashlight",
+          "icon": "torch",
+          "sc": "toggle_flashlight",
+          "keys": "t",
+          "mode": "tap"
+        },
+        {
+          "id": "suit.helmet",
+          "label": "Helmet On / Off",
+          "icon": "helmet",
+          "sc": "toggleEquipHelmet",
+          "keys": "ralt+h",
+          "mode": "tap"
+        },
+        {
+          "id": "suit.stow",
+          "label": "Helmet Stow",
+          "icon": "helmet",
+          "sc": "toggleAttachHelmet",
+          "keys": "lalt+h",
+          "mode": "tap"
+        },
+        {
+          "id": "suit.wipe",
+          "label": "Wipe Visor",
+          "icon": "wipe",
+          "sc": "visor_wipe",
+          "keys": "lalt+x",
+          "mode": "tap"
+        },
+        {
+          "id": "suit.cam",
+          "label": "Third Person",
+          "icon": "camera",
+          "sc": "thirdperson",
+          "keys": "f4",
+          "mode": "tap"
+        },
+        {
+          "id": "suit.med",
+          "label": "Consumables",
+          "icon": "med",
+          "sc": "pc_qs_consumables",
+          "keys": "4",
+          "mode": "tap"
+        },
+        {
+          "id": "suit.loot",
+          "label": "Loot",
+          "icon": "loot",
+          "sc": "pc_pit_looting",
+          "keys": "i",
+          "mode": "long",
+          "holdMs": 500
+        },
+        {
+          "id": "suit.thought",
+          "label": "Inner Thought",
+          "icon": "thought",
+          "sc": "pc_personal_thought",
+          "keys": "lalt+f",
+          "mode": "tap"
+        },
+        {
+          "id": "suit.freecam",
+          "label": "Free Camera",
+          "icon": "eye",
+          "sc": "free_thirdperson_camera",
+          "keys": "z",
+          "mode": "hold"
+        }
+      ]
+    },
+    {
+      "id": "wpn",
+      "icon": "rifle",
+      "kind": "foot",
+      "label": "Loadout",
+      "note": "Hand weapons",
+      "keys": [
+        {
+          "id": "wpn.primary",
+          "label": "Primary",
+          "icon": "rifle",
+          "sc": "select_primary_pit",
+          "keys": "1",
+          "mode": "tap"
+        },
+        {
+          "id": "wpn.secondary",
+          "label": "Secondary",
+          "icon": "rifle",
+          "sc": "select_secondary_pit",
+          "keys": "2",
+          "mode": "tap"
+        },
+        {
+          "id": "wpn.sidearm",
+          "label": "Sidearm",
+          "icon": "pistol",
+          "sc": "select_sidearm_pit",
+          "keys": "3",
+          "mode": "tap"
+        },
+        {
+          "id": "wpn.melee",
+          "label": "Melee",
+          "icon": "knife",
+          "sc": "select_meleeweapon_pit",
+          "keys": "v",
+          "mode": "tap"
+        },
+        {
+          "id": "wpn.gadget",
+          "label": "Gadget",
+          "icon": "gadget",
+          "sc": "select_gadget_pit",
+          "keys": "5",
+          "mode": "tap"
+        },
+        {
+          "id": "wpn.unarmed",
+          "label": "Unarmed",
+          "icon": "fist",
+          "sc": "selectUnarmedCombat",
+          "keys": "6",
+          "mode": "tap"
+        },
+        {
+          "id": "wpn.reload",
+          "label": "Reload",
+          "icon": "reload",
+          "sc": "reload",
+          "keys": "r",
+          "mode": "tap"
+        },
+        {
+          "id": "wpn.holster",
+          "label": "Holster",
+          "icon": "pistol",
+          "sc": "holster",
+          "keys": "r",
+          "mode": "long",
+          "holdMs": 800
+        },
+        {
+          "id": "wpn.firemode",
+          "label": "Fire Mode",
+          "icon": "firemode",
+          "sc": "weapon_change_firemode",
+          "keys": "b",
+          "mode": "tap"
+        }
+      ]
+    },
+    {
+      "id": "emo",
+      "icon": "emote",
+      "kind": "foot",
+      "label": "Emotes",
+      "note": "Social",
+      "keys": [
+        {
+          "id": "emo.wave",
+          "label": "Wave",
+          "icon": "emote",
+          "sc": "emote_wave",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_1"
+        },
+        {
+          "id": "emo.salute",
+          "label": "Salute",
+          "icon": "emote",
+          "sc": "emote_salute",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_2"
+        },
+        {
+          "id": "emo.cheer",
+          "label": "Cheer",
+          "icon": "emote",
+          "sc": "emote_cheer",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_3"
+        },
+        {
+          "id": "emo.clap",
+          "label": "Clap",
+          "icon": "emote",
+          "sc": "emote_clap",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_4"
+        },
+        {
+          "id": "emo.agree",
+          "label": "Agree",
+          "icon": "emote",
+          "sc": "emote_agree",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_5"
+        },
+        {
+          "id": "emo.disagree",
+          "label": "Disagree",
+          "icon": "emote",
+          "sc": "emote_disagree",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_6"
+        },
+        {
+          "id": "emo.point",
+          "label": "Point",
+          "icon": "emote",
+          "sc": "emote_point",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_7"
+        },
+        {
+          "id": "emo.come",
+          "label": "Come",
+          "icon": "emote",
+          "sc": "emote_come",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_8"
+        },
+        {
+          "id": "emo.wait",
+          "label": "Wait",
+          "icon": "emote",
+          "sc": "emote_wait",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_9"
+        },
+        {
+          "id": "emo.laugh",
+          "label": "Laugh",
+          "icon": "emote",
+          "sc": "emote_laugh",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "rctrl+np_0"
+        },
+        {
+          "id": "emo.dance",
+          "label": "Dance",
+          "icon": "emote",
+          "sc": "emote_dance",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "ralt+np_1"
+        },
+        {
+          "id": "emo.sit",
+          "label": "Sit",
+          "icon": "emote",
+          "sc": "emote_sit",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_emotes",
+          "suggest": "ralt+np_2"
+        }
+      ]
+    },
+    {
+      "id": "com",
+      "icon": "comm",
+      "kind": "foot",
+      "label": "Comms",
+      "note": "",
+      "keys": [
+        {
+          "id": "com.accept",
+          "label": "Accept",
+          "icon": "check",
+          "sc": "notification_accept",
+          "keys": "lbracket",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "com.decline",
+          "label": "Decline",
+          "icon": "cross",
+          "sc": "notification_decline",
+          "keys": "rbracket",
+          "mode": "tap",
+          "tone": "warn"
+        },
+        {
+          "id": "com.chat",
+          "label": "Chat Window",
+          "icon": "hail",
+          "sc": "toggle_chat",
+          "keys": "f12",
+          "mode": "tap"
+        },
+        {
+          "id": "com.link",
+          "label": "CommLink",
+          "icon": "comm",
+          "sc": "toggle_contact",
+          "keys": "f11",
+          "mode": "tap"
+        },
+        {
+          "id": "com.ptt",
+          "label": "Push To Talk",
+          "icon": "comm",
+          "sc": "foip_pushtotalk",
+          "keys": "np_add",
+          "mode": "hold"
+        },
+        {
+          "id": "com.rescue",
+          "label": "Request Rescue",
+          "icon": "rescue",
+          "sc": "downedRevivalRequest",
+          "keys": "m",
+          "mode": "long",
+          "holdMs": 2200,
+          "tone": "warn"
+        }
+      ]
+    }
+  ]
+}

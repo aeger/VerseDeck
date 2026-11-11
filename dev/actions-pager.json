@@ -1,0 +1,6 @@
+[
+ {"eval":"JSON.stringify({pager: [].map.call(document.querySelectorAll('.pg'), function(e){return e.textContent + (e.classList.contains('on') ? '*' : '')}), groups: [].map.call(document.querySelectorAll('.grp .gtag'), function(e){return e.textContent}).join(',')})"},
+ {"tapSel":".pg[data-screen='1']"}, {"wait":300},
+ {"eval":"JSON.stringify({pager: [].map.call(document.querySelectorAll('.pg'), function(e){return e.textContent + (e.classList.contains('on') ? '*' : '')}), groups: [].map.call(document.querySelectorAll('.grp .gtag'), function(e){return e.textContent}).join(',')})"},
+ {"tapSel":"[data-key='emr.exit']"}, {"wait":200}
+]

@@ -1,0 +1,21 @@
+[
+ {"eval":"JSON.stringify({view: document.querySelector('.vtab.on').textContent, groups: [].map.call(document.querySelectorAll('.grp .gtag'), function(e){return e.textContent}).join(','), keys: document.querySelectorAll('.key').length})"},
+ {"tapSel":"[data-key='flt.gear']"}, {"wait":250},
+ {"eval":"'tap -> ' + document.getElementById('decklast').textContent"},
+ {"tapSel":"[data-key='emr.eject']"}, {"wait":250},
+ {"eval":"'short tap on a confirm key -> ' + document.getElementById('decklast').textContent + ' | toast: ' + document.getElementById('toast-t').textContent"},
+ {"downSel":"[data-key='emr.eject']"}, {"wait":450}, {"shot":"xl-arming.png"}, {"wait":700}, {"up":true}, {"wait":250},
+ {"eval":"'1.1s hold on a confirm key -> ' + document.getElementById('decklast').textContent"},
+ {"downSel":"[data-key='flt.brake']"}, {"wait":300},
+ {"eval":"'hold key while down -> ' + document.getElementById('decklast').textContent + ' down=' + document.querySelector(\"[data-key='flt.brake']\").classList.contains('down')"},
+ {"up":true}, {"wait":200},
+ {"eval":"'hold key released -> down=' + document.querySelector(\"[data-key='flt.brake']\").classList.contains('down')"},
+ {"tapSel":".vtab[data-view='foot']"}, {"wait":300},
+ {"eval":"JSON.stringify({view: document.querySelector('.vtab.on').textContent, groups: [].map.call(document.querySelectorAll('.grp .gtag'), function(e){return e.textContent}).join(','), keys: document.querySelectorAll('.key').length})"},
+ {"tapSel":"[data-key='emo.wave']"}, {"wait":250},
+ {"eval":"'emote tap -> ' + document.getElementById('decklast').textContent"},
+ {"tapSel":".vtab[data-view='data']"}, {"wait":300},
+ {"eval":"JSON.stringify({view: document.querySelector('.vtab.on').textContent, dataShown: getComputedStyle(document.getElementById('data')).display, groupsShown: getComputedStyle(document.getElementById('groups')).display})"},
+ {"tapSel":".vtab[data-view='work']"}, {"wait":300},
+ {"eval":"JSON.stringify({view: document.querySelector('.vtab.on').textContent, groups: [].map.call(document.querySelectorAll('.grp .gtag'), function(e){return e.textContent}).join(',')})"}
+]
