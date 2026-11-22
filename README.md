@@ -3,7 +3,7 @@
 A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDGE.
 
 <!-- images:start -->
-![The Flight tab in the Extra Large slot: Flight, Power, Targeting and Systems blocks with the Danger strip](docs/images/flight.png)
+![The Flight tab in the Extra Large slot: the Flight and Power panels with the Danger strip, and a button for the Targeting and Systems page](docs/images/flight.png)
 
 [Screenshots](#screenshots) · [Install](#install) · [The screen](#the-screen) · [The blocks](#the-blocks) ·
 [Widget settings](#widget-settings) · [The control deck](#the-control-deck) ·
@@ -11,8 +11,8 @@ A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDG
 <!-- images:end -->
 
 - **Touch control deck.** 150 keys in 14 blocks: Flight, Power, Targeting, Weapons, Shields, MFD, Systems,
-  Industry, Ground, Danger, Suit, Loadout, Emotes and Comms. In the Extra Large slot four blocks are on screen
-  at once, and you choose which block goes in each slot. Key presses are sent by a small tray app,
+  Industry, Ground, Danger, Suit, Loadout, Emotes and Comms. In the Extra Large slot up to four blocks are on screen
+  at once (three when they are all drawn panels), and you choose which block goes in each slot. Key presses are sent by a small tray app,
   Verse Deck Link.
 - **Live telemetry.** A status bar shows your ship, location, armistice state, quantum route, active contract
   and objective, FPS and temperatures. A ticker along the bottom shows the latest events from `Game.log`.
