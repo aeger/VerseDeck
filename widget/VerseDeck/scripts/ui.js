@@ -13,6 +13,7 @@
   var layoutSig = '';
   var userPickedAt = 0;
   var lastCtx = null;
+  var hereView = '';      // the view that suits where the game says you are (seat, vehicle, on foot), marked on its tab
   var deckShown = true;
   var topFeedKey = '';
   var toastTimer = 0;
@@ -116,7 +117,7 @@
       for (var j = 0; j < vw.groups.length; j++) if (INFO[vw.groups[j]] || groups[vw.groups[j]]) ids.push(vw.groups[j]);
       var pl = vw.pinned || [];
       for (var q = 0; q < pl.length; q++) if (groups[pl[q]] && ids.indexOf(pl[q]) < 0) pins.push(pl[q]);
-      if (ids.length) views.push({ id: vw.id, label: vw.label || vw.id, short: vw.short || vw.label || vw.id, context: vw.context || 'any',
+      if (ids.length) views.push({ id: vw.id, label: vw.label || vw.id, short: vw.short || vw.label || vw.id, context: vw.context || 'any', icon: vw.icon || '',
         groups: ids, pinned: pins, base: ids.join(',') });
     }
     if (!views.length) {
@@ -294,12 +295,12 @@
       (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : '') + body + '</button>';
   }
 
-  /* ---------- styled blocks: Flight, Shields, Suit, Loadout, Industry and MFD drawn as panels ----------
+  /* ---------- styled blocks: every key block except Danger has its own drawn panel ----------
    * Each builder gets `f(id)` (a key of the block, or null) and returns the block's body, or null
    * when a key it needs is missing (an edited deck.json), so the block falls back to the key grid.
    * Every control is still an element with data-key, so touch and key results work as for the grid. */
   var segOn = {};   // two-way switches (SCM / NAV, 1st / 3rd): true after an odd number of sends
-  var lastPick = {}; // block id -> the shield face, weapon slot or MFD view sent last, drawn lit
+  var lastPick = {}; // block id -> the shield face, weapon slot, MFD view, weapon mode or emote sent last, drawn lit
 
   function all(f, ids) { for (var i = 0; i < ids.length; i++) if (!f(ids[i])) return false; return true; }
   function label(t) { return '<div class="skg">' + esc(t) + '</div>'; }
@@ -377,6 +378,42 @@
       '<span class="gside r">Next view</span><div class="gdots">' + dots + '</div></div>' + tabs(MFD_VIEWS.slice(4), 'b');
   }
 
+  // Two-way things the game does not report: the deck flips its drawing on each send, like the SCM / NAV switch.
+  var FLIPS = { 'flt.mode': 1, 'suit.cam': 1, 'sys.lights': 1, 'sys.lightamp': 1, 'sys.scan': 1 };
+  function rnd(key, o) { o = o || {}; return '<div class="sk-rw">' + keyHtml(key, { cls: 'rnd' + (o.cls ? ' ' + o.cls : ''), inner: o.inner }) + '</div>'; }
+  function lbl(key) { return '<span class="kl">' + esc(key.label) + '</span>'; }
+  /** A flip switch: a lever drawn over or back each time the key is sent, with a lamp that is lit when it is over. */
+  function flip(key) {
+    return keyHtml(key, { cls: 'sw' + (segOn[key.id] ? ' alt' : ''), inner: '<i class="lamp"></i>' + lbl(key) +
+      '<span class="base"><i class="bat"></i></span><span class="pos"><span>On</span><span>Off</span></span>' });
+  }
+  var RETICLE = '<svg class="rt" viewBox="0 0 120 120" aria-hidden="true"><path d="M10 34V10h24M86 10h24v24M110 86v24H86M34 110H10V86" stroke-width="4"/>' +
+    '<circle cx="60" cy="60" r="26" stroke-width="2"/><path d="M60 22v16M60 82v16M22 60h16M82 60h16" stroke-width="3"/><circle cx="60" cy="60" r="3" fill="currentColor"/></svg>';
+  var MISSILE = '<svg viewBox="0 0 40 140" aria-hidden="true"><path d="M20 4 28 22V112L36 128H4L12 112V22Z"/><path d="M12 40H28"/></svg>';
+  // The cycle keys as a contact list: the colour and mark of the contacts each one steps through.
+  var CONTACTS = [
+    { id: 'tgt.hostile', c: 'hst', d: 'Red contacts' },
+    { id: 'tgt.attacker', c: 'atk', d: 'Who is shooting you' },
+    { id: 'tgt.friendly', c: 'frn', d: 'Party and allies' },
+    { id: 'tgt.all', c: 'all', d: 'Everything in range' }
+  ];
+  var EMOTES = ['emo.wave', 'emo.salute', 'emo.cheer', 'emo.clap', 'emo.agree', 'emo.disagree', 'emo.point', 'emo.come', 'emo.wait', 'emo.laugh', 'emo.dance', 'emo.sit'];
+  /** The emote wheel: one slice per emote, each a key; the one sent last is lit. */
+  function wheelHtml(f) {
+    var c = 220, R = 214, r = 74, n = EMOTES.length, out = '';
+    var pt = function (a, rad) { return (c + rad * Math.sin(a)).toFixed(1) + ' ' + (c - rad * Math.cos(a)).toFixed(1); };
+    for (var i = 0; i < n; i++) {
+      var key = f(EMOTES[i]);
+      var a0 = (i - 0.5) * 2 * Math.PI / n + 0.012, a1 = (i + 0.5) * 2 * Math.PI / n - 0.012, am = i * 2 * Math.PI / n;
+      var tx = c + 148 * Math.sin(am), ty = c - 148 * Math.cos(am);
+      out += '<g class="wdg' + (lastPick.emo === key.id ? ' on' : '') + (!keyBind(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '">' +
+        '<path d="M' + pt(a0, R) + ' A' + R + ' ' + R + ' 0 0 1 ' + pt(a1, R) + ' L' + pt(a1, r) + ' A' + r + ' ' + r + ' 0 0 0 ' + pt(a0, r) + ' Z"/>' +
+        svgText('wl', tx.toFixed(1), ty.toFixed(1), key.label.toUpperCase()) + svgText('wb', tx.toFixed(1), (ty + 17).toFixed(1), bindLabel(key)) + '</g>';
+    }
+    return '<svg class="wheel" viewBox="0 0 440 440" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + out +
+      '<circle class="hub" cx="220" cy="220" r="64"/>' + svgText('wh', 220, 215, 'EMOTE') + svgText('wn', 220, 238, n + ' SLOTS') + '</svg>';
+  }
+
   var STYLED = {
     flt: function (f) {
       if (!all(f, ['flt.ready', 'flt.mode', 'flt.qt', 'flt.gear', 'flt.atc', 'flt.autoland', 'flt.vtol', 'flt.dock', 'flt.decouple', 'flt.cruise', 'flt.brake', 'flt.exit'])) return null;
@@ -423,6 +460,92 @@
         '<div class="skc">' + label('Pick screen') + '<div class="sk-hat">' + hat('mfd.up', 'u') + hat('mfd.left', 'l') +
         '<span class="hmid">' + icon('screen') + '</span>' + hat('mfd.right', 'r') + hat('mfd.down', 'd') + '</div>' +
         label('Quick action') + '<div class="sk-guard">' + keyHtml(f('mfd.repair'), { cls: 'wide' }) + '</div></div></div>';
+    },
+    // A mixing desk: a breaker for all power, then one channel strip per system (max, more, on / off).
+    pwr: function (f) {
+      if (!all(f, ['pwr.all', 'pwr.thr', 'pwr.shd', 'pwr.wpn', 'pwr.wpnup', 'pwr.engup', 'pwr.shdup', 'pwr.reset', 'pwr.wpnmax', 'pwr.engmax', 'pwr.shdmax', 'pwr.ports'])) return null;
+      var ch = function (name, ic, max, up, tog) {
+        return '<div class="sk-ch"><div class="chh">' + icon(ic) + esc(name) + '</div><i class="rail"></i>' +
+          keyHtml(f(max), { cls: 'warn', inner: '<span class="kl">Max</span>' }) +
+          keyHtml(f(up), { inner: '<span class="plus">+</span><span class="kl">More</span>' }) +
+          keyHtml(f(tog), { cls: 'go', inner: icon('power') + '<span class="kl">On / Off</span>' }) + '</div>';
+      };
+      return '<div class="sk sk-pwr"><div class="skc">' + label('Master') +
+        keyHtml(f('pwr.all'), { cls: 'breaker', inner: '<span class="lever"><i>On</i></span>' + lbl(f('pwr.all')) }) +
+        keyHtml(f('pwr.reset'), { cls: 'wide' }) + keyHtml(f('pwr.ports'), { cls: 'wide' }) + '</div>' +
+        '<div class="skc">' + label('Channels') + '<div class="sk-chans">' +
+        ch('Weapons', 'weapon', 'pwr.wpnmax', 'pwr.wpnup', 'pwr.wpn') + ch('Engines', 'thruster', 'pwr.engmax', 'pwr.engup', 'pwr.thr') +
+        ch('Shields', 'shield', 'pwr.shdmax', 'pwr.shdup', 'pwr.shd') + '</div></div></div>';
+    },
+    // A reticle to lock, the cycle keys as a contact list, round launch buttons for countermeasures.
+    tgt: function (f) {
+      if (!all(f, ['tgt.hostile', 'tgt.attacker', 'tgt.reticle', 'tgt.unlock', 'tgt.friendly', 'tgt.all', 'tgt.sub', 'tgt.pin', 'tgt.decoy', 'tgt.noise', 'tgt.gimbal', 'tgt.hail'])) return null;
+      var list = '';
+      for (var i = 0; i < CONTACTS.length; i++) {
+        var k = f(CONTACTS[i].id);
+        list += keyHtml(k, { cls: 'ct ' + CONTACTS[i].c, inner: '<span class="iff"></span><span class="nm">' + lbl(k) + '<small>' + esc(CONTACTS[i].d) + '</small></span>' });
+      }
+      return '<div class="sk sk-tgt"><div class="skc">' + label('Lock') +
+        keyHtml(f('tgt.reticle'), { cls: 'reticle', inner: RETICLE + lbl(f('tgt.reticle')) }) +
+        '<div class="sk-duo">' + keysOf(f, ['tgt.pin', 'tgt.unlock']) + '</div></div>' +
+        '<div class="skc">' + label('Cycle targets') + '<div class="sk-list">' + list + '</div>' +
+        '<div class="sk-trio">' + keysOf(f, ['tgt.sub', 'tgt.gimbal', 'tgt.hail']) + '</div></div>' +
+        '<div class="skc">' + label('Counter') + rnd(f('tgt.decoy')) + rnd(f('tgt.noise')) + '</div></div>';
+    },
+    // An overhead panel: flip switches, a ping button, the view keys and two app tiles.
+    sys: function (f) {
+      if (!all(f, ['sys.mobi', 'sys.map', 'sys.lights', 'sys.scan', 'sys.ping', 'sys.lightamp', 'sys.cam', 'sys.lookback', 'sys.freelook'])) return null;
+      var app = function (k, c) { return keyHtml(k, { cls: 'app ' + c, inner: '<span class="ic">' + icon(k.icon) + '</span>' + lbl(k) }); };
+      return '<div class="sk sk-sys"><div class="sk-sws">' + flip(f('sys.lights')) + flip(f('sys.lightamp')) + flip(f('sys.scan')) + '</div>' +
+        rnd(f('sys.ping'), { cls: 'ping' }) +
+        '<div class="skc">' + label('View') + '<div class="sk-trio">' + keysOf(f, ['sys.cam', 'sys.lookback', 'sys.freelook']) + '</div></div>' +
+        '<div class="sk-apps">' + app(f('sys.mobi'), 'mobi') + app(f('sys.map'), 'map') + '</div></div>';
+    },
+    // Armament: a Guns / Missiles selector knob, a missile rack between Arm Fewer and Arm More, flare tubes.
+    gun: function (f) {
+      if (!all(f, ['gun.guns', 'gun.missiles', 'gun.gimbal', 'gun.aim', 'gun.stagger', 'gun.more', 'gun.fewer', 'gun.mreset', 'gun.decoy', 'gun.noise', 'gun.burst', 'gun.pwr'])) return null;
+      var det = function (id, cls) { var k = f(id); return keyHtml(k, { cls: 'det ' + cls + (lastPick.gun === id ? ' on' : ''), inner: '<span class="kl">' + (id === 'gun.guns' ? 'Guns' : 'Missiles') + '</span>' }); };
+      var bay = '';
+      for (var i = 0; i < 4; i++) bay += MISSILE;
+      return '<div class="sk sk-gun"><div class="skc">' + label('Mode') +
+        '<div class="sk-knob' + (lastPick.gun === 'gun.missiles' ? ' msl' : '') + '">' + det('gun.guns', 'l') + det('gun.missiles', 'r') +
+        '<svg class="kn" viewBox="30 60 170 152" aria-hidden="true"><path class="arc" d="M44 150 A80 80 0 0 1 186 150"/>' +
+        '<circle class="k1" cx="115" cy="150" r="58"/><circle class="k2" cx="115" cy="150" r="44"/><path class="needle" d="M115 150 L72 108"/><circle class="k3" cx="115" cy="150" r="9"/></svg></div>' +
+        keyHtml(f('gun.pwr'), { cls: 'wide' }) + '</div>' +
+        '<div class="skc">' + label('Missiles') + '<div class="sk-mrack">' +
+        keyHtml(f('gun.fewer'), { cls: 'arm', inner: '<span class="big">&minus;</span>' + lbl(f('gun.fewer')) }) +
+        '<div class="bay">' + bay + '</div>' +
+        keyHtml(f('gun.more'), { cls: 'arm', inner: '<span class="big">+</span>' + lbl(f('gun.more')) }) + '</div>' +
+        '<div class="sk-row">' + keysOf(f, ['gun.mreset', 'gun.gimbal', 'gun.aim', 'gun.stagger']) + '</div></div>' +
+        '<div class="skc">' + label('Flares') + '<div class="sk-tubes">' + keysOf(f, ['gun.decoy', 'gun.burst', 'gun.noise'], 'tube') + '</div></div></div>';
+    },
+    // A vehicle dashboard: a start button, Brake and Boost as pedals (held like the real thing), cabin switches.
+    gnd: function (f) {
+      if (!all(f, ['gnd.ready', 'gnd.power', 'gnd.lights', 'gnd.brake', 'gnd.boost', 'gnd.idle', 'gnd.doors', 'gnd.locks', 'gnd.ports', 'gnd.cam', 'gnd.lookback', 'gnd.exit'])) return null;
+      var pedal = function (id, c) { var k = f(id); return keyHtml(k, { cls: 'pedal ' + c, inner: icon(k.icon) + lbl(k) }); };
+      return '<div class="sk sk-gnd"><div class="skc">' + label('Ignition') +
+        rnd(f('gnd.ready'), { cls: 'ign', inner: icon('power') + lbl(f('gnd.ready')) + '<small>Start</small>' }) +
+        keyHtml(f('gnd.power'), { cls: 'wide' }) + keyHtml(f('gnd.exit'), { cls: 'wide' }) + '</div>' +
+        '<div class="skc">' + label('Drive') + '<div class="sk-pedals">' + pedal('gnd.brake', 'brk') + pedal('gnd.boost', 'bst') + '</div>' +
+        keyHtml(f('gnd.idle'), { cls: 'wide' }) + '</div>' +
+        '<div class="skc">' + label('Cabin') + '<div class="sk-cabin">' +
+        keysOf(f, ['gnd.lights', 'gnd.cam', 'gnd.doors', 'gnd.lookback', 'gnd.locks', 'gnd.ports']) + '</div></div></div>';
+    },
+    // The emote wheel.
+    emo: function (f) {
+      if (!all(f, EMOTES)) return null;
+      return '<div class="sk sk-emo"><div class="sk-wheel">' + wheelHtml(f) + '</div>' +
+        '<div class="emside"><b>Tap a slice</b>Each one plays its emote</div></div>';
+    },
+    // Comms: the call card, a big Push To Talk, Request Rescue under a hazard cover.
+    com: function (f) {
+      if (!all(f, ['com.accept', 'com.decline', 'com.chat', 'com.link', 'com.ptt', 'com.rescue'])) return null;
+      return '<div class="sk sk-com"><div class="skc">' + label('Calls and invites') +
+        '<div class="sk-call"><div class="who">' + icon('comm') + '<div><b>Answer the call</b><small>Party invites, hails and calls</small></div></div>' +
+        '<div class="ans">' + keyHtml(f('com.accept'), { cls: 'pill go' }) + keyHtml(f('com.decline'), { cls: 'pill bad' }) + '</div></div>' +
+        '<div class="sk-duo">' + keysOf(f, ['com.chat', 'com.link'], 'wide') + '</div></div>' +
+        '<div class="skc">' + label('Voice') + rnd(f('com.ptt'), { cls: 'ptt', inner: icon('comm') + lbl(f('com.ptt')) }) +
+        '<div class="skg bad">Beacon</div><div class="sk-cover">' + keyHtml(f('com.rescue'), { cls: 'wide bad' }) + '</div></div></div>';
     },
     shd: function (f) {
       if (!all(f, ['shd.up', 'shd.down', 'shd.reset', 'shd.pwr', 'shd.more', 'shd.less', 'shd.max', 'shd.min', 'shd.fwd', 'shd.back', 'shd.left', 'shd.right'])) return null;
@@ -598,14 +721,23 @@
     relayout(true);
   }
 
+  // Tab icons: a view can name its own in deck.json, else the default views and contexts have one.
+  var VIEW_ICON = { flight: 'ship', work: 'mining', ground: 'rover', foot: 'helmet' };
+  var CTX_ICON = { ship: 'ship', ground: 'rover', foot: 'helmet' };
+  /** The view tabs as slanted blades with an icon. HERE marks the tab that suits where the game says you are. */
   function renderTabs() {
     if (!deck) return;
+    var tab = function (id, label, short, ic, extra) {
+      return '<div class="vtab' + extra + (id === viewId ? ' on' : '') + '" data-view="' + esc(id) + '">' +
+        (id === hereView ? '<span class="here">Here</span>' : '') + icon(ic) +
+        '<span class="lg">' + esc(label) + '</span><span class="sm">' + esc(short) + '</span></div>';
+    };
     var tabs = '';
     for (var i = 0; i < deck.views.length; i++) {
       var v = deck.views[i];
-      tabs += '<div class="vtab' + (v.id === viewId ? ' on' : '') + '" data-view="' + esc(v.id) + '"><span class="lg">' + esc(v.label) + '</span><span class="sm">' + esc(v.short) + '</span></div>';
+      tabs += tab(v.id, v.label, v.short, (VD.icons[v.icon] && v.icon) || VIEW_ICON[v.id] || CTX_ICON[v.context] || 'hud', '');
     }
-    tabs += '<div class="vtab vt-data' + (viewId === 'data' ? ' on' : '') + '" data-view="data"><span class="lg">Data</span><span class="sm">DATA</span></div>';
+    tabs += tab('data', 'Data', 'DATA', 'system', ' vt-data');
     html('vtabs', tabs);
   }
 
@@ -807,9 +939,9 @@
   function markSent(id) {
     var box = $('groups');
     var i, list;
-    if (id === 'flt.mode' || id === 'suit.cam') {
+    if (FLIPS[id]) {
       segOn[id] = !segOn[id];
-      list = box.querySelectorAll('.seg[data-key="' + id + '"]');
+      list = box.querySelectorAll('.seg[data-key="' + id + '"], .sw[data-key="' + id + '"]');
       for (i = 0; i < list.length; i++) list[i].classList.toggle('alt', segOn[id]);
       return;
     }
@@ -821,10 +953,15 @@
       for (i = 0; i < list.length; i++) list[i].classList.toggle('on', list[i].getAttribute('data-key') === id);
       return;
     }
-    var grp = /^shd\.(fwd|back|left|right)$/.test(id) ? 'shd' : /^wpn\.(primary|secondary|sidearm|gadget)$/.test(id) ? 'wpn' : '';
+    if (id === 'gun.guns' || id === 'gun.missiles') {
+      list = box.querySelectorAll('.sk-knob');
+      for (i = 0; i < list.length; i++) list[i].classList.toggle('msl', id === 'gun.missiles');
+    }
+    var grp = /^shd\.(fwd|back|left|right)$/.test(id) ? 'shd' : /^wpn\.(primary|secondary|sidearm|gadget)$/.test(id) ? 'wpn' :
+      /^gun\.(guns|missiles)$/.test(id) ? 'gun' : EMOTES.indexOf(id) >= 0 ? 'emo' : '';
     if (!grp) return;
     lastPick[grp] = id;
-    list = box.querySelectorAll(grp === 'shd' ? '.face' : '.slot, .lead, .pin');
+    list = box.querySelectorAll(grp === 'shd' ? '.face' : grp === 'gun' ? '.key.det' : grp === 'emo' ? '.wdg' : '.slot, .lead, .pin');
     for (i = 0; i < list.length; i++) list[i].classList.toggle('on', (list[i].getAttribute('data-key') || list[i].getAttribute('data-for')) === id);
   }
 
@@ -924,6 +1061,9 @@
       lastCtx = ctx;
     }
     if (!has) lastCtx = null;
+    var cur = currentView();
+    var hv = deck && has && !ses.ended && !ses.loading && (S.ship.inSeat || ses.inPU) ? (cur && cur.context === ctx ? cur.id : viewFor(ctx)) : '';
+    if (hv !== hereView) { hereView = hv; renderTabs(); }
 
     // ----- status bar: ship
     var seatTxt = !has ? 'STANDBY' : ses.ended ? 'OFFLINE' : ses.loading ? 'LOADING' : S.status.incap ? 'DOWNED' : S.ship.inSeat ? 'AT THE HELM' : ses.inPU ? 'ON FOOT' : 'MENU';

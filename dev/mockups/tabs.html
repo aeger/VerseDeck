@@ -1,0 +1,139 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tab Bar Ideas</title>
+<style>
+  :root { --a: #35d6ff; --text: #e4f3fb; --dim: rgba(228,243,251,.6); --dimmer: rgba(228,243,251,.36); --go: #3dffa8; --warn: #ffb01f;
+          --line: color-mix(in srgb, var(--a) 40%, transparent); --line-soft: color-mix(in srgb, var(--a) 16%, transparent);
+          --glass: color-mix(in srgb, var(--a) 7%, rgba(8,14,24,.78)); }
+  .shot { margin: 0 0 16px; }
+  .cap { font: 600 13px/1.4 var(--font-sans, sans-serif); color: var(--muted-foreground, #999); margin: 4px 0 6px; }
+  .cap b { color: inherit; font-weight: 800; }
+  .frame { overflow: hidden; border-radius: 8px; }
+  .stage { width: 2536px; height: 696px; transform-origin: 0 0; position: relative; background: radial-gradient(ellipse at 30% 10%, #0a1826 0%, #04070d 55%, #020409 100%);
+           color: var(--text); font-family: Bahnschrift, 'Segoe UI', Arial, sans-serif; padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+  .stage * { box-sizing: border-box; }
+  .top { height: 88px; display: flex; gap: 8px; flex: none; }
+  .cell { flex: 1; padding: 10px 14px; border-left: 3px solid var(--a); background: var(--glass); min-width: 0; }
+  .cell small { display: block; font-size: 17px; letter-spacing: 1.5px; color: var(--dim); white-space: nowrap; }
+  .cell small b { color: var(--a); font-weight: 600; }
+  .cell big { display: block; font-size: 36px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row { flex: 1; display: flex; gap: 10px; min-height: 0; }
+  .panel { flex: 1; border: 1px solid var(--line-soft); border-top: 3px solid var(--a); background: rgba(6,10,18,.55); }
+  .panel .ph { height: 40px; margin: 8px; padding: 0 10px; display: flex; align-items: center; font-size: 28px; letter-spacing: 4px; font-weight: 700; color: var(--a);
+               background: linear-gradient(90deg, color-mix(in srgb, var(--a) 22%, transparent), color-mix(in srgb, var(--a) 4%, transparent)); }
+  .panel.ghost { opacity: .45; }
+  .tick { height: 40px; flex: none; display: flex; align-items: center; gap: 26px; padding: 0 14px; font-size: 18px; background: rgba(255,255,255,.03); border-top: 1px solid var(--line-soft); white-space: nowrap; overflow: hidden; }
+  .tick b { color: var(--a); } .tick span { color: var(--dimmer); }
+  svg.ti { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* today, for comparison */
+  .t0 { display: flex; gap: 8px; }
+  .t0 .tab { width: 118px; display: grid; place-items: center; font-size: 22px; font-weight: 700; letter-spacing: 2px; color: var(--dim); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); }
+  .t0 .tab.on { background: var(--a); color: #02060b; border-color: var(--a); }
+
+  /* A: angled blades with icons */
+  .tA { display: flex; gap: 0; padding-left: 10px; }
+  .tA .tab { position: relative; width: 150px; margin-left: -10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+             clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); background: linear-gradient(180deg, #132030, #0a121c);
+             color: var(--dim); font-size: 16px; font-weight: 700; letter-spacing: 2.5px; }
+  .tA .tab::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; background: color-mix(in srgb, var(--a) 25%, transparent); }
+  .tA .tab svg { width: 34px; height: 34px; stroke: color-mix(in srgb, var(--a) 60%, #8aa); }
+  .tA .tab.on { background: linear-gradient(180deg, color-mix(in srgb, var(--a) 45%, #0b1a26), color-mix(in srgb, var(--a) 18%, #061019)); color: #fff; }
+  .tA .tab.on::after { background: var(--a); box-shadow: 0 0 12px var(--a); height: 4px; }
+  .tA .tab.on svg { stroke: #fff; filter: drop-shadow(0 0 6px var(--a)); }
+  .tA .here { position: absolute; top: 6px; right: 22px; font-size: 10px; letter-spacing: 1.5px; color: var(--go); display: flex; align-items: center; gap: 4px; }
+  .tA .here::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--go); box-shadow: 0 0 6px var(--go); }
+  .tA .tab.data svg { stroke: var(--dim); }
+
+  /* B: one rail with a lit puck */
+  .tB { width: 640px; position: relative; display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px; border-radius: 44px;
+        background: #03070c; border: 1px solid #1d2a38; box-shadow: inset 0 3px 10px rgba(0,0,0,.9); }
+  .tB .puck { position: absolute; top: 8px; bottom: 8px; left: 8px; width: calc((100% - 16px) / 5); border-radius: 36px;
+              background: linear-gradient(180deg, color-mix(in srgb, var(--a) 70%, #fff 10%), color-mix(in srgb, var(--a) 60%, #003)); box-shadow: 0 0 18px color-mix(in srgb, var(--a) 60%, transparent), inset 0 1px 0 rgba(255,255,255,.5); }
+  .tB .tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 16px; font-weight: 700; letter-spacing: 2px; color: var(--dim); }
+  .tB .tab svg { width: 28px; height: 28px; }
+  .tB .tab.on { color: #02101a; }
+  .tB .tab .led { position: absolute; bottom: 2px; width: 26px; height: 3px; border-radius: 2px; background: transparent; }
+  .tB .tab .led.here { background: var(--go); box-shadow: 0 0 6px var(--go); }
+  .tB .tab.on .led.here { background: #02101a; box-shadow: none; }
+
+  /* C: hardware keycaps with a lamp strip */
+  .tC { display: flex; gap: 10px; padding: 6px 10px; border-radius: 10px; background: linear-gradient(160deg, #18222e, #0b1119 60%); border: 1px solid #263445; }
+  .tC .tab { width: 112px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 8px; border-radius: 8px;
+             background: linear-gradient(180deg, #243142, #121a24); border: 1px solid #304255; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 4px 0 #05080c;
+             font-size: 15px; font-weight: 700; letter-spacing: 2px; color: var(--dim); }
+  .tC .tab svg { width: 30px; height: 30px; stroke: color-mix(in srgb, var(--a) 55%, #9fb3c4); }
+  .tC .lamp { position: absolute; top: 7px; left: 14px; right: 14px; height: 7px; border-radius: 4px; background: #0a1118; box-shadow: inset 0 1px 2px #000; }
+  .tC .tab.on { transform: translateY(2px); box-shadow: inset 0 0 18px color-mix(in srgb, var(--a) 30%, transparent), 0 2px 0 #05080c; border-color: var(--a); color: #fff; }
+  .tC .tab.on .lamp { background: var(--a); box-shadow: 0 0 10px var(--a); }
+  .tC .tab.on svg { stroke: var(--a); }
+  .tC .tab.here .lamp { background: repeating-linear-gradient(90deg, var(--go) 0 10px, transparent 10px 14px); box-shadow: 0 0 6px var(--go); }
+
+  /* D: vertical rail down the left side */
+  .stage.railed { flex-direction: row; }
+  .stage.railed .main { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tD { width: 104px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+  .tD .tab { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-left: 4px solid transparent;
+             background: rgba(255,255,255,.035); font-size: 14px; font-weight: 700; letter-spacing: 2px; color: var(--dim); }
+  .tD .tab svg { width: 40px; height: 40px; stroke: color-mix(in srgb, var(--a) 60%, #8aa); }
+  .tD .tab.on { border-left-color: var(--a); background: linear-gradient(90deg, color-mix(in srgb, var(--a) 30%, transparent), color-mix(in srgb, var(--a) 6%, transparent)); color: #fff; }
+  .tD .tab.on svg { stroke: var(--a); filter: drop-shadow(0 0 6px var(--a)); }
+  .tD .tab .here { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--go); box-shadow: 0 0 6px var(--go); }
+  .tD .tab.data { flex: .7; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<div class="cap" style="margin-bottom:10px">In every picture you have opened On Foot by hand while still in the pilot seat, so the open tab and the HERE mark sit on different tabs.</div>
+<div class="shot"><div class="cap"><b>Today.</b> Flat boxes; only the fill shows which tab you're on.</div><div class="frame" data-v="0" data-crop="1"></div></div>
+<div class="shot"><div class="cap"><b>A · Blades.</b> Slanted tabs with an icon for each mode, a glowing underline on the open one, and a green HERE tag on the tab that matches where the game says you are (in a seat, in a vehicle, on foot). The deck already reads that from Game.log to switch tabs, so the tag is real.</div><div class="frame" data-v="A" data-crop="1"></div></div>
+<div class="shot"><div class="cap"><b>B · Slider rail.</b> One recessed track, and the lit puck slides to the tab you tap. A green bar under a tab marks where the game says you are.</div><div class="frame" data-v="B" data-crop="1"></div></div>
+<div class="shot"><div class="cap"><b>C · Keycaps.</b> The tabs as hardware buttons in a frame, matching the MFD bezel. The open one sits pressed in with a lit lamp. A dashed green lamp marks where the game says you are.</div><div class="frame" data-v="C" data-crop="1"></div></div>
+<div class="shot"><div class="cap"><b>D · Side rail.</b> The tabs move to a column on the left, so the status cells get the whole top row. This costs about one key's width from the blocks.</div><div class="frame" data-v="D"></div></div>
+<div class="shot"><div class="cap">A · Blades on the whole Edge</div><div class="frame" data-v="A"></div></div>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="m-flight" viewBox="0 0 24 24"><path d="M12 2 14.5 9 21 14v2.5l-7-2-.5 4.5 2.5 2V22L12 21l-3 1v-1l2.5-2-.5-4.5-7 2V14l6.5-5Z"/></symbol>
+  <symbol id="m-ind" viewBox="0 0 24 24"><path d="M3 21 11 13"/><path d="M9 11l4 4"/><path d="M14 4l6 6-3 1-4-4z"/><path d="M15 15l2 2M18 13l2 1M13 18l1 2"/></symbol>
+  <symbol id="m-ground" viewBox="0 0 24 24"><path d="M3 15V11l3-4h9l3 4h3v4"/><circle cx="7" cy="16" r="2.5"/><circle cx="17" cy="16" r="2.5"/><path d="M9.5 16h5"/></symbol>
+  <symbol id="m-foot" viewBox="0 0 24 24"><path d="M6 11a6 6 0 0 1 12 0v3a6 6 0 0 1-12 0z"/><path d="M8 12h8v2.5a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z"/><path d="M9 21h6"/></symbol>
+  <symbol id="m-data" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M6 17v-5M10 17V7M14 17v-7M18 17V4"/></symbol>
+</defs></svg>
+
+<script>
+  const MODES = [['flight','FLIGHT'],['ind','INDUSTRY'],['ground','GROUND'],['foot','ON FOOT'],['data','DATA']];
+  const ON = 3, HERE = 0; // looking at On Foot while still sitting in the pilot seat
+  const ic = m => '<svg class="ti"><use href="#m-' + m + '"/></svg>';
+  const tabs = {
+    '0': () => '<div class="t0" data-part="tabs">' + MODES.map((m, i) => '<div class="tab' + (i === ON ? ' on' : '') + '">' + m[1] + '</div>').join('') + '</div>',
+    'A': () => '<div class="tA" data-part="tabs">' + MODES.map((m, i) => '<div class="tab' + (i === ON ? ' on' : '') + (i === 4 ? ' data' : '') + '">' + (i === HERE ? '<span class="here">HERE</span>' : '') + ic(m[0]) + m[1] + '</div>').join('') + '</div>',
+    'B': () => '<div class="tB" data-part="tabs"><div class="puck" style="transform:translateX(' + (ON * 100) + '%)"></div>' + MODES.map((m, i) => '<div class="tab' + (i === ON ? ' on' : '') + '">' + ic(m[0]) + m[1] + '<span class="led' + (i === HERE ? ' here' : '') + '"></span></div>').join('') + '</div>',
+    'C': () => '<div class="tC" data-part="tabs">' + MODES.map((m, i) => '<div class="tab' + (i === ON ? ' on' : '') + (i === HERE && i !== ON ? ' here' : '') + '"><span class="lamp"></span>' + ic(m[0]) + m[1] + '</div>').join('') + '</div>',
+    'D': () => '<div class="tD" data-part="tabs">' + MODES.map((m, i) => '<div class="tab' + (i === ON ? ' on' : '') + (i === 4 ? ' data' : '') + '">' + (i === HERE ? '<span class="here"></span>' : '') + ic(m[0]) + m[1] + '</div>').join('') + '</div>'
+  };
+  const cells = '<div class="cell"><small><b>AT THE HELM</b> / AEGIS</small><big>AVENGER STALKER</big></div><div class="cell"><small>STANTON / <b>WEAPONS FREE</b></small><big>BAIJINI POINT</big></div>' +
+    '<div class="cell"><small><b>CONTRACT</b> / BOUNTY</small><big style="font-size:28px">Neutralize the target</big></div><div class="cell" style="flex:.6"><small>GPU 72° 87%</small><big>62 <span style="font-size:18px;color:var(--dim)">FPS</span></big></div>' +
+    '<div class="cell" style="flex:.45"><small><b style="color:var(--go)">● LINK</b></small><big>01:14</big></div>';
+  const body = '<div class="row"><div class="panel"><div class="ph">SUIT</div></div><div class="panel ghost"><div class="ph">LOADOUT</div></div><div class="panel ghost"><div class="ph">EMOTES</div></div></div>' +
+    '<div class="tick"><span>● DEMO</span><span>15:28</span><b>LEFT ARMISTICE</b> Weapons free</div>';
+  function stage(v) {
+    if (v === 'D') return '<div class="stage railed">' + tabs.D() + '<div class="main"><div class="top">' + cells + '</div>' + body + '</div></div>';
+    return '<div class="stage"><div class="top">' + tabs[v]() + cells + '</div>' + body + '</div>';
+  }
+  function layout() {
+    document.querySelectorAll('.frame').forEach(host => {
+      if (!host.firstChild) host.innerHTML = stage(host.dataset.v);
+      const st = host.querySelector('.stage'); const W = host.clientWidth || 728;
+      let x = 0, y = 0, w = 2536, h = 696;
+      if (host.dataset.crop) { w = 1300; h = 112; }  // the left half of the top row
+      const k = W / w;
+      st.style.transform = 'scale(' + k + ') translate(' + (-x) + 'px,' + (-y) + 'px)';
+      host.style.height = Math.round(h * k) + 'px';
+    });
+  }
+  layout(); addEventListener('resize', layout);
+</script>
+</body>
+</html>

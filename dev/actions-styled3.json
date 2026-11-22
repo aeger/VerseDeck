@@ -1,0 +1,13 @@
+[
+ {"wait":300}, {"shot":"dev/shots/s3-flight1.png"},
+ {"tapSel":".pg[data-screen='1']"}, {"wait":400}, {"shot":"dev/shots/s3-flight2.png"},
+ {"tapSel":".key.sw[data-key='sys.lights']"}, {"wait":500}, {"shot":"dev/shots/s3-flight2b.png"},
+ {"tapSel":".vtab[data-view='ground']"}, {"wait":500}, {"shot":"dev/shots/s3-ground1.png"},
+ {"tapSel":".slotpick[data-slot='1']"}, {"wait":250},
+ {"tapSel":"#picker .pk[data-block='gun']"}, {"wait":400},
+ {"tapSel":".key.det[data-key='gun.missiles']"}, {"wait":500}, {"shot":"dev/shots/s3-ground-gun.png"},
+ {"tapSel":".vtab[data-view='foot']"}, {"wait":500},
+ {"tapSel":".pg[data-screen='1']"}, {"wait":400},
+ {"tapSel":".wdg[data-key='emo.wave']"}, {"wait":500}, {"shot":"dev/shots/s3-foot2.png"},
+ {"eval":"'styled: ' + document.querySelectorAll('.grp.styled').length + ' tabs: ' + document.querySelectorAll('.vtab svg').length + ' here: ' + document.querySelectorAll('.vtab .here').length + ' wdg on: ' + document.querySelectorAll('.wdg.on').length + ' pages: ' + document.querySelectorAll('.pg').length"}
+]

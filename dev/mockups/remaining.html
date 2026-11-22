@@ -1,0 +1,490 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Remaining Panels Mockup</title>
+<style>
+  :root {
+    --a: #35d6ff; --text: #e4f3fb; --dim: rgba(228,243,251,.6); --dimmer: rgba(228,243,251,.36);
+    --go: #3dffa8; --warn: #ffb01f; --bad: #ff4d5e;
+    --line: color-mix(in srgb, var(--a) 40%, transparent);
+    --line-soft: color-mix(in srgb, var(--a) 16%, transparent);
+    --glass: color-mix(in srgb, var(--a) 7%, rgba(8,14,24,.78));
+  }
+  .shot { margin: 0 0 14px; }
+  .cap { font: 600 13px/1.4 var(--font-sans, sans-serif); color: var(--muted-foreground, #999); margin: 4px 0 6px; }
+  .frame { overflow: hidden; border-radius: 8px; }
+  .stage { width: 2536px; height: 696px; transform-origin: 0 0; position: relative;
+    background: radial-gradient(ellipse at 30% 10%, #0a1826 0%, #04070d 55%, #020409 100%);
+    color: var(--text); font-family: Bahnschrift, 'Segoe UI', Arial, sans-serif;
+    padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+  .stage * { box-sizing: border-box; }
+  .top { height: 88px; display: flex; gap: 8px; }
+  .tab { width: 118px; display: grid; place-items: center; font-size: 22px; font-weight: 700; letter-spacing: 2px; color: var(--dim); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); }
+  .tab.on { background: var(--a); color: #02060b; border-color: var(--a); }
+  .cell { flex: 1; padding: 10px 14px; border-left: 3px solid var(--a); background: var(--glass); }
+  .cell small { display: block; font-size: 17px; letter-spacing: 1.5px; color: var(--dim); }
+  .cell small b { color: var(--a); font-weight: 600; }
+  .cell big { display: block; font-size: 36px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tick { height: 40px; display: flex; align-items: center; gap: 26px; padding: 0 14px; font-size: 18px; background: rgba(255,255,255,.03); border-top: 1px solid var(--line-soft); white-space: nowrap; overflow: hidden; }
+  .tick b { color: var(--a); letter-spacing: 1px; } .tick span { color: var(--dimmer); }
+  .row { flex: 1; display: flex; gap: 10px; min-height: 0; }
+  .panel { border: 1px solid var(--line-soft); border-top: 3px solid var(--a); background: rgba(6,10,18,.7); padding: 8px; display: flex; flex-direction: column; gap: 8px; width: 790px; }
+  .ph { display: flex; justify-content: space-between; align-items: center; height: 40px; padding: 0 10px; flex: none;
+        background: linear-gradient(90deg, color-mix(in srgb, var(--a) 22%, transparent), color-mix(in srgb, var(--a) 4%, transparent)); }
+  .ph h2 { margin: 0; font-size: 28px; letter-spacing: 4px; color: var(--a); font-weight: 700; }
+  .ph .chev { width: 18px; height: 18px; border-right: 3px solid var(--a); border-bottom: 3px solid var(--a); transform: rotate(45deg) translate(-4px,-4px); }
+  .ph .tag { font-size: 15px; letter-spacing: 2px; color: var(--dim); margin-left: auto; margin-right: 22px; }
+  .body { flex: 1; min-height: 0; display: grid; gap: 12px; }
+  .body > *, .key, .chans > *, .trio > *, .cabin > * { min-width: 0; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .grp { font-size: 14px; letter-spacing: 3px; color: var(--a); opacity: .85; display: flex; align-items: center; gap: 10px; height: 18px; flex: none; }
+  .grp::after { content: ''; flex: 1; height: 1px; background: var(--line-soft); }
+  .key { --kc: var(--a); position: relative; border: 1px solid color-mix(in srgb, var(--kc) 44%, transparent); border-bottom: 3px solid var(--kc);
+         background: linear-gradient(180deg, color-mix(in srgb, var(--kc) 17%, rgba(10,16,26,.92)), rgba(8,12,20,.94)); display: flex; flex-direction: column;
+         align-items: center; justify-content: center; gap: 6px; text-align: center; font-size: 20px; font-weight: 700; letter-spacing: .5px; line-height: 1.05; padding: 22px 4px 6px; min-height: 0; }
+  .b { position: absolute; top: 5px; left: 7px; font-size: 13px; color: var(--dim); font-weight: 600; letter-spacing: .5px; }
+  .h { position: absolute; top: 5px; right: 7px; font-size: 13px; color: var(--kc); font-weight: 700; letter-spacing: 1px; }
+  .key svg { width: 30px; height: 30px; stroke: var(--kc); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .go { --kc: var(--go); } .warn { --kc: var(--warn); } .bad { --kc: var(--bad); }
+  .note { font-size: 12px; letter-spacing: 1.2px; color: var(--dimmer); line-height: 1.3; }
+  .plain { flex: 1; display: grid; place-items: center; color: var(--dimmer); font-size: 18px; letter-spacing: 3px; border: 1px dashed var(--line-soft); }
+  .danger { width: 132px; border-top-color: var(--bad); border-color: rgba(255,77,94,.4); }
+  .danger .ph { background: rgba(255,77,94,.15); justify-content: center; } .danger .ph h2 { color: var(--bad); font-size: 22px; }
+  .danger .col { flex: 1; } .danger .key { flex: 1; }
+
+  /* ===== POWER: a mixing desk, one channel strip per system ===== */
+  .pwr .body { grid-template-columns: 210px 1fr; }
+  .breaker { flex: 1.6; --kc: var(--go); position: relative; border: 1px solid #2a3a2f; border-radius: 6px; background: linear-gradient(180deg, #0f1a14, #070c09);
+             display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 8px 10px; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+  .breaker .lever { position: relative; width: 70px; height: 104px; flex: none; border-radius: 8px;
+                    background: linear-gradient(180deg, #1c2a22, #0b120e); border: 1px solid #2f4637; box-shadow: inset 0 2px 8px rgba(0,0,0,.8); }
+  .breaker .lever::after { content: ''; position: absolute; left: 10px; right: 10px; top: 10px; height: 48px; border-radius: 5px; background: linear-gradient(180deg, var(--go), #1a8a5a); box-shadow: 0 0 16px rgba(61,255,168,.5); }
+  .breaker .lever i { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 12px; letter-spacing: 2px; color: var(--dim); font-style: normal; }
+  .chans { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; min-height: 0; }
+  .chan { display: grid; grid-template-columns: 30px 1fr; grid-template-rows: 26px 1fr 1fr 1fr; gap: 8px; padding: 8px; border: 1px solid var(--line-soft); border-radius: 6px; background: rgba(255,255,255,.02); min-height: 0; }
+  .chan .ch { grid-column: 1 / 3; display: flex; align-items: center; gap: 8px; font-size: 16px; letter-spacing: 3px; font-weight: 700; color: var(--a); }
+  .chan .ch svg { width: 22px; height: 22px; stroke: var(--a); fill: none; stroke-width: 2; }
+  .chan .rail { grid-row: 2 / 5; position: relative; border-radius: 15px; background: #03070c; border: 1px solid var(--line-soft); }
+  .chan .rail::before { content: ''; position: absolute; left: 13px; top: 10px; bottom: 10px; width: 2px; background: var(--line-soft); }
+  .chan .rail::after { content: ''; position: absolute; inset: 10px 4px; background: repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 22px); -webkit-mask: linear-gradient(90deg, #000 30%, transparent 30% 70%, #000 70%); mask: linear-gradient(90deg, #000 30%, transparent 30% 70%, #000 70%); }
+  .chan .key { font-size: 17px; flex-direction: row; gap: 8px; padding-top: 18px; }
+  .chan .key .big { font-size: 28px; line-height: 1; }
+
+  /* ===== TARGETING: a contact list you cycle through, a reticle you lock ===== */
+  .tgt .body { grid-template-columns: 240px 1fr 170px; }
+  .reticle { flex: 1; --kc: var(--a); }
+  .reticle .rt { width: 120px; height: 120px; stroke-width: 1.6; }
+  .contacts { flex: 1; display: grid; grid-template-rows: repeat(4, 1fr); gap: 6px; min-height: 0; }
+  .ct { --kc: var(--a); position: relative; display: grid; grid-template-columns: 54px 1fr auto; align-items: center; padding: 0 14px 0 8px; gap: 10px;
+        border: 1px solid color-mix(in srgb, var(--kc) 34%, transparent); border-left: 4px solid var(--kc); background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 14%, transparent), rgba(8,12,20,.9) 60%); }
+  .ct .iff { width: 30px; height: 30px; justify-self: center; transform: rotate(45deg); border: 3px solid var(--kc); background: color-mix(in srgb, var(--kc) 25%, transparent); }
+  .ct .iff.ring { border-radius: 50%; transform: none; }
+  .ct .iff.sq { transform: none; }
+  .ct .nm { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+  .ct .nm small { display: block; font-size: 12px; letter-spacing: 1.5px; color: var(--dimmer); font-weight: 600; margin-top: 2px; }
+  .ct .bk { font-size: 15px; color: var(--dim); font-weight: 600; border: 1px solid var(--line-soft); padding: 3px 8px; }
+  .ct.hst { --kc: var(--bad); } .ct.atk { --kc: var(--warn); } .ct.frn { --kc: var(--go); } .ct.all { --kc: #c9dbe6; }
+  .trio { flex: .8; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; min-height: 0; }
+  .launch { flex: 1; display: grid; place-items: center; position: relative; }
+  .rnd { --kc: var(--go); width: 138px; height: 138px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; position: relative;
+         background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--kc) 32%, #0b1410), #050a08 72%); border: 3px solid var(--kc);
+         box-shadow: 0 0 0 7px #070b10, 0 0 0 8px color-mix(in srgb, var(--kc) 35%, transparent), 0 5px 0 8px #020406; font-size: 19px; font-weight: 700; letter-spacing: 1px; }
+  .rnd svg { width: 34px; height: 34px; stroke: var(--kc); fill: none; stroke-width: 2; stroke-linecap: round; }
+  .rnd .b { position: static; font-size: 12px; }
+
+  /* ===== SYSTEMS: an overhead panel of flip switches ===== */
+  .sys .body { grid-template-columns: 1fr 230px; grid-template-rows: 1.35fr 1fr; }
+  .switches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; min-height: 0; }
+  .sw { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 26px 6px 10px;
+        border: 1px solid #263445; border-radius: 6px; background: linear-gradient(180deg, #121a24, #080d14); }
+  .sw .plate { font-size: 18px; font-weight: 700; letter-spacing: 1.5px; text-align: center; }
+  .sw .base { width: 70px; height: 70px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #3a4756, #121921 70%); border: 2px solid #2c3a49; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,.6); }
+  .sw .bat { position: absolute; left: 50%; bottom: 50%; width: 18px; height: 66px; margin-left: -9px; border-radius: 9px 9px 4px 4px; transform-origin: 50% 100%;
+             background: linear-gradient(90deg, #8b98a6, #e6eef5 45%, #7c8996); box-shadow: 0 0 0 1px #0a0f15; transform: rotate(-24deg); }
+  .sw.up .bat { transform: rotate(24deg) scaleY(-1); transform: rotate(0) ; bottom: 50%; }
+  .sw .pos { display: flex; justify-content: space-between; width: 100%; padding: 0 10px; font-size: 12px; letter-spacing: 2px; color: var(--dimmer); }
+  .sw .pos .on { color: var(--a); }
+  .sw .lamp { position: absolute; top: 8px; right: 9px; width: 10px; height: 10px; border-radius: 50%; background: #1b2631; }
+  .sw.lit .lamp { background: var(--a); box-shadow: 0 0 8px var(--a); }
+  .ping { display: grid; place-items: center; }
+  .ping .rnd { --kc: var(--a); width: 170px; height: 170px; font-size: 22px; background: radial-gradient(circle, color-mix(in srgb, var(--a) 20%, #06121b) 0 30%, #03080d 31% 45%, color-mix(in srgb, var(--a) 9%, #04090f) 46% 60%, #03080d 61%); }
+  .ping .h { position: static; }
+  .apps { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
+  .app { --kc: var(--go); position: relative; border-radius: 16px; display: flex; align-items: center; gap: 14px; padding: 0 14px; font-size: 21px; font-weight: 700;
+         background: linear-gradient(135deg, color-mix(in srgb, var(--kc) 26%, #0c1618), #070c10); border: 1px solid color-mix(in srgb, var(--kc) 45%, transparent); }
+  .app.map { --kc: var(--a); }
+  .app .ic { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--kc) 22%, transparent); }
+  .app svg { width: 30px; height: 30px; stroke: var(--kc); fill: none; stroke-width: 2; }
+  .app .b { position: static; display: block; font-size: 12px; }
+  .eyes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; min-height: 0; }
+
+  /* ===== WEAPONS: a selector knob, a missile rack, flare tubes ===== */
+  .gun .body { grid-template-columns: 240px 1fr 150px; }
+  .knob { flex: 1; position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 64px 1fr; gap: 8px; min-height: 0; }
+  .knob svg.kn { grid-column: 1 / 3; width: 100%; height: 100%; min-height: 0; }
+  .knob .det { --kc: var(--warn); padding-top: 18px; font-size: 16px; }
+  
+  .knob .det.on { box-shadow: inset 0 0 14px color-mix(in srgb, var(--warn) 40%, transparent); border-color: var(--warn); }
+  .rack { flex: 1.1; display: grid; grid-template-columns: 84px minmax(0,1fr) 84px; gap: 8px; min-height: 0; }
+  .rack .key { font-size: 17px; }
+  .rack .key .big { font-size: 40px; line-height: .8; font-weight: 600; }
+  .bay { position: relative; border: 1px solid var(--line-soft); background: repeating-linear-gradient(90deg, transparent 0 63px, var(--line-soft) 63px 64px), #04080d; display: flex; align-items: center; justify-content: space-around; padding: 10px; }
+  .bay { min-width: 0; overflow: hidden; } .bay svg { width: 34px; height: 140px; }
+  .bay .msl.armed { color: var(--warn); filter: drop-shadow(0 0 5px var(--warn)); } .bay .msl { color: #3e5163; }
+  .bay .note { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; }
+  .tubes { flex: 1; display: grid; grid-template-rows: repeat(3, 1fr); gap: 8px; min-height: 0; }
+  .tube { --kc: var(--go); position: relative; border-radius: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; letter-spacing: .5px;
+          background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--kc) 22%, #08120d), #04080a 70%); border: 2px solid color-mix(in srgb, var(--kc) 60%, transparent); box-shadow: inset 0 0 0 6px #04070a, inset 0 0 0 7px color-mix(in srgb, var(--kc) 25%, transparent); padding-top: 16px; }
+  .tube .b { left: 50%; transform: translateX(-50%); top: 7px; }
+  .tube svg { width: 26px; height: 26px; stroke: var(--kc); fill: none; stroke-width: 2; }
+
+  /* ===== GROUND: a dashboard with a start button and pedals ===== */
+  .gnd .body { grid-template-columns: 210px 1fr 270px; }
+  .ign { flex: 1; display: grid; place-items: center; }
+  .ign .rnd { width: 176px; height: 176px; font-size: 21px; --kc: var(--go); }
+  .ign .rnd small { font-size: 11px; letter-spacing: 3px; color: var(--dim); }
+  .pedals { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; padding: 0 6px; }
+  .pedal { --kc: var(--a); position: relative; height: 100%; clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%); border-radius: 6px;
+           background: repeating-linear-gradient(0deg, #0a1018 0 14px, #18222e 14px 18px), #0a1018; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 24px; font-weight: 700; letter-spacing: 2px; }
+  .pedal::before { content: ''; position: absolute; inset: 0; clip-path: inherit; border-bottom: 5px solid var(--kc); background: linear-gradient(180deg, color-mix(in srgb, var(--kc) 22%, transparent), transparent 40%); }
+  .pedal > * { position: relative; }
+  .pedal .h { position: static; font-size: 14px; }
+  .pedal .b { position: static; font-size: 14px; }
+  .pedal svg { width: 40px; height: 40px; stroke: var(--kc); fill: none; stroke-width: 2; }
+  .pedal.brk { --kc: var(--bad); } .pedal.bst { --kc: var(--go); }
+  .idle { flex: .34; flex-direction: row !important; gap: 10px; font-size: 17px; }
+  .cabin { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); gap: 8px; min-height: 0; }
+  .cabin .key { font-size: 17px; flex-direction: row; gap: 8px; padding-top: 16px; }
+
+  /* ===== EMOTES: the wheel ===== */
+  .emo .body { grid-template-columns: 1fr; place-items: center; position: relative; }
+  .wheel { height: 100%; aspect-ratio: 1; }
+  .wheel .w path { fill: color-mix(in srgb, var(--a) 9%, #070c13); stroke: color-mix(in srgb, var(--a) 45%, transparent); stroke-width: 1.5; }
+  .wheel .w.on path { fill: color-mix(in srgb, var(--a) 40%, #071019); stroke: var(--a); }
+  .wheel .w text { fill: var(--text); font: 700 17px Bahnschrift, 'Segoe UI', sans-serif; letter-spacing: 1px; text-anchor: middle; }
+  .wheel .w text.k { fill: var(--dim); font-size: 10.5px; font-weight: 600; letter-spacing: .3px; }
+  .wheel .hub { fill: #04080d; stroke: var(--line); stroke-width: 2; }
+  .emo .side { position: absolute; top: 6px; font-size: 14px; letter-spacing: 1.5px; color: var(--dim); line-height: 1.5; }
+  .emo .side.l { left: 6px; } .emo .side.r { right: 6px; text-align: right; }
+  .emo .side b { color: var(--a); font-size: 13px; letter-spacing: 3px; display: block; }
+
+  /* ===== COMMS: an incoming call, a big talk button, a guarded beacon ===== */
+  .com .body { grid-template-columns: 1fr 250px; }
+  .call { flex: 1.25; border: 1px solid var(--line-soft); background: linear-gradient(180deg, rgba(53,214,255,.07), rgba(6,10,18,.4)); display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 12px; }
+  .call .who { display: flex; align-items: center; gap: 14px; }
+  .call .who svg { width: 44px; height: 44px; stroke: var(--a); fill: none; stroke-width: 1.8; }
+  .call .who b { font-size: 22px; letter-spacing: 1.5px; display: block; } .call .who small { font-size: 13px; letter-spacing: 1.5px; color: var(--dimmer); }
+  .call .ans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .call .ans .key { border-radius: 40px; flex-direction: row; gap: 12px; font-size: 24px; padding-top: 14px; }
+  .call .ans .key svg { width: 36px; height: 36px; }
+  .call .ans .key .b { left: 26px; top: 8px; }
+  .duo { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-height: 0; }
+  .duo .key { flex-direction: row; gap: 10px; }
+  .ptt { flex: 1.5; display: grid; place-items: center; }
+  .ptt .rnd { --kc: var(--a); width: 196px; height: 196px; font-size: 22px; }
+  .ptt .rnd svg { width: 54px; height: 54px; }
+  .ptt .h { position: static; font-size: 12px; color: var(--a); }
+  .cover { flex: 1; position: relative; padding: 7px; border-radius: 4px; background: repeating-linear-gradient(135deg, rgba(255,77,94,.7) 0 10px, #0b0607 10px 20px); }
+  .cover .key { height: 100%; flex-direction: row; gap: 10px; font-size: 19px; background: linear-gradient(180deg, #2a0e12, #110608); }
+</style>
+</head>
+<body>
+
+<div class="shot"><div class="cap">Flight tab with the remaining ship blocks picked in: Power, Targeting, Systems (blue theme, 2536 × 696)</div><div class="frame" id="f0"></div></div>
+<div class="shot"><div class="cap">Ground tab with Ground and Weapons</div><div class="frame" id="f1"></div></div>
+<div class="shot"><div class="cap">On Foot tab with Emotes and Comms</div><div class="frame" id="f2"></div></div>
+<div class="shot"><div class="cap">Power: a channel strip per system. MAX on top, + in the middle, on/off at the bottom. Power All is the breaker</div><div class="frame" id="c-pwr"></div></div>
+<div class="shot"><div class="cap">Targeting: the cycle keys as a contact list colour-coded by who they pick, a big lock reticle, and round launch buttons</div><div class="frame" id="c-tgt"></div></div>
+<div class="shot"><div class="cap">Systems: flip switches for the on/off things (they flip each time you send, the game can't tell the deck the real state), a ping button, two app tiles</div><div class="frame" id="c-sys"></div></div>
+<div class="shot"><div class="cap">Weapons: a Guns / Missiles selector knob, a missile rack between Arm Fewer and Arm More, flare tubes for countermeasures</div><div class="frame" id="c-gun"></div></div>
+<div class="shot"><div class="cap">Ground: a start button, Brake and Boost as pedals (hold them like the real thing), cabin switches</div><div class="frame" id="c-gnd"></div></div>
+<div class="shot"><div class="cap">Emotes: the twelve emotes as a wheel</div><div class="frame" id="c-emo"></div></div>
+<div class="shot"><div class="cap">Comms: answer and decline as a call card, a big Push To Talk, Request Rescue under a hazard cover</div><div class="frame" id="c-com"></div></div>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="i-weapon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+  <symbol id="i-thr" viewBox="0 0 24 24"><path d="M5 8h8l3-3v14l-3-3H5z"/><path d="M19 9v6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></symbol>
+  <symbol id="i-sub" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="9" y="9" width="6" height="6"/></symbol>
+  <symbol id="i-gim" viewBox="0 0 24 24"><path d="M6 18 18 6"/><path d="M12 6h6v6"/></symbol>
+  <symbol id="i-hail" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-decoy" viewBox="0 0 24 24"><circle cx="7" cy="8" r="1.5"/><circle cx="17" cy="8" r="1.5"/><circle cx="12" cy="13" r="1.5"/><circle cx="7" cy="18" r="1.5"/><circle cx="17" cy="18" r="1.5"/></symbol>
+  <symbol id="i-noise" viewBox="0 0 24 24"><path d="M3 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path d="M4 12h16"/></symbol>
+  <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-mobi" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h8M8 14h5"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="1"/><path d="m16 11 5-3v8l-5-3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H6"/><path d="m11 7-5 5 5 5"/><circle cx="20" cy="12" r="1"/></symbol>
+  <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-fire" viewBox="0 0 24 24"><path d="M5 8h4M5 12h8M5 16h12"/></symbol>
+  <symbol id="i-brake" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-boost" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6M12 6l6 6-6 6"/></symbol>
+  <symbol id="i-light" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18"/><path d="M14 12h.5"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M4 12h10"/><path d="m10 8 4 4-4 4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M12 13v8M9 21h6"/><circle cx="12" cy="11" r="2"/><path d="M7.5 6.5a6.5 6.5 0 0 0 0 9M16.5 6.5a6.5 6.5 0 0 1 0 9"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-rescue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="m6.3 6.3 3.2 3.2M17.7 6.3l-3.2 3.2M6.3 17.7l3.2-3.2M17.7 17.7l-3.2-3.2"/></symbol>
+  <symbol id="i-eject" viewBox="0 0 24 24"><path d="m12 5 7 8H5z"/><path d="M5 18h14"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17v.5"/></symbol>
+  <symbol id="msl" viewBox="0 0 40 140"><path d="M20 4 28 22V112L36 128H4L12 112V22Z" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 40H28" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="reticle" viewBox="0 0 120 120"><g fill="none" stroke="currentColor"><path d="M10 34V10h24M86 10h24v24M110 86v24H86M34 110H10V86" stroke-width="4"/><circle cx="60" cy="60" r="26" stroke-width="2"/><path d="M60 22v16M60 82v16M22 60h16M82 60h16" stroke-width="3"/><circle cx="60" cy="60" r="3" fill="currentColor"/></g></symbol>
+</defs></svg>
+
+<template id="top-flight"><div class="top"><div class="tab on">FLIGHT</div><div class="tab">INDUSTRY</div><div class="tab">GROUND</div><div class="tab">ON FOOT</div><div class="tab">DATA</div>
+  <div class="cell"><small><b>AT THE HELM</b> / AEGIS</small><big>AVENGER STALKER</big></div><div class="cell"><small>STANTON / <b>WEAPONS FREE</b></small><big>BAIJINI POINT</big></div>
+  <div class="cell"><small><b>CONTRACT</b> / BOUNTY</small><big style="font-size:28px">Neutralize the target</big></div><div class="cell" style="flex:.6"><small>GPU 72° 87%</small><big>62 <span style="font-size:18px;color:var(--dim)">FPS</span></big></div><div class="cell" style="flex:.45"><small><b style="color:var(--go)">● LINK</b></small><big>01:14</big></div></div></template>
+
+<template id="danger"><section class="panel danger"><div class="ph"><h2>DANGER</h2></div><div class="col">
+  <div class="key bad"><span class="b">RALT+Y</span><span class="h">HOLD</span><svg><use href="#i-eject"/></svg>EJECT</div>
+  <div class="key bad"><span class="b">BKSP</span><span class="h">HOLD</span><svg><use href="#i-warn"/></svg>SELF<br>DESTRUCT</div>
+  <div class="key bad"><span class="b">LSHIFT+U</span><span class="h">HOLD</span><svg><use href="#i-exit"/></svg>EMERGENCY<br>EXIT</div></div></section></template>
+
+<template id="s0"><div class="stage"><slot-top></slot-top><div class="row">
+
+  <section class="panel pwr" data-part="pwr">
+    <div class="ph"><h2>POWER</h2><span class="tag">DISTRIBUTION</span><span class="chev"></span></div>
+    <div class="body">
+      <div class="col">
+        <div class="grp">MASTER</div>
+        <div class="breaker"><span class="b">U</span><div class="lever"><i>ON</i></div>POWER ALL</div>
+        <div class="key" style="flex:1"><span class="b">F8</span><svg><use href="#i-reset"/></svg>RESET POWER</div>
+        <div class="key" style="flex:1"><span class="b">RALT+K</span><svg><use href="#i-lock"/></svg>PORT LOCKS</div>
+      </div>
+      <div class="col">
+        <div class="grp">CHANNELS</div>
+        <div class="chans">
+          <div class="chan"><div class="ch"><svg><use href="#i-weapon"/></svg>WEAPONS</div><div class="rail"></div>
+            <div class="key warn"><span class="b">F5</span><span class="h">HOLD</span>MAX</div>
+            <div class="key"><span class="b">F5</span><span class="big">+</span>MORE</div>
+            <div class="key go"><span class="b">P</span><svg><use href="#i-power"/></svg>ON/OFF</div></div>
+          <div class="chan"><div class="ch"><svg><use href="#i-thr"/></svg>ENGINES</div><div class="rail"></div>
+            <div class="key warn"><span class="b">F6</span><span class="h">HOLD</span>MAX</div>
+            <div class="key"><span class="b">F6</span><span class="big">+</span>MORE</div>
+            <div class="key go"><span class="b">I</span><svg><use href="#i-power"/></svg>ON/OFF</div></div>
+          <div class="chan"><div class="ch"><svg><use href="#i-shield"/></svg>SHIELDS</div><div class="rail"></div>
+            <div class="key warn"><span class="b">F7</span><span class="h">HOLD</span>MAX</div>
+            <div class="key"><span class="b">F7</span><span class="big">+</span>MORE</div>
+            <div class="key go"><span class="b">O</span><svg><use href="#i-power"/></svg>ON/OFF</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel tgt" data-part="tgt">
+    <div class="ph"><h2>TARGETING</h2><span class="tag">CONTACTS</span><span class="chev"></span></div>
+    <div class="body">
+      <div class="col">
+        <div class="grp">LOCK</div>
+        <div class="key reticle"><span class="b">T</span><svg class="rt"><use href="#reticle"/></svg>LOCK RETICLE</div>
+        <div class="trio" style="grid-template-columns:1fr 1fr;flex:.55">
+          <div class="key"><span class="b">LALT+1</span><svg><use href="#i-pin"/></svg>PIN</div>
+          <div class="key"><span class="b">LALT+T</span><svg><use href="#i-unlock"/></svg>UNLOCK</div></div>
+      </div>
+      <div class="col">
+        <div class="grp">CYCLE TARGETS</div>
+        <div class="contacts">
+          <div class="ct hst"><span class="iff"></span><span class="nm">NEXT HOSTILE<small>RED CONTACTS</small></span><span class="bk">5</span></div>
+          <div class="ct atk"><span class="iff sq"></span><span class="nm">ATTACKER<small>WHO IS SHOOTING YOU</small></span><span class="bk">4</span></div>
+          <div class="ct frn"><span class="iff ring"></span><span class="nm">FRIENDLY<small>PARTY AND ALLIES</small></span><span class="bk">6</span></div>
+          <div class="ct all"><span class="iff ring" style="border-style:dashed"></span><span class="nm">ALL TARGETS<small>EVERYTHING IN RANGE</small></span><span class="bk">7</span></div>
+        </div>
+        <div class="trio" style="flex:.55">
+          <div class="key"><span class="b">R</span><svg><use href="#i-sub"/></svg>SUB-TARGET</div>
+          <div class="key"><span class="b">G</span><svg><use href="#i-gim"/></svg>GIMBALS</div>
+          <div class="key"><span class="b">9</span><svg><use href="#i-hail"/></svg>HAIL</div></div>
+      </div>
+      <div class="col">
+        <div class="grp">COUNTER</div>
+        <div class="launch"><div class="rnd"><span class="b">H</span><svg><use href="#i-decoy"/></svg>DECOY</div></div>
+        <div class="launch"><div class="rnd"><span class="b">J</span><svg><use href="#i-noise"/></svg>NOISE</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel sys" style="flex:1" data-part="sys">
+    <div class="ph"><h2>SYSTEMS</h2><span class="tag">OVERHEAD</span><span class="chev"></span></div>
+    <div class="body">
+      <div class="switches">
+        <div class="sw lit"><span class="b">L</span><i class="lamp"></i><div class="plate">HEADLIGHTS</div><div class="base"><div class="bat" style="transform:rotate(-24deg)"></div></div><div class="pos"><span class="on">ON</span><span>OFF</span></div></div>
+        <div class="sw"><span class="b">RALT+L</span><i class="lamp"></i><div class="plate">LIGHT AMP</div><div class="base"><div class="bat" style="transform:rotate(24deg)"></div></div><div class="pos"><span>ON</span><span class="on">OFF</span></div></div>
+        <div class="sw"><span class="b">V</span><i class="lamp"></i><div class="plate">SCAN MODE</div><div class="base"><div class="bat" style="transform:rotate(24deg)"></div></div><div class="pos"><span>ON</span><span class="on">OFF</span></div></div>
+      </div>
+      <div class="ping"><div class="rnd"><span class="b">TAB</span><svg><use href="#i-ping"/></svg>PING</div></div>
+      <div class="col" style="gap:6px"><div class="grp">VIEW</div>
+        <div class="eyes" style="flex:1">
+          <div class="key"><span class="b">F4</span><svg><use href="#i-cam"/></svg>CAMERA</div>
+          <div class="key"><span class="b">,</span><span class="h">HOLD</span><svg><use href="#i-back"/></svg>LOOK BEHIND</div>
+          <div class="key"><span class="b">Z</span><span class="h">HOLD</span><svg><use href="#i-eye"/></svg>FREELOOK</div></div></div>
+      <div class="apps">
+        <div class="app"><div class="ic"><svg><use href="#i-mobi"/></svg></div><div>MOBIGLAS<span class="b">F1</span></div></div>
+        <div class="app map"><div class="ic"><svg><use href="#i-map"/></svg></div><div>STAR MAP<span class="b">F2</span></div></div>
+      </div>
+    </div>
+  </section>
+  <slot-danger></slot-danger>
+</div><div class="tick"><span>● DEMO</span><span>15:28</span><b>LEFT ARMISTICE</b> Weapons free <span>15:27</span><b style="color:var(--go)">CONTRACT COMPLETE</b> aUEC +412,800</div></div></template>
+
+<template id="s1"><div class="stage"><slot-top></slot-top><div class="row">
+  <section class="panel gnd" data-part="gnd">
+    <div class="ph"><h2>GROUND</h2><span class="tag">DASHBOARD</span><span class="chev"></span></div>
+    <div class="body">
+      <div class="col">
+        <div class="grp">IGNITION</div>
+        <div class="ign"><div class="rnd"><span class="b">RALT+R</span><svg><use href="#i-power"/></svg>ENGINE ON<small>START</small></div></div>
+        <div class="key" style="flex:.42;flex-direction:row;gap:10px"><span class="b">U</span><svg><use href="#i-power"/></svg>POWER</div>
+        <div class="key warn" style="flex:.42;flex-direction:row;gap:10px"><span class="b">Y</span><svg><use href="#i-exit"/></svg>EXIT SEAT</div>
+      </div>
+      <div class="col">
+        <div class="grp">DRIVE</div>
+        <div class="pedals">
+          <div class="pedal brk"><svg><use href="#i-brake"/></svg>BRAKE<span class="b">X</span><span class="h">HOLD</span></div>
+                    <div class="pedal bst"><svg><use href="#i-boost"/></svg>BOOST<span class="b">LSHIFT</span><span class="h">HOLD</span></div>
+        </div>
+        <div class="key idle"><span class="b">C</span><svg><use href="#i-brake"/></svg>BRAKE ON IDLE</div>
+      </div>
+      <div class="col">
+        <div class="grp">CABIN</div>
+        <div class="cabin">
+          <div class="key"><span class="b">L</span><svg><use href="#i-light"/></svg>LIGHTS</div>
+          <div class="key"><span class="b">F4</span><svg><use href="#i-cam"/></svg>CAMERA</div>
+          <div class="key"><span class="b">RALT+PGUP</span><svg><use href="#i-door"/></svg>DOORS</div>
+          <div class="key"><span class="b">,</span><span class="h">HOLD</span><svg><use href="#i-back"/></svg>LOOK BACK</div>
+          <div class="key"><span class="b">RALT+PGDN</span><svg><use href="#i-lock"/></svg>DOOR LOCKS</div>
+          <div class="key"><span class="b">RALT+K</span><svg><use href="#i-lock"/></svg>PORT LOCKS</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel gun" data-part="gun">
+    <div class="ph"><h2>WEAPONS</h2><span class="tag">ARMAMENT</span><span class="chev"></span></div>
+    <div class="body">
+      <div class="col">
+        <div class="grp">MODE</div>
+        <div class="knob">
+          <div class="key det l on warn"><span class="b">RCTRL+END</span>GUNS</div>
+          <div class="key det r warn"><span class="b">RCTRL+PGDN</span>MISSILES</div>
+          <svg class="kn" viewBox="30 60 170 152"><g fill="none" stroke="currentColor" style="color:var(--warn)">
+            <path d="M44 150 A80 80 0 0 1 186 150" stroke-width="2" stroke-opacity=".4" stroke-dasharray="3 6"/></g>
+            <circle cx="115" cy="150" r="58" fill="#151d27" stroke="#2c3a49" stroke-width="3"/>
+            <circle cx="115" cy="150" r="44" fill="#0d131b" stroke="#24303d" stroke-width="2"/>
+            <path d="M115 150 L72 108" stroke="var(--warn)" stroke-width="10" stroke-linecap="round"/>
+            <circle cx="115" cy="150" r="9" fill="#2c3a49"/></svg>
+        </div>
+        <div class="key" style="flex:.45;flex-direction:row;gap:10px"><span class="b">P</span><svg><use href="#i-power"/></svg>WEAPONS POWER</div>
+      </div>
+      <div class="col">
+        <div class="grp">MISSILES</div>
+        <div class="rack">
+          <div class="key"><span class="b">RALT+HOME</span><span class="big">−</span>ARM<br>FEWER</div>
+          <div class="bay"><svg class="msl armed"><use href="#msl"/></svg><svg class="msl armed"><use href="#msl"/></svg><svg class="msl"><use href="#msl"/></svg><svg class="msl"><use href="#msl"/></svg><span class="note">DRAWING ONLY, NOT A LIVE COUNT</span></div>
+          <div class="key"><span class="b">G</span><span class="big">+</span>ARM<br>MORE</div>
+        </div>
+        <div class="trio" style="grid-template-columns:repeat(4,1fr)">
+          <div class="key"><span class="b">LALT+G</span><svg><use href="#i-reset"/></svg>RESET</div>
+          <div class="key"><span class="b">G</span><svg><use href="#i-gim"/></svg>GIMBALS</div>
+          <div class="key"><span class="b">RALT+G</span><svg><use href="#i-aim"/></svg>AIM MODE</div>
+          <div class="key"><span class="b">RALT+INS</span><svg><use href="#i-fire"/></svg>STAGGER</div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="grp">FLARES</div>
+        <div class="tubes">
+          <div class="tube"><span class="b">H</span><svg><use href="#i-decoy"/></svg>DECOY</div>
+          <div class="tube"><span class="b">RALT+H</span><svg><use href="#i-decoy"/></svg>BURST +</div>
+          <div class="tube"><span class="b">J</span><svg><use href="#i-noise"/></svg>NOISE</div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="panel" style="flex:1"><div class="ph"><h2>NAVIGATION</h2><span class="chev"></span></div><div class="plain">DATA BLOCK, UNCHANGED</div></section>
+  <slot-danger></slot-danger>
+</div><div class="tick"><span>● DEMO</span><span>15:30</span><b>ROUTE PLOTTED</b> Everus Harbor</div></div></template>
+
+<template id="s2"><div class="stage"><slot-top></slot-top><div class="row">
+  <section class="panel emo" data-part="emo">
+    <div class="ph"><h2>EMOTES</h2><span class="tag">WHEEL</span><span class="chev"></span></div>
+    <div class="body"><svg class="wheel" viewBox="0 0 440 440" id="wheel"></svg>
+      <div class="side l"><b>LAST SENT</b>WAVE</div><div class="side r"><b>TAP A SLICE</b>EACH ONE PLAYS<br>ITS EMOTE</div></div>
+  </section>
+  <section class="panel com" data-part="com">
+    <div class="ph"><h2>COMMS</h2><span class="tag">RADIO</span><span class="chev"></span></div>
+    <div class="body">
+      <div class="col">
+        <div class="grp">CALLS AND INVITES</div>
+        <div class="call"><div class="who"><svg><use href="#i-link"/></svg><div><b>ANSWER THE CALL</b><small>PARTY INVITES, HAILS AND CALLS</small></div></div>
+          <div class="ans"><div class="key go"><span class="b">[</span><svg><use href="#i-check"/></svg>ACCEPT</div><div class="key bad"><span class="b">]</span><svg><use href="#i-cross"/></svg>DECLINE</div></div></div>
+        <div class="duo"><div class="key"><span class="b">F12</span><svg><use href="#i-chat"/></svg>CHAT WINDOW</div><div class="key"><span class="b">F11</span><svg><use href="#i-link"/></svg>COMMLINK</div></div>
+      </div>
+      <div class="col">
+        <div class="grp">VOICE</div>
+        <div class="ptt"><div class="rnd"><span class="b">NUM+</span><svg><use href="#i-mic"/></svg>PUSH<br>TO TALK<span class="h">HOLD</span></div></div>
+        <div class="grp" style="color:var(--bad)">BEACON</div>
+        <div class="cover"><div class="key bad"><span class="b">M</span><svg><use href="#i-rescue"/></svg>REQUEST<br>RESCUE</div></div>
+      </div>
+    </div>
+  </section>
+  <section class="panel" style="flex:1"><div class="ph"><h2>ACTIVITY</h2><span class="chev"></span></div><div class="plain">DATA BLOCK, UNCHANGED</div></section>
+</div><div class="tick"><span>● DEMO</span><span>15:31</span><b>PARTY MEMBER ONLINE</b> Vexa_Corr</div></div></template>
+
+<script>
+  // emote wheel: 12 slices with label and bind
+  const EMO = [['WAVE','RCTRL+NUM1'],['SALUTE','RCTRL+NUM2'],['CHEER','RCTRL+NUM3'],['CLAP','RCTRL+NUM4'],['AGREE','RCTRL+NUM5'],['DISAGREE','RCTRL+NUM6'],
+               ['POINT','RCTRL+NUM7'],['COME','RCTRL+NUM8'],['WAIT','RCTRL+NUM9'],['LAUGH','RCTRL+NUM0'],['DANCE','RALT+NUM1'],['SIT','RALT+NUM2']];
+  function wheelSvg() {
+    const c = 220, R = 214, r = 74, n = EMO.length; let out = '';
+    const pt = (a, rad) => [c + rad * Math.sin(a), c - rad * Math.cos(a)];
+    EMO.forEach((e, i) => {
+      const a0 = (i - .5) * 2 * Math.PI / n + .012, a1 = (i + .5) * 2 * Math.PI / n - .012, am = i * 2 * Math.PI / n;
+      const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R), [x2, y2] = pt(a1, r), [x3, y3] = pt(a0, r), [tx, ty] = pt(am, 148);
+      out += `<g class="w${i === 0 ? ' on' : ''}"><path d="M${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r} ${r} 0 0 0 ${x3} ${y3} Z"/>` +
+             `<text x="${tx}" y="${ty}">${e[0]}</text><text class="k" x="${tx}" y="${ty + 17}">${e[1]}</text></g>`;
+    });
+    return out + `<circle class="hub" cx="220" cy="220" r="64"/><text x="220" y="215" text-anchor="middle" fill="var(--a)" font-family="Bahnschrift" font-size="18" font-weight="700" letter-spacing="3">EMOTE</text><text x="220" y="238" text-anchor="middle" fill="var(--dim)" font-family="Bahnschrift" font-size="12" letter-spacing="2">12 SLOTS</text>`;
+  }
+  const shots = [ { id: 'f0', t: 's0' }, { id: 'f1', t: 's1', tab: 2 }, { id: 'f2', t: 's2', tab: 3 },
+    { id: 'c-pwr', t: 's0', part: 'pwr' }, { id: 'c-tgt', t: 's0', part: 'tgt' }, { id: 'c-sys', t: 's0', part: 'sys' },
+    { id: 'c-gun', t: 's1', part: 'gun', tab: 2 }, { id: 'c-gnd', t: 's1', part: 'gnd', tab: 2 },
+    { id: 'c-emo', t: 's2', part: 'emo', tab: 3 }, { id: 'c-com', t: 's2', part: 'com', tab: 3 } ];
+  function build(s) {
+    const host = document.getElementById(s.id);
+    host.appendChild(document.getElementById(s.t).content.cloneNode(true));
+    const top = host.querySelector('slot-top'); top.replaceWith(document.getElementById('top-flight').content.cloneNode(true));
+    const d = host.querySelector('slot-danger'); if (d) d.replaceWith(document.getElementById('danger').content.cloneNode(true));
+    if (s.tab) host.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('on', i === s.tab));
+    const w = host.querySelector('#wheel'); if (w) { w.removeAttribute('id'); w.innerHTML = wheelSvg(); }
+  }
+  function layout() {
+    for (const s of shots) {
+      const host = document.getElementById(s.id);
+      if (!host.firstChild) build(s);
+      const stage = host.querySelector('.stage');
+      const W = host.clientWidth || 728;
+      let x = 0, y = 0, w = 2536, h = 696;
+      if (s.part) {
+        stage.style.transform = 'none';
+        const el = stage.querySelector('[data-part="' + s.part + '"]');
+        const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+        x = r.left - sr.left - 6; y = r.top - sr.top - 6; w = r.width + 12; h = r.height + 12;
+      }
+      const k = W / w;
+      stage.style.transform = 'scale(' + k + ') translate(' + (-x) + 'px,' + (-y) + 'px)';
+      host.style.height = Math.round(h * k) + 'px';
+    }
+  }
+  layout(); addEventListener('resize', layout);
+</script>
+</body>
+</html>

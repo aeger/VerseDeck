@@ -91,8 +91,9 @@ the tray app finds the folder by itself.
 
 ## The screen
 
-- **Tabs (top left):** Flight, Industry, Ground, On Foot and Data. Each of the first four is a layout of its
-  own. With **Auto Switch Ship / On Foot** on, the deck changes by itself when you take a seat or leave it,
+- **Tabs (top left):** Flight, Industry, Ground, On Foot and Data, each with its own icon. Each of the first
+  four is a layout of its own. A green HERE mark sits on the tab that suits where the game says you are (in a
+  ship seat, in a ground vehicle or on foot), so you can see it even after opening another tab by hand. With **Auto Switch Ship / On Foot** on, the deck changes by itself when you take a seat or leave it,
   and picks Ground when the vehicle is a ground vehicle or hover bike.
 - **Status bar:** ship and seat state, location with armistice and jurisdiction, quantum route (only while a
   route is locked or you have just arrived), contract and objective with progress, FPS with GPU and CPU
@@ -133,13 +134,32 @@ bars shrink back to plain titles and the keys get a little taller.
 | Suit, Loadout, Emotes, Comms | On-foot controls |
 | Navigation, Contract, Rig, Event Feed | Data instead of keys |
 
-**Drawn blocks:** in a wide slot (Large or Extra Large, mounted flat), Flight and Suit get a big
-card with a drawing plus labelled groups. Industry splits into mining and salvage: tap the rock to fire the
-mining laser, and the two beam keys sit either side of a hull plate. MFD is drawn as a cockpit screen in its
-bezel: the view keys sit round the glass, and the glass shows the view sent last. Shields puts the four faces as arcs round your ship, and Loadout puts
-the weapon slots round your character, each with a line to where that item is carried. The face or slot sent
-last stays lit, and so does the MFD view. SCM / NAV and 1st / 3rd light the side sent last; the game log does not say which mode is
-really on, so they drift if you switch from the keyboard. In smaller slots these blocks use the plain key grid.
+**Drawn blocks:** in a wide slot (Large or Extra Large, mounted flat), every key block except Danger is
+drawn as a panel of its own:
+
+- **Flight** and **Suit** get a big card with a drawing plus labelled groups.
+- **Power** is a mixing desk: a breaker for Power All, then a channel strip each for weapons, engines and
+  shields (max, more, on / off).
+- **Targeting** puts the cycle keys in a contact list coloured by what they pick (hostile, attacker,
+  friendly, all), beside a lock reticle and round Decoy and Noise buttons.
+- **Weapons** has a Guns / Missiles selector knob, a missile rack between Arm Fewer and Arm More, and flare
+  tubes for the countermeasures.
+- **Shields** puts the four faces as arcs round your ship; **Loadout** puts the weapon slots round your
+  character, each with a line to where that item is carried.
+- **MFD** is a cockpit screen in its bezel: the view keys sit round the glass, and the glass shows the view
+  sent last.
+- **Systems** is an overhead panel with flip switches for lights, light amp and scan mode, a Ping button and
+  mobiGlas / Star Map tiles.
+- **Industry** splits into mining and salvage: tap the rock to fire the mining laser, and the two beam keys
+  sit either side of a hull plate.
+- **Ground** is a dashboard: a start button, Brake and Boost as pedals you hold, and the cabin keys.
+- **Emotes** is a wheel with a slice per emote. **Comms** has Accept / Decline as a call card, a big Push
+  To Talk and Request Rescue under a hazard cover.
+
+What these panels light up is only what the deck last sent, because the game log does not report it: the
+shield face, weapon slot, MFD view, weapon mode and emote sent last stay lit, and the SCM / NAV and 1st / 3rd
+switches and the Systems flip switches change over each time you send them. They drift if you use the
+keyboard. The missile rack is a drawing, not a live count. In smaller slots these blocks use the plain key grid.
 
 **MFD:** the four MFD arrows move the highlight from one cockpit screen to the next. Prev View and Next View
 change what the highlighted screen shows, and the named keys (Self Status, Target Status, Scanning, Comms,
