@@ -294,12 +294,12 @@
       (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : '') + body + '</button>';
   }
 
-  /* ---------- styled blocks: Flight, Shields, Suit, Loadout and Industry drawn as panels ----------
+  /* ---------- styled blocks: Flight, Shields, Suit, Loadout, Industry and MFD drawn as panels ----------
    * Each builder gets `f(id)` (a key of the block, or null) and returns the block's body, or null
    * when a key it needs is missing (an edited deck.json), so the block falls back to the key grid.
    * Every control is still an element with data-key, so touch and key results work as for the grid. */
   var segOn = {};   // two-way switches (SCM / NAV, 1st / 3rd): true after an odd number of sends
-  var lastPick = {}; // block id -> the shield face or weapon slot sent last, drawn lit
+  var lastPick = {}; // block id -> the shield face, weapon slot or MFD view sent last, drawn lit
 
   function all(f, ids) { for (var i = 0; i < ids.length; i++) if (!f(ids[i])) return false; return true; }
   function label(t) { return '<div class="skg">' + esc(t) + '</div>'; }
@@ -347,6 +347,36 @@
       svgText('sl', sl.x + 54, sl.y + 55, key.label.toUpperCase()) + '</g>';
   }
 
+  // MFD views in bezel order (four on top, four below), with the word on the glass and the page drawing.
+  var MFD_VIEWS = ['mfd.self', 'mfd.target', 'mfd.scan', 'mfd.comms', 'mfd.ifcs', 'mfd.config', 'mfd.diag', 'mfd.power'];
+  var MFD_PAGE = {
+    'mfd.self': { tab: 'Self', pg: 'self', d: 'Your ship\'s parts, power and heat' },
+    'mfd.target': { tab: 'Target', pg: 'target', d: 'The target you have locked' },
+    'mfd.scan': { tab: 'Scan', pg: 'scan', d: 'Ping and read what is out there' },
+    'mfd.comms': { tab: 'Comms', pg: 'comms', d: 'Calls, hails and channels' },
+    'mfd.ifcs': { tab: 'IFCS', pg: 'ifcs', d: 'Flight control settings' },
+    'mfd.config': { tab: 'Config', pg: 'config', d: 'Ship settings' },
+    'mfd.diag': { tab: 'Diag', pg: 'diag', d: 'Damage and faults' },
+    'mfd.power': { tab: 'Power', pg: 'power', d: 'Power and coolant routing' }
+  };
+  /** The MFD glass: the view labels beside their bezel keys, and the page for the view sent last.
+   * The game does not report which view a screen shows, so this is only what the deck sent. */
+  function glassHtml() {
+    var cur = lastPick.mfd, key = cur ? findKey(cur) : null;
+    var tabs = function (ids, cls) {
+      var out = '<div class="gtabs ' + cls + '">';
+      for (var i = 0; i < ids.length; i++) out += '<span' + (ids[i] === cur ? ' class="on"' : '') + '>' + esc(MFD_PAGE[ids[i]].tab) + '</span>';
+      return out + '</div>';
+    };
+    var dots = '';
+    for (var i = 0; i < MFD_VIEWS.length; i++) dots += '<i' + (MFD_VIEWS[i] === cur ? ' class="on"' : '') + '></i>';
+    var page = key
+      ? VD.art.use('pg-' + MFD_PAGE[cur].pg, 'pg') + '<div class="gt"><small>Last sent' + (keyBind(key) ? ' · ' + esc(bindLabel(key)) : '') + '</small><b>' + esc(key.label) + '</b><span>' + esc(MFD_PAGE[cur].d) + '</span></div>'
+      : VD.art.use('pg-idle', 'pg') + '<div class="gt"><small>Cockpit screens</small><b>Pick a view</b><span>The keys round the glass send a view to the highlighted screen</span></div>';
+    return tabs(MFD_VIEWS.slice(0, 4), 't') + '<div class="gpage"><span class="gside l">Prev view</span>' + page +
+      '<span class="gside r">Next view</span><div class="gdots">' + dots + '</div></div>' + tabs(MFD_VIEWS.slice(4), 'b');
+  }
+
   var STYLED = {
     flt: function (f) {
       if (!all(f, ['flt.ready', 'flt.mode', 'flt.qt', 'flt.gear', 'flt.atc', 'flt.autoland', 'flt.vtol', 'flt.dock', 'flt.decouple', 'flt.cruise', 'flt.brake', 'flt.exit'])) return null;
@@ -360,11 +390,39 @@
         gridLabel: 'Helmet & light', tall: 'suit.helmet', grid: ['suit.stow', 'suit.wipe', 'suit.torch', 'suit.thought'],
         rowLabel: 'Items & maps', row: ['suit.map', 'suit.inv', 'suit.loot', 'suit.med'] });
     },
+    // Two tool sides, each drawn round what it works on: tap the rock to fire the laser; the beam keys are the salvage heads.
     ind: function (f) {
       if (!all(f, ['ind.mine', 'ind.lasertype', 'ind.laser', 'ind.gimbal', 'ind.fracture', 'ind.disint', 'ind.beaml', 'ind.beamr', 'ind.mod1', 'ind.mod2', 'ind.mod3', 'ind.jettison'])) return null;
-      return panel(f, { hero: 'ind.mine', art: 'rock', sub: 'Laser / modules', leftLabel: 'Mining laser', wide: 'ind.lasertype', big: 'ind.laser',
-        gridLabel: 'Salvage', tall: 'ind.gimbal', grid: ['ind.fracture', 'ind.disint', 'ind.beaml', 'ind.beamr'],
-        rowLabel: 'Modules & cargo', row: ['ind.mod1', 'ind.mod2', 'ind.mod3', 'ind.jettison'] });
+      var hex = '';
+      for (var i = 1; i <= 3; i++) hex += keyHtml(f('ind.mod' + i), { cls: 'hex', inner: '<span class="hn">' + i + '</span>' });
+      return '<div class="sk sk-ind"><div class="skc">' + label('Mining') +
+        '<div class="sk-strip">' + keyHtml(f('ind.mine'), { cls: 'wide' }) + keyHtml(f('ind.lasertype'), { cls: 'wide' }) + '</div>' +
+        '<div class="sk-mine"><div class="sk-rack"><span class="sk-cap">Modules</span>' + hex + '</div>' +
+        keyHtml(f('ind.laser'), { cls: 'scene', inner: VD.art.use('mine-scene', 'sc') + '<span class="kl">' + esc(f('ind.laser').label) + '</span><span class="ksub">Tap the rock</span>' }) + '</div>' +
+        keyHtml(f('ind.jettison'), { cls: 'wide jet' }) + '</div>' +
+        '<div class="skc">' + label('Salvage') + '<div class="sk-strip one">' + keyHtml(f('ind.gimbal'), { cls: 'wide' }) + '</div>' +
+        '<div class="sk-plate">' + VD.art.use('salvage-scene', 'sc') +
+        keyHtml(f('ind.beaml'), { cls: 'head l' }) + keyHtml(f('ind.beamr'), { cls: 'head r' }) + '</div>' +
+        '<div class="sk-pair cut">' + keysOf(f, ['ind.fracture', 'ind.disint']) + '</div></div></div>';
+    },
+    // A cockpit screen in its bezel: view keys round the glass, the glass shows the view sent last.
+    mfd: function (f) {
+      if (!all(f, MFD_VIEWS.concat(['mfd.prev', 'mfd.next', 'mfd.up', 'mfd.down', 'mfd.left', 'mfd.right', 'mfd.repair']))) return null;
+      var osb = function (ids) {
+        var out = '';
+        for (var i = 0; i < ids.length; i++) { var k = f(ids[i]); out += keyHtml(k, { cls: 'osb' + (lastPick.mfd === k.id ? ' on' : ''), inner: icon(k.icon) }); }
+        return out;
+      };
+      var hat = function (id, pos) { var k = f(id); return keyHtml(k, { cls: 'hk ' + pos, inner: icon(k.icon) }); };
+      return '<div class="sk sk-mfd"><div class="bezel"><i class="screw"></i><i class="screw"></i><i class="screw"></i><i class="screw"></i>' +
+        '<div class="osbs t">' + osb(MFD_VIEWS.slice(0, 4)) + '</div>' +
+        keyHtml(f('mfd.prev'), { cls: 'osb cyc l', inner: icon(f('mfd.prev').icon) }) +
+        '<div class="glass" data-glass="mfd">' + glassHtml() + '</div>' +
+        keyHtml(f('mfd.next'), { cls: 'osb cyc r', inner: icon(f('mfd.next').icon) }) +
+        '<div class="osbs b">' + osb(MFD_VIEWS.slice(4)) + '</div></div>' +
+        '<div class="skc">' + label('Pick screen') + '<div class="sk-hat">' + hat('mfd.up', 'u') + hat('mfd.left', 'l') +
+        '<span class="hmid">' + icon('screen') + '</span>' + hat('mfd.right', 'r') + hat('mfd.down', 'd') + '</div>' +
+        label('Quick action') + '<div class="sk-guard">' + keyHtml(f('mfd.repair'), { cls: 'wide' }) + '</div></div></div>';
     },
     shd: function (f) {
       if (!all(f, ['shd.up', 'shd.down', 'shd.reset', 'shd.pwr', 'shd.more', 'shd.less', 'shd.max', 'shd.min', 'shd.fwd', 'shd.back', 'shd.left', 'shd.right'])) return null;
@@ -745,7 +803,7 @@
     cls('decklast', 'bad', !ok);
   }
 
-  /** After a send: flip a two-way switch, or light the shield face / weapon slot that was sent. */
+  /** After a send: flip a two-way switch, light the shield face / weapon slot that was sent, or show the MFD view on the glass. */
   function markSent(id) {
     var box = $('groups');
     var i, list;
@@ -753,6 +811,14 @@
       segOn[id] = !segOn[id];
       list = box.querySelectorAll('.seg[data-key="' + id + '"]');
       for (i = 0; i < list.length; i++) list[i].classList.toggle('alt', segOn[id]);
+      return;
+    }
+    if (MFD_PAGE[id]) {
+      lastPick.mfd = id;
+      list = box.querySelectorAll('[data-glass="mfd"]');
+      for (i = 0; i < list.length; i++) list[i].innerHTML = glassHtml();
+      list = box.querySelectorAll('.osb');
+      for (i = 0; i < list.length; i++) list[i].classList.toggle('on', list[i].getAttribute('data-key') === id);
       return;
     }
     var grp = /^shd\.(fwd|back|left|right)$/.test(id) ? 'shd' : /^wpn\.(primary|secondary|sidearm|gadget)$/.test(id) ? 'wpn' : '';

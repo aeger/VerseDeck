@@ -133,10 +133,12 @@ bars shrink back to plain titles and the keys get a little taller.
 | Suit, Loadout, Emotes, Comms | On-foot controls |
 | Navigation, Contract, Rig, Event Feed | Data instead of keys |
 
-**Drawn blocks:** in a wide slot (Large or Extra Large, mounted flat), Flight, Industry and Suit get a big
-card with a drawing plus labelled groups. Shields puts the four faces as arcs round your ship, and Loadout puts
+**Drawn blocks:** in a wide slot (Large or Extra Large, mounted flat), Flight and Suit get a big
+card with a drawing plus labelled groups. Industry splits into mining and salvage: tap the rock to fire the
+mining laser, and the two beam keys sit either side of a hull plate. MFD is drawn as a cockpit screen in its
+bezel: the view keys sit round the glass, and the glass shows the view sent last. Shields puts the four faces as arcs round your ship, and Loadout puts
 the weapon slots round your character, each with a line to where that item is carried. The face or slot sent
-last stays lit. SCM / NAV and 1st / 3rd light the side sent last; the game log does not say which mode is
+last stays lit, and so does the MFD view. SCM / NAV and 1st / 3rd light the side sent last; the game log does not say which mode is
 really on, so they drift if you switch from the keyboard. In smaller slots these blocks use the plain key grid.
 
 **MFD:** the four MFD arrows move the highlight from one cockpit screen to the next. Prev View and Next View

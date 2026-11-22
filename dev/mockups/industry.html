@@ -1,0 +1,315 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Industry Panel Mockup</title>
+<style>
+  :root {
+    --a: #35d6ff;
+    --text: #e4f3fb;
+    --dim: rgba(228, 243, 251, .6);
+    --dimmer: rgba(228, 243, 251, .36);
+    --go: #3dffa8;
+    --warn: #ffb01f;
+    --bad: #ff4d5e;
+    --line: color-mix(in srgb, var(--a) 40%, transparent);
+    --line-soft: color-mix(in srgb, var(--a) 16%, transparent);
+    --glass: color-mix(in srgb, var(--a) 7%, rgba(8, 14, 24, .78));
+  }
+  .shot { margin: 0 0 14px; }
+  .cap { font: 600 13px/1.4 var(--font-sans, sans-serif); color: var(--muted-foreground, #999); margin: 4px 0 6px; }
+  .frame { overflow: hidden; border-radius: 8px; }
+  .stage {
+    width: 2536px; height: 696px; transform-origin: 0 0; position: relative;
+    background: radial-gradient(ellipse at 30% 10%, #0a1826 0%, #04070d 55%, #020409 100%);
+    color: var(--text); font-family: Bahnschrift, 'Segoe UI', Arial, sans-serif;
+    padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px;
+  }
+  .stage * { box-sizing: border-box; }
+  .top { height: 88px; display: flex; gap: 8px; }
+  .tab { width: 118px; display: grid; place-items: center; font-size: 22px; font-weight: 700; letter-spacing: 2px; color: var(--dim);
+         background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); }
+  .tab.on { background: var(--a); color: #02060b; border-color: var(--a); }
+  .cell { flex: 1; padding: 10px 14px; border-left: 3px solid var(--a); background: var(--glass); }
+  .cell small { display: block; font-size: 17px; letter-spacing: 1.5px; color: var(--dim); text-transform: uppercase; }
+  .cell small b { color: var(--a); font-weight: 600; }
+  .cell big { display: block; font-size: 36px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tick { height: 40px; display: flex; align-items: center; gap: 26px; padding: 0 14px; font-size: 18px; background: rgba(255,255,255,.03); border-top: 1px solid var(--line-soft); white-space: nowrap; overflow: hidden; }
+  .tick b { color: var(--a); letter-spacing: 1px; }
+  .tick span { color: var(--dimmer); }
+  .row { flex: 1; display: flex; gap: 10px; min-height: 0; }
+  .panel { border: 1px solid var(--line-soft); border-top: 3px solid var(--a); background: rgba(6,10,18,.7); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .ph { display: flex; justify-content: space-between; align-items: center; height: 40px; padding: 0 10px;
+        background: linear-gradient(90deg, color-mix(in srgb, var(--a) 22%, transparent), color-mix(in srgb, var(--a) 4%, transparent)); }
+  .ph h2 { margin: 0; font-size: 28px; letter-spacing: 4px; color: var(--a); font-weight: 700; }
+  .ph .chev { width: 18px; height: 18px; border-right: 3px solid var(--a); border-bottom: 3px solid var(--a); transform: rotate(45deg) translate(-4px,-4px); }
+  .ph .tag { font-size: 15px; letter-spacing: 2px; color: var(--dim); margin-left: auto; margin-right: 22px; }
+  .key { --kc: var(--a); position: relative; border: 1px solid color-mix(in srgb, var(--kc) 44%, transparent); border-bottom: 3px solid var(--kc);
+         background: linear-gradient(180deg, color-mix(in srgb, var(--kc) 17%, rgba(10,16,26,.92)), rgba(8,12,20,.94)); display: flex; flex-direction: column;
+         align-items: center; justify-content: center; gap: 6px; text-align: center; font-size: 21px; font-weight: 700; letter-spacing: .5px; line-height: 1.05; padding: 22px 4px 6px; }
+  .key .b { position: absolute; top: 5px; left: 7px; font-size: 13px; color: var(--dim); font-weight: 600; letter-spacing: .5px; }
+  .key .h { position: absolute; top: 5px; right: 7px; font-size: 13px; color: var(--kc); font-weight: 700; letter-spacing: 1px; }
+  .key svg { width: 32px; height: 32px; stroke: var(--kc); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .key.go { --kc: var(--go); } .key.warn { --kc: var(--warn); } .key.bad { --kc: var(--bad); }
+  .grid { flex: 1; display: grid; gap: 8px; }
+  .grp { font-size: 14px; letter-spacing: 3px; color: var(--a); opacity: .85; display: flex; align-items: center; gap: 10px; height: 18px; }
+  .grp::after { content: ''; flex: 1; height: 1px; background: var(--line-soft); }
+
+  /* ===== INDUSTRY (new): two tool heads, each drawn as the thing it works on ===== */
+  .ind { width: 880px; }
+  .ib { flex: 1; display: grid; grid-template-columns: 1.12fr 1fr; gap: 0; min-height: 0; }
+  .side { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 0 10px; }
+  .side + .side { border-left: 1px dashed var(--line); }
+  .side:first-child { padding-left: 0; } .side:last-child { padding-right: 0; }
+  .hd { display: flex; align-items: baseline; gap: 10px; height: 26px; }
+  .hd h4 { margin: 0; font-size: 22px; letter-spacing: 4px; color: var(--text); }
+  .hd span { font-size: 13px; letter-spacing: 2px; color: var(--dimmer); }
+
+  /* toggle strip at the top of each side: the tool's mode switch */
+  .strip { height: 66px; display: grid; gap: 8px; }
+  .strip .key { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 18px 14px 6px; font-size: 19px; text-align: left; }
+  .strip .key svg { width: 30px; height: 30px; flex: none; }
+  .lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--kc); box-shadow: 0 0 10px var(--kc); margin-left: auto; flex: none; }
+
+  /* mining: module rack + the rock */
+  .mine { flex: 1; display: grid; grid-template-columns: 104px 1fr; gap: 10px; min-height: 0; }
+  .rack { display: flex; flex-direction: column; gap: 6px; }
+  .rack .lbl { font-size: 12px; letter-spacing: 2px; color: var(--dim); text-align: center; }
+  .hex { --kc: var(--a); flex: 1; position: relative; display: grid; place-items: center; text-align: center;
+         clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+         background: linear-gradient(180deg, color-mix(in srgb, var(--kc) 55%, #0a1420), color-mix(in srgb, var(--kc) 25%, #060a12)); }
+  .hex::before { content: ''; position: absolute; inset: 3px; clip-path: inherit;
+                 background: linear-gradient(180deg, color-mix(in srgb, var(--kc) 18%, #0b1522), #070b13); }
+  .hex > * { position: relative; }
+  .hex big { display: block; font-size: 34px; font-weight: 700; line-height: 1; color: var(--kc); text-shadow: 0 0 10px color-mix(in srgb, var(--kc) 60%, transparent); }
+  .hex small { display: block; font-size: 11px; letter-spacing: 1px; color: var(--dim); margin-top: 2px; }
+
+  .rock { position: relative; overflow: hidden; border: 1px solid var(--line); border-bottom: 3px solid var(--a);
+          background: radial-gradient(ellipse at 50% 62%, color-mix(in srgb, var(--a) 14%, transparent), transparent 60%), linear-gradient(180deg, #08131e, #050a11); }
+  .rock svg.sc { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--a); }
+  .rock .b { position: absolute; top: 6px; left: 9px; font-size: 13px; color: var(--dim); font-weight: 600; }
+  .rock .cta { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 24px; font-weight: 700; letter-spacing: 3px; }
+  .rock .cta small { display: block; font-size: 12px; letter-spacing: 2px; color: var(--dimmer); margin-top: 2px; }
+  .jet { height: 54px; }
+  .jet.key { flex-direction: row; gap: 12px; padding: 14px 10px 4px; font-size: 18px; }
+  .jet .h { font-size: 12px; }
+
+  /* salvage: the hull plate with a beam head either side */
+  .plate { flex: 1; position: relative; min-height: 0; border: 1px solid var(--line-soft);
+           background: linear-gradient(180deg, #08121c, #050a11); }
+  .plate svg.sc { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--a); }
+  .head { position: absolute; top: 50%; transform: translateY(-50%); width: 96px; height: 116px; border-radius: 10px;
+          padding: 24px 4px 6px; font-size: 16px; }
+  .head.l { left: 8px; } .head.r { right: 8px; }
+  .plate .mid { position: absolute; left: 0; right: 0; top: 8px; text-align: center; font-size: 12px; letter-spacing: 2px; color: var(--dimmer); }
+  .cut { height: 74px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cut .key { font-size: 19px; }
+
+  .plain { flex: 1; }
+  .danger { width: 132px; border-top-color: var(--bad); border-color: rgba(255,77,94,.4); }
+  .danger .ph { background: rgba(255,77,94,.15); justify-content: center; }
+  .danger .ph h2 { color: var(--bad); font-size: 22px; }
+</style>
+</head>
+<body>
+
+<div class="shot">
+  <div class="cap">Whole Edge (2536 × 696), Industry tab: the new Industry block beside plain blocks</div>
+  <div class="frame" id="f0"></div>
+</div>
+<div class="shot">
+  <div class="cap">Industry close up: mining on the left, salvage on the right</div>
+  <div class="frame" id="f1"></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-mine" viewBox="0 0 24 24"><path d="M9 3h6v5l-2 2h-2L9 8z"/><path d="M12 10v5"/><path d="m6 21 3-6h6l3 6z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></symbol>
+    <symbol id="i-jet" viewBox="0 0 24 24"><path d="M4 9h11v9H4z"/><path d="M15 13h6M18 10l3 3-3 3"/></symbol>
+    <symbol id="i-gim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/></symbol>
+    <symbol id="i-frac" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="m9 4 3 6-4 4 3 6M12 10l6 2"/></symbol>
+    <symbol id="i-dis" viewBox="0 0 24 24"><path d="M4 4h9v9H4z"/><path d="M16 6h2M16 10h4M15 15h2M19 15h1M7 17h2M11 19h2M17 19h2"/></symbol>
+    <symbol id="i-beam" viewBox="0 0 24 24"><path d="M3 9h6v6H3z"/><path d="M9 12h12" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-pwr" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12 18 6"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17v.5"/></symbol>
+    <symbol id="i-eject" viewBox="0 0 24 24"><path d="m12 5 7 8H5z"/><path d="M5 18h14"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M4 12h10"/><path d="m10 8 4 4-4 4"/></symbol>
+
+    <!-- mining scene: laser head, beam, faceted rock with a reticle on the hit point -->
+    <symbol id="sc-rock" viewBox="0 0 400 300">
+      <g fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+        <!-- emitter -->
+        <path d="M178 0 H222 V30 L210 44 H190 L178 30 Z" fill="currentColor" fill-opacity=".35" stroke-width="3"/>
+        <path d="M184 12 H216" stroke-width="2" stroke-opacity=".7"/>
+        <!-- beam -->
+        <path d="M200 44 L206 150" stroke-width="12" stroke-opacity=".18"/>
+        <path d="M200 44 L206 150" stroke-width="3"/>
+        <!-- rock -->
+        <path d="M70 196 L110 128 L196 108 L280 124 L330 178 L312 246 L214 270 L120 260 L76 232 Z" fill="currentColor" fill-opacity=".16" stroke-width="4"/>
+        <g stroke-width="1.8" stroke-opacity=".6">
+          <path d="M110 128 L150 190 L76 232 M150 190 L262 200 L312 246 M262 200 L280 124 M150 190 L196 108 M214 270 L232 214 M196 108 L206 150 L262 200"/>
+        </g>
+        <!-- reticle on the hit point -->
+        <g stroke-width="2.4">
+          <path d="M186 140 V132 H194 M218 132 H226 V140 M226 160 V168 H218 M194 168 H186 V160"/>
+        </g>
+        <circle cx="206" cy="150" r="7" fill="currentColor" stroke="none"/>
+        <path d="M206 128 V122 M224 138 L230 133 M188 138 L182 133" stroke-width="2.4"/>
+        <!-- loose fragments -->
+        <path d="M340 236 L352 228 L360 240 L348 248 Z M52 248 L62 240 L70 252 L58 258 Z M350 150 L358 146 L362 156 L354 158 Z" fill="currentColor" fill-opacity=".3" stroke-width="2"/>
+      </g>
+    </symbol>
+
+    <!-- salvage scene: a riveted hull plate, beams from both sides, a scraped band -->
+    <symbol id="sc-plate" viewBox="0 0 360 300">
+      <defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V8" stroke="currentColor" stroke-width="1.4" stroke-opacity=".45"/></pattern></defs>
+      <g fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M118 46 H250 L262 60 V240 L250 254 H118 L106 240 V60 Z" fill="currentColor" fill-opacity=".12" stroke-width="4"/>
+        <path d="M106 112 H262 M106 188 H262 M184 46 V112 M150 112 V188 M218 188 V254" stroke-width="1.8" stroke-opacity=".6"/>
+        <g fill="currentColor" stroke="none" fill-opacity=".7">
+          <circle cx="118" cy="58" r="3"/><circle cx="250" cy="58" r="3"/><circle cx="118" cy="242" r="3"/><circle cx="250" cy="242" r="3"/>
+          <circle cx="118" cy="124" r="3"/><circle cx="250" cy="124" r="3"/><circle cx="118" cy="176" r="3"/><circle cx="250" cy="176" r="3"/>
+        </g>
+        <!-- scraped band between the two beam points -->
+        <rect x="140" y="132" width="88" height="36" fill="url(#hatch)" stroke-width="1.6" stroke-dasharray="4 4"/>
+        <!-- beams -->
+        <path d="M0 150 L142 150" stroke-width="10" stroke-opacity=".18"/><path d="M0 150 L142 150" stroke-width="2.6"/>
+        <path d="M360 150 L226 150" stroke-width="10" stroke-opacity=".18"/><path d="M360 150 L226 150" stroke-width="2.6"/>
+        <circle cx="142" cy="150" r="5" fill="currentColor" stroke="none"/><circle cx="226" cy="150" r="5" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<template id="deck">
+<div class="stage">
+  <div class="top">
+    <div class="tab">FLIGHT</div><div class="tab on">INDUSTRY</div><div class="tab">GROUND</div><div class="tab">ON FOOT</div><div class="tab">DATA</div>
+    <div class="cell"><small><b>AT THE HELM</b> / MISC</small><big>PROSPECTOR</big></div>
+    <div class="cell"><small>STANTON / <b>ARMISTICE OFF</b></small><big>ARIAL</big></div>
+    <div class="cell"><small><b>CONTRACT</b> / MINING</small><big style="font-size:28px">Deliver 32 SCU of quantanium</big></div>
+    <div class="cell" style="flex:.6"><small>GPU 70° 84%</small><big>58 <span style="font-size:18px;color:var(--dim)">FPS</span></big></div>
+    <div class="cell" style="flex:.45"><small><b style="color:var(--go)">● LINK</b></small><big>01:14</big></div>
+  </div>
+
+  <div class="row">
+    <!-- INDUSTRY (new) -->
+    <section class="panel ind" data-part="ind">
+      <div class="ph"><h2>INDUSTRY</h2><span class="tag">MINING · SALVAGE</span><span class="chev"></span></div>
+      <div class="ib">
+
+        <div class="side">
+          <div class="hd"><h4>MINING</h4><span>LASER HEAD</span></div>
+          <div class="strip" style="grid-template-columns:1.2fr 1fr">
+            <div class="key go"><span class="b">M</span><svg><use href="#i-mine"/></svg>MINING MODE</div>
+            <div class="key"><span class="b">LALT+LMB</span><svg><use href="#i-swap"/></svg>SWITCH LASER</div>
+          </div>
+          <div class="mine">
+            <div class="rack">
+              <div class="lbl">MODULES</div>
+              <div class="hex"><div><big>1</big><small>LALT+1</small></div></div>
+              <div class="hex"><div><big>2</big><small>LALT+2</small></div></div>
+              <div class="hex"><div><big>3</big><small>LALT+3</small></div></div>
+            </div>
+            <div class="rock">
+              <svg class="sc" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin meet"><use href="#sc-rock"/></svg>
+              <span class="b">LMB</span>
+              <div class="cta">FIRE LASER<small>TAP THE ROCK</small></div>
+            </div>
+          </div>
+          <div class="key bad jet"><span class="b">LALT+J</span><span class="h">TAP TWICE</span><svg><use href="#i-jet"/></svg>JETTISON CARGO</div>
+        </div>
+
+        <div class="side">
+          <div class="hd"><h4>SALVAGE</h4><span>BEAM HEADS</span></div>
+          <div class="strip" style="grid-template-columns:1fr">
+            <div class="key"><span class="b">G</span><svg><use href="#i-gim"/></svg>SALVAGE GIMBAL</div>
+          </div>
+          <div class="plate">
+            <svg class="sc" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid meet"><use href="#sc-plate"/></svg>
+            <div class="mid">HULL</div>
+            <div class="key head l"><span class="b">RALT+A</span><svg><use href="#i-beam"/></svg>LEFT<br>BEAM</div>
+            <div class="key head r"><span class="b">RALT+D</span><svg style="transform:scaleX(-1)"><use href="#i-beam"/></svg>RIGHT<br>BEAM</div>
+          </div>
+          <div class="cut">
+            <div class="key warn"><span class="b">RALT+W</span><svg><use href="#i-frac"/></svg>FRACTURE</div>
+            <div class="key warn"><span class="b">RALT+S</span><svg><use href="#i-dis"/></svg>DISINTEGRATE</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- plain blocks, for context -->
+    <section class="panel plain">
+      <div class="ph"><h2>POWER</h2><span class="chev"></span></div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)">
+        <div class="key go"><svg><use href="#i-pwr"/></svg>POWER</div>
+        <div class="key"><svg><use href="#i-pwr"/></svg>ENGINES</div>
+        <div class="key"><svg><use href="#i-pwr"/></svg>SHIELDS</div>
+        <div class="key"><svg><use href="#i-pwr"/></svg>WEAPONS</div>
+        <div class="key"><svg><use href="#i-pwr"/></svg>COOLERS</div>
+        <div class="key"><svg><use href="#i-pwr"/></svg>RESET<br>POWER</div>
+        <div class="key"><svg><use href="#i-scan"/></svg>SCAN MODE</div>
+        <div class="key"><svg><use href="#i-scan"/></svg>PING</div>
+        <div class="key"><svg><use href="#i-box"/></svg>CARGO<br>DOORS</div>
+      </div>
+    </section>
+    <section class="panel plain" style="flex:.85">
+      <div class="ph"><h2>SHIP</h2><span class="chev"></span></div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)">
+        <div class="key"><svg><use href="#i-box"/></svg>DOORS</div>
+        <div class="key"><svg><use href="#i-box"/></svg>LOCK<br>DOORS</div>
+        <div class="key"><svg><use href="#i-pwr"/></svg>LIGHTS</div>
+        <div class="key"><svg><use href="#i-scan"/></svg>OPEN<br>PORTS</div>
+        <div class="key"><svg><use href="#i-scan"/></svg>STARMAP</div>
+        <div class="key"><svg><use href="#i-scan"/></svg>MOBIGLAS</div>
+        <div class="key"><svg><use href="#i-scan"/></svg>CONTRACTS</div>
+        <div class="key"><svg><use href="#i-box"/></svg>INVENTORY</div>
+        <div class="key"><svg><use href="#i-exit"/></svg>EXIT SEAT</div>
+      </div>
+    </section>
+
+    <section class="panel danger">
+      <div class="ph"><h2>DANGER</h2></div>
+      <div class="grid" style="grid-template-rows:repeat(3,1fr)">
+        <div class="key bad"><span class="b">RALT+Y</span><span class="h">HOLD</span><svg><use href="#i-eject"/></svg>EJECT</div>
+        <div class="key bad"><span class="b">BKSP</span><span class="h">HOLD</span><svg><use href="#i-warn"/></svg>SELF<br>DESTRUCT</div>
+        <div class="key bad"><span class="b">LSHIFT+U</span><span class="h">HOLD</span><svg><use href="#i-exit"/></svg>EMERGENCY<br>EXIT</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="tick"><span>● DEMO</span><span>15:28</span><b>QUANTUM TRAVEL</b> Arrived at Arial <span>15:31</span><b>NEW OBJECTIVE</b> Deliver 32 SCU of quantanium</div>
+</div>
+</template>
+
+<script>
+  const tpl = document.getElementById('deck');
+  const shots = [ { id: 'f0' }, { id: 'f1', part: 'ind' } ];
+  function layout() {
+    for (const s of shots) {
+      const host = document.getElementById(s.id);
+      if (!host.firstChild) host.appendChild(tpl.content.cloneNode(true));
+      const stage = host.querySelector('.stage');
+      const W = host.clientWidth || 728;
+      let x = 0, y = 0, w = 2536, h = 696;
+      if (s.part) {
+        stage.style.transform = 'none';
+        const el = stage.querySelector('[data-part="' + s.part + '"]');
+        const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+        x = r.left - sr.left - 6; y = r.top - sr.top - 6; w = r.width + 12; h = r.height + 12;
+      }
+      const k = W / w;
+      stage.style.transform = 'scale(' + k + ') translate(' + (-x) + 'px,' + (-y) + 'px)';
+      host.style.height = Math.round(h * k) + 'px';
+    }
+  }
+  layout();
+  addEventListener('resize', layout);
+</script>
+</body>
+</html>
