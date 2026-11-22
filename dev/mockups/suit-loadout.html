@@ -1,0 +1,398 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Suit and Loadout Mockup</title>
+<style>
+  :root {
+    --amber: #ffb01f;
+    --text: #f3ead8;
+    --dim: rgba(243, 234, 216, .62);
+    --dimmer: rgba(243, 234, 216, .38);
+    --go: #3dffa8;
+    --bad: #ff4d5e;
+    --line: rgba(255, 176, 31, .42);
+    --line-soft: rgba(255, 176, 31, .16);
+    --glass: rgba(26, 20, 10, .78);
+  }
+  .shot { margin: 0 0 14px; }
+  .cap { font: 600 13px/1.4 var(--font-sans, sans-serif); color: var(--muted-foreground, #999); margin: 4px 0 6px; }
+  .frame { overflow: hidden; border-radius: 8px; }
+  .stage {
+    width: 2536px; height: 696px; transform-origin: 0 0; position: relative;
+    background: radial-gradient(ellipse at 30% 10%, #1a1307 0%, #07080b 55%, #040508 100%);
+    color: var(--text); font-family: Bahnschrift, 'Segoe UI', Arial, sans-serif;
+    padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px;
+  }
+  .stage * { box-sizing: border-box; }
+
+  /* top bar, same as today */
+  .top { height: 88px; display: flex; gap: 8px; }
+  .tab { width: 118px; display: grid; place-items: center; font-size: 22px; font-weight: 700; letter-spacing: 2px; color: var(--dim);
+         background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); }
+  .tab.on { background: var(--amber); color: #1a1104; border-color: var(--amber); }
+  .cell { flex: 1; padding: 10px 14px; border-left: 3px solid var(--amber); background: var(--glass); }
+  .cell.hot { background: rgba(255,176,31,.22); }
+  .cell small { display: block; font-size: 17px; letter-spacing: 1.5px; color: var(--dim); text-transform: uppercase; }
+  .cell small b { color: var(--amber); font-weight: 600; }
+  .cell big { display: block; font-size: 36px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .row { flex: 1; display: flex; gap: 10px; min-height: 0; }
+  .panel { border: 1px solid var(--line); border-top: 3px solid var(--amber); background: rgba(10,9,8,.7); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .ph { display: flex; justify-content: space-between; align-items: center; height: 40px; padding: 0 10px;
+        background: linear-gradient(90deg, rgba(255,176,31,.22), rgba(255,176,31,.04)); }
+  .ph h2 { margin: 0; font-size: 28px; letter-spacing: 4px; color: var(--amber); font-weight: 700; }
+  .ph .chev { width: 18px; height: 18px; border-right: 3px solid var(--amber); border-bottom: 3px solid var(--amber); transform: rotate(45deg) translate(-4px,-4px); }
+  .ph .tag { font-size: 15px; letter-spacing: 2px; color: var(--dim); margin-left: auto; margin-right: 22px; }
+
+  /* plain keys, same as today */
+  .key { position: relative; border: 1px solid rgba(255,176,31,.28); border-bottom: 3px solid rgba(255,176,31,.55);
+         background: linear-gradient(180deg, rgba(40,31,14,.95), rgba(16,13,8,.95)); display: flex; flex-direction: column;
+         align-items: center; justify-content: center; gap: 6px; text-align: center; font-size: 21px; font-weight: 700; letter-spacing: .5px; line-height: 1.05; padding: 22px 4px 6px; }
+  .key .b { position: absolute; top: 5px; left: 7px; font-size: 13px; color: var(--dim); font-weight: 600; letter-spacing: .5px; }
+  .key .h { position: absolute; top: 5px; right: 7px; font-size: 13px; color: var(--bad); font-weight: 700; letter-spacing: 1px; }
+  .key svg { width: 32px; height: 32px; stroke: var(--amber); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .key.go { border-color: rgba(61,255,168,.35); border-bottom-color: var(--go); background: linear-gradient(180deg, rgba(14,44,36,.95), rgba(8,18,16,.95)); }
+  .key.go svg { stroke: var(--go); }
+  .key.bad { border-color: rgba(255,77,94,.4); border-bottom-color: var(--bad); background: linear-gradient(180deg, rgba(56,16,22,.95), rgba(20,8,10,.95)); }
+  .key.bad svg { stroke: var(--bad); }
+  .grid { flex: 1; display: grid; gap: 8px; }
+
+  /* new: group labels */
+  .grp { font-size: 14px; letter-spacing: 3px; color: var(--amber); opacity: .85; display: flex; align-items: center; gap: 10px; height: 18px; }
+  .grp::after { content: ''; flex: 1; height: 1px; background: var(--line-soft); }
+  .state { font-size: 13px; letter-spacing: 1.5px; padding: 2px 8px; border: 1px solid currentColor; color: var(--dimmer); font-weight: 700; }
+  .state.on { color: var(--go); }
+
+  /* new: flight */
+  .flight { width: 880px; }
+  .fl { flex: 1; display: grid; grid-template-columns: 300px 1fr; gap: 12px; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .hero { flex: 1.25; position: relative; overflow: hidden; border: 1px solid rgba(61,255,168,.45); border-bottom: 3px solid var(--go);
+          background: radial-gradient(ellipse at 72% 50%, rgba(61,255,168,.16), transparent 62%), linear-gradient(180deg, #0e221c, #07110e); padding: 14px 16px; }
+  .hero .b { position: absolute; top: 8px; left: 12px; font-size: 13px; color: var(--dim); font-weight: 600; }
+  .hero .ship { position: absolute; right: 2px; top: 22px; width: 140px; height: 168px; opacity: .9; }
+  .hero h3 { margin: 26px 0 4px; font-size: 34px; letter-spacing: 2px; line-height: 1; }
+  .hero p { margin: 0; font-size: 14px; letter-spacing: 1.5px; color: var(--dim); }
+  .hero .pw { position: absolute; left: 16px; bottom: 14px; display: flex; gap: 6px; }
+  .hero .pw i { width: 26px; height: 6px; background: var(--go); box-shadow: 0 0 8px var(--go); }
+  .seg { height: 64px; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); position: relative; }
+  .seg div { display: grid; place-items: center; font-size: 24px; font-weight: 700; letter-spacing: 3px; color: var(--dim); }
+  .seg .on { background: var(--amber); color: #1a1104; }
+  .seg .b { position: absolute; top: -9px; right: 8px; font-size: 13px; background: #0b0a08; padding: 0 5px; color: var(--dim); }
+  .qt { flex: .8; }
+  .land { flex: 1.15; display: grid; grid-template-columns: 1.1fr 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; }
+  .land .gear { grid-row: span 2; }
+  .land .gear svg { width: 56px; height: 56px; }
+  .assist { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .assist .key { padding-top: 26px; }
+
+  /* new: shields */
+  .shields { width: 690px; }
+  .sh { flex: 1; display: grid; grid-template-columns: 140px 1fr 132px; gap: 10px; min-height: 0; }
+  .radar { position: relative; }
+  .radar svg.r { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .arc { fill: rgba(255,176,31,.08); stroke: rgba(255,176,31,.55); stroke-width: 2; }
+  .arc.on { fill: rgba(61,255,168,.22); stroke: var(--go); filter: drop-shadow(0 0 6px rgba(61,255,168,.8)); }
+  .face { position: absolute; text-align: center; font-size: 20px; font-weight: 700; letter-spacing: 2px; transform: translate(-50%,-50%); line-height: 1.1; }
+  .face small { display: block; font-size: 12px; color: var(--dim); letter-spacing: .5px; font-weight: 600; }
+  .face.on { color: var(--go); }
+  .rst { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); width: 150px; height: 46px; padding: 16px 4px 4px; font-size: 16px; }
+  .meter { flex: 1; border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 8px 0 6px; gap: 6px; }
+  .meter .lbl { font-size: 13px; letter-spacing: 2px; color: var(--dim); }
+  .meter .bars { flex: 1; display: flex; flex-direction: column-reverse; gap: 5px; width: 56px; }
+  .meter .bars i { flex: 1; border: 1px solid rgba(255,176,31,.45); }
+  .meter .bars i.f { background: var(--amber); box-shadow: 0 0 8px rgba(255,176,31,.6); }
+  .meter .v { font-size: 22px; font-weight: 700; color: var(--amber); }
+
+  .weapons { flex: 1; }
+  .slot rect { fill: rgba(40,31,14,.95); stroke: rgba(255,176,31,.45); stroke-width: 1.5; }
+  .slot .sb { font-size: 10px; fill: var(--dim); font-weight: 600; }
+  .slot .sl { font-size: 14px; font-weight: 700; fill: var(--text); letter-spacing: 1px; text-anchor: middle; }
+  .slot use { stroke: var(--amber); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .slot.on rect { fill: rgba(14,44,36,.95); stroke: var(--go); filter: drop-shadow(0 0 6px rgba(61,255,168,.7)); }
+  .slot.on use { stroke: var(--go); }
+  .lead { stroke: rgba(255,176,31,.5); }
+  .lead.on { stroke: var(--go); }
+  .pin { fill: var(--amber); }
+  .pin.on { fill: var(--go); filter: drop-shadow(0 0 4px var(--go)); }
+  .danger { width: 132px; border-top-color: var(--bad); border-color: rgba(255,77,94,.4); }
+  .danger .ph { background: rgba(255,77,94,.15); justify-content: center; }
+  .danger .ph h2 { color: var(--bad); font-size: 22px; }
+
+  .tick { height: 40px; display: flex; align-items: center; gap: 26px; padding: 0 14px; font-size: 18px; background: rgba(255,255,255,.03); border-top: 1px solid var(--line-soft); white-space: nowrap; overflow: hidden; }
+  .tick b { color: var(--amber); letter-spacing: 1px; }
+  .tick span { color: var(--dimmer); }
+</style>
+</head>
+<body>
+
+<div class="shot">
+  <div class="cap">Whole Edge (2536 × 696): new Suit and Loadout blocks beside today's Emotes</div>
+  <div class="frame" id="f0"></div>
+</div>
+<div class="shot">
+  <div class="cap">Suit block, close up</div>
+  <div class="frame" id="f1"></div>
+</div>
+<div class="shot">
+  <div class="cap">Loadout block, close up</div>
+  <div class="frame" id="f2"></div>
+</div>
+
+<!-- icon set (original line icons) -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></symbol>
+    <symbol id="i-qt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.5 2.5M16.5 16.5 19 19M5 19l2.5-2.5M16.5 7.5 19 5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M8 12h8"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/><path d="M7 14v-2M17 14v-2"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 24 24"><path d="M12 3v7"/><path d="M8 6h8"/><path d="M4 20h16"/><path d="M7 20l2-6h6l2 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-vtol" viewBox="0 0 24 24"><path d="M12 4v12"/><path d="m8 12 4 4 4-4"/><path d="M4 7h4M16 7h4"/></symbol>
+    <symbol id="i-dock" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="i-dec" viewBox="0 0 24 24"><path d="M9 8H6a4 4 0 0 0 0 8h3M15 8h3a4 4 0 0 1 0 8h-3"/></symbol>
+    <symbol id="i-cruise" viewBox="0 0 24 24"><path d="M4 17a8 8 0 0 1 16 0"/><path d="m12 17 4-5"/></symbol>
+    <symbol id="i-brake" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M4 12h10"/><path d="m10 8 4 4-4 4"/></symbol>
+    <symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M15 4 20 9 9 20H4v-5z"/></symbol>
+    <symbol id="i-gim" viewBox="0 0 24 24"><path d="M6 18 18 6"/><path d="M12 6h6v6"/></symbol>
+    <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-bars" viewBox="0 0 24 24"><path d="M6 6v12M10 6v12M14 6v12M18 6v12"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="7" cy="8" r="1.5"/><circle cx="17" cy="8" r="1.5"/><circle cx="12" cy="13" r="1.5"/><circle cx="7" cy="18" r="1.5"/><circle cx="17" cy="18" r="1.5"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17v.5"/></symbol>
+    <symbol id="i-eject" viewBox="0 0 24 24"><path d="m12 5 7 8H5z"/><path d="M5 18h14"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V6"/><path d="m6 12 6-6 6 6"/></symbol>
+    <symbol id="i-dn" viewBox="0 0 24 24"><path d="M12 4v14"/><path d="m6 12 6 6 6-6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <!-- Aegis Avenger Stalker, top down, traced from Jeff's hangar screenshot; shared by both versions -->
+    <path id="av-hull" d="M300 38 L322 48 L345 92 L372 140 L420 220 L465 300 L505 380 L535 440 L552 490 L552 590 L538 612 L470 606 L420 618 L398 640 L392 690 L370 702 L340 700 L330 718 L300 722 L270 718 L260 700 L230 702 L208 690 L202 640 L180 618 L130 606 L62 612 L48 590 L48 490 L65 440 L95 380 L135 300 L180 220 L228 140 L255 92 L278 48 Z"/>
+    <!-- canopy, dark spine and rear engine bay -->
+    <path id="av-canopy" d="M300 50 L318 62 L330 110 L314 148 H286 L270 110 L282 62 Z"/>
+    <path id="av-spine" d="M286 148 H314 L316 560 Q300 592 284 560 Z"/>
+    <path id="av-vee" d="M286 238 L206 322 L200 392 L214 392 L222 334 L286 272 Z M314 238 L394 322 L400 392 L386 392 L378 334 L314 272 Z"/>
+    <!-- solid silhouette: Flight Ready card -->
+    <symbol id="ship-solid" viewBox="40 30 520 700">
+      <use href="#av-hull" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="7" stroke-linejoin="round"/>
+      <use href="#av-vee" fill="currentColor" fill-opacity=".5"/>
+      <use href="#av-spine" fill="currentColor" fill-opacity=".6"/>
+      <use href="#av-canopy" fill="currentColor" fill-opacity=".75"/>
+      <path d="M104 582 L160 590 L160 612 L100 606 Z M496 582 L440 590 L440 612 L500 606 Z" fill="currentColor" fill-opacity=".6"/>
+      <path d="M272 612 H328 V706 H272 Z" fill="currentColor" fill-opacity=".45"/>
+    </symbol>
+    <!-- wireframe: Shields ring -->
+    <symbol id="ship-wire" viewBox="40 30 520 700">
+      <g fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+        <use href="#av-hull" fill="currentColor" fill-opacity=".06" stroke-width="6"/>
+        <g stroke-width="3" stroke-opacity=".75">
+          <use href="#av-canopy"/><path d="M276 100 H324 M300 50 V148"/>
+          <use href="#av-spine"/><path d="M300 160 V560"/>
+          <use href="#av-vee"/>
+          <path d="M200 392 L184 520 L214 560 M400 392 L416 520 L386 560"/>
+          <path d="M240 546 L214 640 L228 690 L262 690 L262 562 Z M360 546 L386 640 L372 690 L338 690 L338 562 Z"/>
+          <path d="M104 582 L160 590 L160 612 L100 606 Z M496 582 L440 590 L440 612 L500 606 Z"/>
+          <path d="M272 612 H328 V706 H272 Z M286 626 V694 M300 626 V694 M314 626 V694"/>
+          <path d="M135 300 L200 392 M465 300 L400 392 M65 440 L184 520 M535 440 L416 520"/>
+          <circle cx="265" cy="160" r="7"/><circle cx="335" cy="160" r="7"/>
+          <circle cx="190" cy="595" r="7"/><circle cx="410" cy="595" r="7"/>
+        </g>
+      </g>
+    </symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M4 14a8 8 0 0 1 16 0v4H4z"/><path d="M8 14h8"/></symbol>
+    <symbol id="i-stow" viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 14 0v2H5z"/><path d="M12 16v5M9 18l3 3 3-3"/></symbol>
+    <symbol id="i-visor" viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="m12 16 4-5"/></symbol>
+    <symbol id="i-light" viewBox="0 0 24 24"><path d="M9 3h6v5l-2 3v10h-2V11L9 8z"/></symbol>
+    <symbol id="i-thought" viewBox="0 0 24 24"><path d="M4 11a8 7 0 1 1 4 6l-4 3 1-5a7 7 0 0 1-1-4z"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 9h14l-1 12H6z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></symbol>
+    <symbol id="i-loot" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11"/><path d="M4 13h16M6 9V5h12v4"/></symbol>
+    <symbol id="i-med" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-holster" viewBox="0 0 24 24"><path d="M4 8h12l2 3H8l-1 6H4z"/><path d="M14 14v6"/></symbol>
+    <symbol id="i-rifle" viewBox="0 0 24 24"><path d="M2 10h15l3-2h2v4h-6l-2 2h-3l-1 4H7l1-4H2z"/></symbol>
+    <symbol id="i-pistol" viewBox="0 0 24 24"><path d="M3 7h16v4h-8l-2 9H5l2-9H3z"/></symbol>
+    <symbol id="i-gadget" viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M12 8V4h3M10 4h2"/></symbol>
+    <symbol id="i-knife" viewBox="0 0 24 24"><path d="M20 4 9 15l-2-2z"/><path d="m7 13-3 3 4 4 3-3"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v6M11 10V4a1.5 1.5 0 0 1 3 0v6M14 10V5a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7c-3 0-4-2-6-5l-1-2a1.5 1.5 0 0 1 3-1l2 2"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M6 9l6 2 6-2M9 21l3-7 3 7"/></symbol>
+    <!-- Jeff's armored character, front view, traced from his hangar screenshot; shared by both versions -->
+    <ellipse id="suit-helm" cx="157" cy="72" rx="55" ry="62"/>
+    <ellipse id="suit-visor" cx="157" cy="66" rx="38" ry="43"/>
+    <path id="suit-pack" d="M80 76 H95 V140 H80 Z M230 62 H245 V132 H230 Z"/>
+    <path id="suit-body" d="M120 125 L100 140 L60 160 L35 185 L25 230 L28 290 L25 330 L28 420 L40 470 L50 520 L75 515 L78 460 L70 420 L72 340 L80 300 L85 380 L65 450 L62 540 L85 575 L88 650 L95 740 L85 790 L160 795 L162 740 L165 640 L175 565 L205 565 L210 640 L225 740 L245 795 L325 790 L300 740 L300 650 L295 580 L298 500 L285 455 L250 380 L268 300 L282 340 L280 440 L290 485 L308 480 L318 430 L315 350 L305 300 L305 230 L290 185 L265 160 L215 140 L195 125 Z"/>
+    <symbol id="suit-solid" viewBox="15 5 320 795">
+      <use href="#suit-pack" fill="currentColor" fill-opacity=".5" stroke="currentColor" stroke-width="6"/>
+      <use href="#suit-body" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="7" stroke-linejoin="round"/>
+      <use href="#suit-helm" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="7"/>
+      <use href="#suit-visor" fill="currentColor" fill-opacity=".7"/>
+      <path d="M110 150 H215 L220 262 H105 Z" fill="currentColor" fill-opacity=".4"/>
+      <path d="M85 380 H250 V402 H85 Z" fill="currentColor" fill-opacity=".6"/>
+      <path d="M272 470 H296 V560 H272 Z" fill="currentColor" fill-opacity=".7"/>
+    </symbol>
+    <symbol id="suit-wire" viewBox="15 5 320 795">
+      <g fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+        <use href="#suit-body" fill="currentColor" fill-opacity=".06" stroke-width="6"/>
+        <use href="#suit-helm" stroke-width="6"/>
+        <g stroke-width="3" stroke-opacity=".75">
+          <use href="#suit-pack"/><use href="#suit-visor"/>
+          <path d="M110 150 H215 L220 262 H105 Z M157 150 V262 M120 205 H205"/>
+          <path d="M60 160 Q30 200 40 250 Q70 240 90 200 M265 160 Q300 200 292 250 Q262 240 240 200"/>
+          <path d="M28 330 H72 M282 340 H315"/>
+          <path d="M85 380 H250 V402 H85 Z M130 380 V402 M200 380 V402"/>
+          <path d="M65 450 Q110 470 150 455 M285 455 Q240 470 200 455"/>
+          <path d="M272 470 H296 V560 H272 Z"/>
+          <ellipse cx="125" cy="600" rx="22" ry="26"/><ellipse cx="258" cy="600" rx="22" ry="26"/>
+          <path d="M93 740 H162 M226 740 H300"/>
+        </g>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<template id="deck">
+<div class="stage">
+  <div class="top">
+    <div class="tab">FLIGHT</div><div class="tab">INDUSTRY</div><div class="tab">GROUND</div><div class="tab on">ON FOOT</div><div class="tab">DATA</div>
+    <div class="cell"><small><b>ON FOOT</b> / AEGIS</small><big>AVENGER STALKER</big></div>
+    <div class="cell"><small>STANTON / <b>WEAPONS FREE</b></small><big>BAIJINI POINT</big></div>
+    <div class="cell hot"><small>QT ROUTE LOCKED 00:08</small><big>EVERUS HARBOR</big></div>
+    <div class="cell"><small><b>CONTRACT</b> / BOUNTY</small><big style="font-size:28px">Neutralize the target</big></div>
+    <div class="cell" style="flex:.6"><small>GPU 72° 87%</small><big>62 <span style="font-size:18px;color:var(--dim)">FPS</span></big></div>
+    <div class="cell" style="flex:.45"><small><b style="color:var(--go)">● LINK</b></small><big>01:14</big></div>
+  </div>
+
+  <div class="row">
+    <!-- SUIT (new) -->
+    <section class="panel flight" data-part="suit">
+      <div class="ph"><h2>SUIT</h2><span class="tag">PERSONAL</span><span class="chev"></span></div>
+      <div class="fl">
+        <div class="col">
+          <div class="hero">
+            <span class="b">F1</span>
+            <svg class="ship" style="color:var(--go);right:8px;top:8px;width:90px;height:204px"><use href="#suit-solid"/></svg>
+            <h3 style="font-size:28px">MOBIGLAS</h3>
+            <p>CONTRACTS · APPS</p>
+            <div class="pw"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="grp">VIEW</div>
+          <div class="seg"><span class="b">F4</span><div class="on">1ST</div><div>3RD</div></div>
+          <div class="key qt"><span class="b">Z</span><span class="h">HOLD</span><svg><use href="#i-eye"/></svg>FREE CAMERA</div>
+        </div>
+        <div class="col">
+          <div class="grp">HELMET &amp; LIGHT</div>
+          <div class="land">
+            <div class="key gear go"><span class="b">RALT+H</span><svg><use href="#i-helmet"/></svg>HELMET<br>ON / OFF</div>
+            <div class="key"><span class="b">LALT+H</span><svg><use href="#i-stow"/></svg>HELMET<br>STOW</div>
+            <div class="key"><span class="b">LALT+X</span><svg><use href="#i-visor"/></svg>WIPE VISOR</div>
+            <div class="key"><span class="b">T</span><svg><use href="#i-light"/></svg>FLASHLIGHT</div>
+            <div class="key"><span class="b">LALT+F</span><svg><use href="#i-thought"/></svg>INNER<br>THOUGHT</div>
+          </div>
+          <div class="grp">ITEMS &amp; MAPS</div>
+          <div class="assist">
+            <div class="key"><span class="b">F2</span><svg><use href="#i-map"/></svg>STAR MAP</div>
+            <div class="key"><span class="b">I</span><svg><use href="#i-bag"/></svg>INVENTORY</div>
+            <div class="key"><span class="b">I</span><svg><use href="#i-loot"/></svg>LOOT</div>
+            <div class="key"><span class="b">4</span><svg><use href="#i-med"/></svg>CONSUMABLES</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOADOUT (new) -->
+    <section class="panel shields" data-part="loadout">
+      <div class="ph"><h2>LOADOUT</h2><span class="tag">WEAPONS · HANDS</span><span class="chev"></span></div>
+      <div class="sh">
+        <div class="col">
+          <div class="grp">ACTIONS</div>
+          <div class="key" style="flex:1"><span class="b">R</span><svg><use href="#i-reset"/></svg>RELOAD</div>
+          <div class="key" style="flex:1"><span class="b">R</span><span class="h">HOLD</span><svg><use href="#i-holster"/></svg>HOLSTER</div>
+          <div class="key" style="flex:1"><span class="b">B</span><svg><use href="#i-bars"/></svg>FIRE MODE</div>
+        </div>
+        <div class="radar">
+          <svg class="r" viewBox="0 0 360 400" preserveAspectRatio="xMidYMid meet">
+            <g fill="none" stroke="rgba(255,176,31,.18)">
+              <circle cx="180" cy="200" r="150"/><circle cx="180" cy="200" r="110" stroke-dasharray="4 6"/>
+              <path d="M180 40 V360"/>
+            </g>
+            <use href="#suit-wire" x="105" y="40" width="150" height="320" style="color:var(--amber)"/>
+            <!-- leader lines to where each item sits on the body -->
+            <g fill="none" stroke-width="1.5">
+              <path class="lead on" d="M112 72 H128 L145 86"/>
+              <path class="lead" d="M248 72 H232 L205 82"/>
+              <path class="lead" d="M112 330 H128 L146 199"/>
+              <path class="lead" d="M248 330 H236 L224 245"/>
+            </g>
+            <circle class="pin on" cx="145" cy="86" r="4"/><circle class="pin" cx="205" cy="82" r="4"/>
+            <circle class="pin" cx="146" cy="199" r="4"/><circle class="pin" cx="224" cy="245" r="4"/>
+            <g class="slot on"><rect x="4" y="40" width="108" height="64"/><text class="sb" x="11" y="54">1</text><use href="#i-rifle" x="45" y="56" width="20" height="20"/><text class="sl" x="58" y="95">PRIMARY</text></g>
+            <g class="slot"><rect x="248" y="40" width="108" height="64"/><text class="sb" x="255" y="54">2</text><use href="#i-rifle" x="292" y="56" width="20" height="20"/><text class="sl" x="302" y="95">SECONDARY</text></g>
+            <g class="slot"><rect x="4" y="298" width="108" height="64"/><text class="sb" x="11" y="312">5</text><use href="#i-gadget" x="48" y="314" width="20" height="20"/><text class="sl" x="58" y="353">GADGET</text></g>
+            <g class="slot"><rect x="248" y="298" width="108" height="64"/><text class="sb" x="255" y="312">3</text><use href="#i-pistol" x="292" y="314" width="20" height="20"/><text class="sl" x="302" y="353">SIDEARM</text></g>
+          </svg>
+        </div>
+        <div class="col">
+          <div class="grp">HANDS</div>
+          <div class="key" style="flex:1"><span class="b">V</span><svg><use href="#i-knife"/></svg>MELEE</div>
+          <div class="key" style="flex:1"><span class="b">6</span><svg><use href="#i-hand"/></svg>UNARMED</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EMOTES (unchanged, for context) -->
+    <section class="panel weapons">
+      <div class="ph"><h2>EMOTES</h2><span class="chev"></span></div>
+      <div class="grid" style="grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr)">
+        <div class="key"><span class="b">RCTRL+NUM1</span><svg><use href="#i-person"/></svg>WAVE</div>
+        <div class="key"><span class="b">RCTRL+NUM2</span><svg><use href="#i-person"/></svg>SALUTE</div>
+        <div class="key"><span class="b">RCTRL+NUM3</span><svg><use href="#i-person"/></svg>CHEER</div>
+        <div class="key"><span class="b">RCTRL+NUM4</span><svg><use href="#i-person"/></svg>CLAP</div>
+        <div class="key"><span class="b">RCTRL+NUM5</span><svg><use href="#i-person"/></svg>AGREE</div>
+        <div class="key"><span class="b">RCTRL+NUM6</span><svg><use href="#i-person"/></svg>DISAGREE</div>
+        <div class="key"><span class="b">RCTRL+NUM7</span><svg><use href="#i-person"/></svg>POINT</div>
+        <div class="key"><span class="b">RCTRL+NUM8</span><svg><use href="#i-person"/></svg>COME</div>
+        <div class="key"><span class="b">RCTRL+NUM9</span><svg><use href="#i-person"/></svg>WAIT</div>
+        <div class="key"><span class="b">RCTRL+NUM0</span><svg><use href="#i-person"/></svg>LAUGH</div>
+        <div class="key"><span class="b">RALT+NUM1</span><svg><use href="#i-person"/></svg>DANCE</div>
+        <div class="key"><span class="b">RALT+NUM2</span><svg><use href="#i-person"/></svg>SIT</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="tick"><span>● DEMO</span><span>15:28</span><b>ROUTE PLOTTED</b> Everus Harbor <span>15:28</span><b>LEFT ARMISTICE</b> Weapons free <span>15:28</span><b>NEW OBJECTIVE</b> Neutralize the target <span>15:27</span><b style="color:var(--go)">CONTRACT COMPLETE</b> aUEC +412,800</div>
+</div>
+</template>
+
+<script>
+  // Full strip, then the two new blocks shown larger by cropping the same stage.
+  const tpl = document.getElementById('deck');
+  const shots = [
+    { id: 'f0' },
+    { id: 'f1', part: 'suit' },
+    { id: 'f2', part: 'loadout' },
+  ];
+  function layout() {
+    for (const s of shots) {
+      const host = document.getElementById(s.id);
+      if (!host.firstChild) host.appendChild(tpl.content.cloneNode(true));
+      const stage = host.querySelector('.stage');
+      const W = host.clientWidth || 728;
+      let x = 0, y = 0, w = 2536, h = 696;
+      if (s.part) {
+        stage.style.transform = 'none';
+        const el = stage.querySelector('[data-part="' + s.part + '"]');
+        const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+        x = r.left - sr.left - 6; y = r.top - sr.top - 6; w = r.width + 12; h = r.height + 12;
+      }
+      const k = W / w;
+      stage.style.transform = 'scale(' + k + ') translate(' + (-x) + 'px,' + (-y) + 'px)';
+      host.style.height = Math.round(h * k) + 'px';
+    }
+  }
+  layout();
+  addEventListener('resize', layout);
+</script>
+</body>
+</html>

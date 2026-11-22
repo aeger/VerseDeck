@@ -599,3 +599,73 @@ body {
 }
 .app.still *, .app.still *::before, .app.still *::after { transition: none !important; animation: none !important; }
 .app.motion-off .rt-flow, .app.motion-off .rt-ship, .app.motion-off .chip.bad, .app.motion-off .dot.wait, .app.motion-off .c-qt.plotted { animation: none !important; }
+
+/* ---------- styled blocks (Flight, Shields, Suit, Loadout, Industry in a wide slot) ---------- */
+.sk { flex: 1 1 0; min-height: 0; min-width: 0; display: grid; gap: calc(var(--u) * 1.3); }
+.sk-two { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.45fr); }
+.sk-three { grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr) minmax(0, 1fr); }
+.skc { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.9); }
+.skc > .key { flex: 1 1 0; }
+.skg {
+  flex: 0 0 auto; display: flex; align-items: center; gap: calc(var(--u) * 1.2); height: calc(var(--u) * 2.6);
+  font-size: var(--fs-bind); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); white-space: nowrap; opacity: 0.9;
+}
+.skg::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--line-soft); }
+/* the big card with a drawing */
+.key.hero { flex: 1.55 1 0; align-items: flex-start; justify-content: center; gap: calc(var(--u) * 0.6); padding-left: calc(var(--u) * 2.2); }
+.key.hero .kl { font-size: calc(var(--fs-hero) * 0.9); overflow-wrap: normal; word-break: keep-all; font-weight: 700; letter-spacing: 0.07em; text-align: left; max-width: 60%; position: relative; z-index: 1; }
+.key.hero .ksub { font-size: var(--fs-bind); letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; z-index: 1; }
+.key.hero svg.art {
+  position: absolute; right: calc(var(--u) * 1); top: calc(var(--u) * 1.6); bottom: calc(var(--u) * 1.6); width: 40%; height: auto; min-height: 0;
+  color: var(--kc); stroke: none; fill: none;
+}
+.key.hero .kpips { position: absolute; left: calc(var(--u) * 2.2); bottom: calc(var(--u) * 1.6); display: flex; gap: calc(var(--u) * 0.7); }
+.key.hero .kpips i { width: calc(var(--u) * 3.2); height: calc(var(--u) * 0.7); background: var(--kc); box-shadow: 0 0 calc(var(--u) * 1) var(--kc); }
+/* a two-way switch: one key, both settings shown, the one last sent lit */
+.skc > .key.seg, .skc > .key.wide { flex: 0 0 auto; height: calc(var(--u) * 8); }
+.key.seg { flex-direction: row; align-items: stretch; gap: 0; padding: 0; }
+.key.seg .so { flex: 1 1 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-mid); font-weight: 700; letter-spacing: 0.16em; color: var(--dim); }
+.key.seg .so:nth-last-child(2), .key.seg.alt .so:last-child { background: var(--kc); color: var(--bg); }
+.key.seg.alt .so:nth-last-child(2) { background: none; color: var(--dim); }
+.key.seg .kb { left: auto; right: calc(var(--u) * 2.2); z-index: 1; }
+.key.seg.alt .kb { color: var(--bg); }
+.key.wide { flex-direction: row; gap: calc(var(--u) * 1.4); padding-top: calc(var(--u) * 2.2); }
+.key.wide svg { width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); }
+.sk-land { flex: 1.2 1 0; min-height: 0; display: grid; gap: calc(var(--u) * 0.9); grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.sk-land .tall { grid-row: span 2; }
+.sk-land .tall svg { width: calc(var(--u) * 9); height: calc(var(--u) * 9); }
+.sk-row { flex: 1 1 0; min-height: 0; display: grid; gap: calc(var(--u) * 0.9); grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sk-pair { flex: 1 1 0; min-height: 0; display: grid; gap: calc(var(--u) * 0.9); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sk-pair .key svg { display: none; }
+/* the drawing in the middle of Shields and Loadout; the faces and slots on it are keys */
+.sk-radar { position: relative; min-width: 0; min-height: 0; }
+.sk-radar > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sk-radar .ring { fill: none; stroke: color-mix(in srgb, var(--accent) 20%, transparent); }
+.sk-radar .figure { color: var(--accent); }
+.face, .slot { cursor: pointer; touch-action: none; }
+.face .fp { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: color-mix(in srgb, var(--accent) 65%, transparent); stroke-width: 2; transition: fill 0.15s ease; }
+.face .fl { fill: var(--text); font-size: 22px; font-weight: 700; letter-spacing: 2px; text-anchor: middle; }
+.face .fb, .slot .sb { fill: var(--dim); font-size: 13px; font-weight: 600; letter-spacing: 0.5px; }
+.face .fb { text-anchor: middle; }
+.face.on .fp { fill: color-mix(in srgb, var(--good) 26%, transparent); stroke: var(--good); filter: drop-shadow(0 0 6px var(--good)); }
+.face.on .fl { fill: var(--good); }
+.face.down .fp, .slot.down rect { fill: color-mix(in srgb, var(--accent) 45%, transparent); }
+.face.sent .fp, .slot.sent rect { animation: face-sent 0.45s ease-out 1; }
+.face.fail .fp, .slot.fail rect { stroke: var(--bad); }
+@keyframes face-sent { 0% { fill: color-mix(in srgb, var(--good) 70%, transparent); } }
+.slot rect { fill: color-mix(in srgb, var(--accent) 14%, rgba(10, 16, 26, 0.92)); stroke: color-mix(in srgb, var(--accent) 50%, transparent); stroke-width: 1.5; }
+.slot .sl { fill: var(--text); font-size: 16px; font-weight: 700; letter-spacing: 1px; text-anchor: middle; }
+.slot .si { stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.slot.on rect { fill: color-mix(in srgb, var(--good) 22%, rgba(10, 16, 26, 0.92)); stroke: var(--good); filter: drop-shadow(0 0 5px var(--good)); }
+.slot.on .si { stroke: var(--good); }
+.sk-radar .lead { fill: none; stroke: color-mix(in srgb, var(--accent) 55%, transparent); stroke-width: 1.5; }
+.sk-radar .pin { fill: var(--accent); }
+.sk-radar .lead.on { stroke: var(--good); }
+.sk-radar .pin.on { fill: var(--good); }
+.face.unbound .fb, .slot.unbound .sb { fill: var(--warn); }
+.app.no-binds .face .fb, .app.no-binds .slot .sb { display: none; }
+.app.link-off .sk-radar { filter: saturate(0.3) brightness(0.78); }
+.sk-row .key .kl, .sk-pair .key .kl, .sk-land .key:not(.tall) .kl { font-size: calc(var(--fs-key) * 0.8); letter-spacing: 0; }
+.key.hero .kl { font-size: calc(var(--fs-hero) * 0.78); }
+.key.seg .so { text-transform: uppercase; }
+.key.hero .ksub { align-self: flex-start; text-align: left; }

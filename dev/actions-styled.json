@@ -1,0 +1,12 @@
+[
+ {"tapSel":".slotpick[data-slot='2']"}, {"wait":250},
+ {"tapSel":"#picker .pk[data-block='shd']"}, {"wait":400},
+ {"tapSel":".face[data-key='shd.fwd']"}, {"wait":300},
+ {"shot":"dev/shots/styled-flight.png"},
+ {"tapSel":".vtab[data-view='work']"}, {"wait":500},
+ {"shot":"dev/shots/styled-industry.png"},
+ {"tapSel":".vtab[data-view='foot']"}, {"wait":500},
+ {"tapSel":".slot[data-key='wpn.primary']"}, {"wait":300},
+ {"shot":"dev/shots/styled-foot.png"},
+ {"eval":"'styled: ' + document.querySelectorAll('.grp.styled').length + ' faces on: ' + document.querySelectorAll('.on[data-key]').length"}
+]

@@ -182,7 +182,7 @@
 
   function keyEls(id) {
     var out = [];
-    var list = $('groups').querySelectorAll('.key');
+    var list = $('groups').querySelectorAll('[data-key]');
     for (var i = 0; i < list.length; i++) if (list[i].getAttribute('data-key') === id) out.push(list[i]);
     return out;
   }
@@ -201,6 +201,8 @@
   function shape(id, m, rows) {
     var info = !!INFO[id];
     var n = info ? 0 : deck.groups[id].keys.length;
+    // Blocks with their own drawn layout use it in a wide slot with three rows of room.
+    if (!info && STYLED[id] && !m.vertical && rows === 3) return { id: id, gc: 5, gr: 3, cost: 5, styled: true };
     if (m.vertical) {
       var gc = info ? 4 : Math.min(4, Math.max(1, n));
       var gr = info ? 3 : Math.ceil(n / gc);
@@ -280,17 +282,126 @@
     return '<div class="ghead"><div class="slotpick" data-slot="' + s.slot + '"><span class="gtag">' + esc(label) + '</span>' + CHEVRON + '</div></div>';
   }
 
-  function keyHtml(key) {
+  /** One key. `o` (optional): cls - extra classes, inner - replaces the icon and name, art / sub / pips - a big card. */
+  function keyHtml(key, o) {
+    o = o || {};
     var unbound = !key.seq && !keyBind(key);
-    return '<button type="button" class="key' + (key.tone ? ' ' + esc(key.tone) : '') + (unbound ? ' unbound' : '') + '" data-key="' + esc(key.id) + '">' +
+    var body = o.inner !== undefined ? o.inner
+      : (o.art ? VD.art.use(o.art) : icon(key.icon)) + '<span class="kl' + (/[^\s\/]{11,}/.test(key.label) ? ' long' : '') + '">' + esc(key.label) + '</span>' +
+        (o.sub ? '<span class="ksub">' + esc(o.sub) + '</span>' : '') + (o.pips ? '<span class="kpips"><i></i><i></i><i></i><i></i></span>' : '');
+    return '<button type="button" class="key' + (key.tone ? ' ' + esc(key.tone) : '') + (o.cls ? ' ' + o.cls : '') + (unbound ? ' unbound' : '') + '" data-key="' + esc(key.id) + '">' +
       '<span class="kp"></span><span class="kb">' + esc(bindLabel(key)) + '</span>' +
-      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : '') +
-      icon(key.icon) + '<span class="kl' + (/[^\s\/]{11,}/.test(key.label) ? ' long' : '') + '">' + esc(key.label) + '</span></button>';
+      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : '') + body + '</button>';
+  }
+
+  /* ---------- styled blocks: Flight, Shields, Suit, Loadout and Industry drawn as panels ----------
+   * Each builder gets `f(id)` (a key of the block, or null) and returns the block's body, or null
+   * when a key it needs is missing (an edited deck.json), so the block falls back to the key grid.
+   * Every control is still an element with data-key, so touch and key results work as for the grid. */
+  var segOn = {};   // two-way switches (SCM / NAV, 1st / 3rd): true after an odd number of sends
+  var lastPick = {}; // block id -> the shield face or weapon slot sent last, drawn lit
+
+  function all(f, ids) { for (var i = 0; i < ids.length; i++) if (!f(ids[i])) return false; return true; }
+  function label(t) { return '<div class="skg">' + esc(t) + '</div>'; }
+  function keysOf(f, ids, cls) { var out = ''; for (var i = 0; i < ids.length; i++) out += keyHtml(f(ids[i]), cls ? { cls: cls } : null); return out; }
+  function hero(key, art, sub) { return keyHtml(key, { cls: 'hero', art: art, sub: sub, pips: true }); }
+  function seg(key, a, b) {
+    return keyHtml(key, { cls: 'seg' + (segOn[key.id] ? ' alt' : ''), inner: '<span class="so">' + esc(a) + '</span><span class="so">' + esc(b) + '</span>' });
+  }
+  /** The two-column panel: a big card, a switch and one large key on the left, two labelled groups on the right. */
+  function panel(f, o) {
+    return '<div class="sk sk-two"><div class="skc">' + hero(f(o.hero), o.art, o.sub) + label(o.leftLabel) +
+      (o.seg ? seg(f(o.seg), o.segA, o.segB) : keyHtml(f(o.wide), { cls: 'wide' })) + keyHtml(f(o.big), { cls: 'big' }) + '</div>' +
+      '<div class="skc">' + label(o.gridLabel) + '<div class="sk-land">' + keyHtml(f(o.tall), { cls: 'tall' }) + keysOf(f, o.grid) + '</div>' +
+      label(o.rowLabel) + '<div class="sk-row">' + keysOf(f, o.row) + '</div></div></div>';
+  }
+  function svgText(cls, x, y, t) { return '<text class="' + cls + '" x="' + x + '" y="' + y + '">' + esc(t) + '</text>'; }
+
+  var FACES = [
+    { id: 'shd.fwd', name: 'FRONT', d: 'M98 59 A150 150 0 0 1 262 59 L240 92 A110 110 0 0 0 120 92 Z', x: 180, y: 26 },
+    { id: 'shd.back', name: 'BACK', d: 'M98 341 A150 150 0 0 0 262 341 L240 308 A110 110 0 0 1 120 308 Z', x: 180, y: 378 },
+    { id: 'shd.left', name: 'LEFT', d: 'M53 118 A150 150 0 0 0 53 282 L86 260 A110 110 0 0 1 86 140 Z', x: 92, y: 198 },
+    { id: 'shd.right', name: 'RIGHT', d: 'M307 118 A150 150 0 0 1 307 282 L274 260 A110 110 0 0 0 274 140 Z', x: 268, y: 198 }
+  ];
+  // Weapon slots round the figure, with a line to where the item is carried.
+  var SLOTS = [
+    { id: 'wpn.primary', x: 4, y: 40, lead: 'M112 72 H128 L145 86', pin: [145, 86] },
+    { id: 'wpn.secondary', x: 248, y: 40, lead: 'M248 72 H232 L205 82', pin: [205, 82] },
+    { id: 'wpn.gadget', x: 4, y: 298, lead: 'M112 330 H128 L146 199', pin: [146, 199] },
+    { id: 'wpn.sidearm', x: 248, y: 298, lead: 'M248 330 H236 L224 245', pin: [224, 245] }
+  ];
+
+  function faceHtml(f, face, grp) {
+    var key = f(face.id);
+    var on = lastPick[grp] === face.id;
+    return '<g class="face' + (on ? ' on' : '') + (!keyBind(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '"><path class="fp" d="' + face.d + '"/>' +
+      svgText('fl', face.x, face.y, face.name) + svgText('fb', face.x, face.y + 16, bindLabel(key)) + '</g>';
+  }
+  function slotHtml(f, sl, grp) {
+    var key = f(sl.id);
+    var on = lastPick[grp] === sl.id ? ' on' : '';
+    return '<path class="lead' + on + '" data-for="' + esc(key.id) + '" d="' + sl.lead + '"/><circle class="pin' + on + '" data-for="' + esc(key.id) + '" cx="' + sl.pin[0] + '" cy="' + sl.pin[1] + '" r="4"/>' +
+      '<g class="slot' + on + (!keyBind(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '"><rect x="' + sl.x + '" y="' + sl.y + '" width="108" height="64" rx="5"/>' +
+      svgText('sb', sl.x + 8, sl.y + 15, bindLabel(key)) +
+      '<svg class="si" x="' + (sl.x + 44) + '" y="' + (sl.y + 17) + '" width="20" height="20" viewBox="0 0 24 24">' + (VD.icons[key.icon] || VD.icons.hud) + '</svg>' +
+      svgText('sl', sl.x + 54, sl.y + 55, key.label.toUpperCase()) + '</g>';
+  }
+
+  var STYLED = {
+    flt: function (f) {
+      if (!all(f, ['flt.ready', 'flt.mode', 'flt.qt', 'flt.gear', 'flt.atc', 'flt.autoland', 'flt.vtol', 'flt.dock', 'flt.decouple', 'flt.cruise', 'flt.brake', 'flt.exit'])) return null;
+      return panel(f, { hero: 'flt.ready', art: 'ship-solid', sub: 'All systems on', leftLabel: 'Master mode', seg: 'flt.mode', segA: 'SCM', segB: 'NAV', big: 'flt.qt',
+        gridLabel: 'Landing & docking', tall: 'flt.gear', grid: ['flt.atc', 'flt.autoland', 'flt.vtol', 'flt.dock'],
+        rowLabel: 'Assists', row: ['flt.decouple', 'flt.cruise', 'flt.brake', 'flt.exit'] });
+    },
+    suit: function (f) {
+      if (!all(f, ['suit.mobi', 'suit.cam', 'suit.freecam', 'suit.helmet', 'suit.stow', 'suit.wipe', 'suit.torch', 'suit.thought', 'suit.map', 'suit.inv', 'suit.loot', 'suit.med'])) return null;
+      return panel(f, { hero: 'suit.mobi', art: 'suit-solid', sub: 'Contracts / apps', leftLabel: 'View', seg: 'suit.cam', segA: '1st', segB: '3rd', big: 'suit.freecam',
+        gridLabel: 'Helmet & light', tall: 'suit.helmet', grid: ['suit.stow', 'suit.wipe', 'suit.torch', 'suit.thought'],
+        rowLabel: 'Items & maps', row: ['suit.map', 'suit.inv', 'suit.loot', 'suit.med'] });
+    },
+    ind: function (f) {
+      if (!all(f, ['ind.mine', 'ind.lasertype', 'ind.laser', 'ind.gimbal', 'ind.fracture', 'ind.disint', 'ind.beaml', 'ind.beamr', 'ind.mod1', 'ind.mod2', 'ind.mod3', 'ind.jettison'])) return null;
+      return panel(f, { hero: 'ind.mine', art: 'rock', sub: 'Laser / modules', leftLabel: 'Mining laser', wide: 'ind.lasertype', big: 'ind.laser',
+        gridLabel: 'Salvage', tall: 'ind.gimbal', grid: ['ind.fracture', 'ind.disint', 'ind.beaml', 'ind.beamr'],
+        rowLabel: 'Modules & cargo', row: ['ind.mod1', 'ind.mod2', 'ind.mod3', 'ind.jettison'] });
+    },
+    shd: function (f) {
+      if (!all(f, ['shd.up', 'shd.down', 'shd.reset', 'shd.pwr', 'shd.more', 'shd.less', 'shd.max', 'shd.min', 'shd.fwd', 'shd.back', 'shd.left', 'shd.right'])) return null;
+      var faces = '';
+      for (var i = 0; i < FACES.length; i++) faces += faceHtml(f, FACES[i], 'shd');
+      return '<div class="sk sk-three"><div class="skc">' + label('Vertical') + keysOf(f, ['shd.up', 'shd.down', 'shd.reset', 'shd.pwr']) + '</div>' +
+        '<div class="sk-radar"><svg viewBox="0 0 360 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+        '<g class="ring"><circle cx="180" cy="200" r="150"/><circle cx="180" cy="200" r="110" stroke-dasharray="4 6"/><circle cx="180" cy="200" r="70"/><path d="M180 40 V360 M20 200 H340"/></g>' +
+        '<use class="figure" href="#vd-ship-wire" x="130" y="118" width="100" height="164"/>' + faces + '</svg></div>' +
+        '<div class="skc">' + label('Power') + keysOf(f, ['shd.more', 'shd.less']) + '<div class="sk-pair">' + keysOf(f, ['shd.max', 'shd.min']) + '</div></div></div>';
+    },
+    wpn: function (f) {
+      if (!all(f, ['wpn.primary', 'wpn.secondary', 'wpn.sidearm', 'wpn.gadget', 'wpn.melee', 'wpn.unarmed', 'wpn.reload', 'wpn.holster', 'wpn.firemode'])) return null;
+      var slots = '';
+      for (var i = 0; i < SLOTS.length; i++) slots += slotHtml(f, SLOTS[i], 'wpn');
+      return '<div class="sk sk-three"><div class="skc">' + label('Actions') + keysOf(f, ['wpn.reload', 'wpn.holster', 'wpn.firemode']) + '</div>' +
+        '<div class="sk-radar"><svg viewBox="0 0 360 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+        '<g class="ring"><circle cx="180" cy="200" r="150"/><circle cx="180" cy="200" r="110" stroke-dasharray="4 6"/><path d="M180 40 V360"/></g>' +
+        '<use class="figure" href="#vd-suit-wire" x="105" y="40" width="150" height="320"/>' + slots + '</svg></div>' +
+        '<div class="skc">' + label('Hands') + keysOf(f, ['wpn.melee', 'wpn.unarmed']) + '</div></div>';
+    }
+  };
+
+  function styledBody(s) {
+    var g = deck.groups[s.id];
+    var f = function (id) { for (var i = 0; i < g.keys.length; i++) if (g.keys[i].id === id) return g.keys[i]; return null; };
+    return STYLED[s.id](f);
   }
 
   function groupHtml(s) {
     var attrs = ' style="--gc:' + s.gc + ';--gr:' + s.gr + '" data-slot="' + s.slot + '" data-group="' + esc(s.id) + '"';
     var open = s.slot >= 0 && s.slot === pickSlot ? ' picking' : '';
+    var styled = s.styled && !INFO[s.id] ? styledBody(s) : null;
+    if (styled) {
+      var sg = deck.groups[s.id];
+      return '<section class="grp styled' + (s.pinned ? ' pinned' : '') + open + '"' + attrs + '>' + headHtml(s, sg.label || sg.title || sg.id, sg.note) + styled + '</section>';
+    }
     if (INFO[s.id]) {
       var body = s.id === 'feed' ? '<div class="feed" id="gfeed">' + infoHtml.feed + '</div>'
         : '<div class="ib ib-' + s.id + '" id="g-' + s.id + '">' + infoHtml[s.id] + '</div>';
@@ -572,7 +683,7 @@
       }
       // With a block list open, a touch anywhere else only closes it. No key is pressed.
       if (pickSlot >= 0) { e.preventDefault(); closePicker(); return; }
-      var el = e.target.closest ? e.target.closest('.key') : null;
+      var el = e.target.closest ? e.target.closest('[data-key]') : null;
       if (!el) return;
       e.preventDefault();
       var key = findKey(el.getAttribute('data-key'));
@@ -581,7 +692,7 @@
       press(el, key);
     });
     function up(e, cancelled) {
-      var el = e.target.closest ? e.target.closest('.key') : null;
+      var el = e.target.closest ? e.target.closest('[data-key]') : null;
       if (!el) return;
       var key = findKey(el.getAttribute('data-key'));
       if (key) release(el, key, cancelled);
@@ -628,9 +739,27 @@
       void els[i].offsetWidth;
       els[i].classList.add(ok ? 'sent' : 'fail');
     }
+    if (ok) markSent(id);
     var key = findKey(id);
     text('decklast', (key ? key.label.toUpperCase() : '') + (ok ? ' SENT' : ' / ' + (message || 'FAILED').toUpperCase()));
     cls('decklast', 'bad', !ok);
+  }
+
+  /** After a send: flip a two-way switch, or light the shield face / weapon slot that was sent. */
+  function markSent(id) {
+    var box = $('groups');
+    var i, list;
+    if (id === 'flt.mode' || id === 'suit.cam') {
+      segOn[id] = !segOn[id];
+      list = box.querySelectorAll('.seg[data-key="' + id + '"]');
+      for (i = 0; i < list.length; i++) list[i].classList.toggle('alt', segOn[id]);
+      return;
+    }
+    var grp = /^shd\.(fwd|back|left|right)$/.test(id) ? 'shd' : /^wpn\.(primary|secondary|sidearm|gadget)$/.test(id) ? 'wpn' : '';
+    if (!grp) return;
+    lastPick[grp] = id;
+    list = box.querySelectorAll(grp === 'shd' ? '.face' : '.slot, .lead, .pin');
+    for (i = 0; i < list.length; i++) list[i].classList.toggle('on', (list[i].getAttribute('data-key') || list[i].getAttribute('data-for')) === id);
   }
 
   /* ---------- toast and pulses ---------- */
@@ -954,6 +1083,7 @@
     init: function (handlers) {
       onKey = handlers.onKey || onKey;
       onLayout = handlers.onLayout || onLayout;
+      if (VD.art) VD.art.install();
       wireDeck();
     },
     setDeck: function (d) {
