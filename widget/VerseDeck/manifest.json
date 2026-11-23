@@ -3,7 +3,7 @@
   "id": "com.jeff.versedeck",
   "name": "Verse Deck",
   "description": "Live Star Citizen flight recorder and touch control deck for the XENEON EDGE. Reads Game.log for ship, location, quantum routes, contracts and trades, and shows rig FPS and temperatures.",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "preview_icon": "resources/icon.svg",
   "min_app_version": "5.52",
   "min_framework_version": "1.9.0",

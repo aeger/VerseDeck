@@ -1,0 +1,9 @@
+[
+ {"wait":300}, {"shot":"dev/shots/cmp-drawn.png"},
+ {"eval":"'drawn: styled ' + document.querySelectorAll('.grp.styled').length + ' pages ' + document.querySelectorAll('.pg').length"},
+ {"tapSel":".vtab.vt-mode"}, {"wait":500}, {"shot":"dev/shots/cmp-grid.png"},
+ {"eval":"'grid: styled ' + document.querySelectorAll('.grp.styled').length + ' pages ' + document.querySelectorAll('.pg').length + ' stored ' + localStorage.getItem('versedeck.grid')"},
+ {"tapSel":".vtab[data-view='ground']"}, {"wait":500}, {"shot":"dev/shots/cmp-grid-ground.png"},
+ {"tapSel":".vtab.vt-mode"}, {"wait":500},
+ {"eval":"'back: styled ' + document.querySelectorAll('.grp.styled').length + ' stored ' + localStorage.getItem('versedeck.grid')"}
+]

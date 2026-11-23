@@ -12,7 +12,7 @@ A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDG
 
 - **Touch control deck.** 150 keys in 14 blocks: Flight, Power, Targeting, Weapons, Shields, MFD, Systems,
   Industry, Ground, Danger, Suit, Loadout, Emotes and Comms. In the Extra Large slot up to four blocks are on screen
-  at once (three when they are all drawn panels), and you choose which block goes in each slot. Key presses are sent by a small tray app,
+  at once (three when they are all drawn panels, or switch to Grid to fit more), and you choose which block goes in each slot. Key presses are sent by a small tray app,
   Verse Deck Link.
 - **Live telemetry.** A status bar shows your ship, location, armistice state, quantum route, active contract
   and objective, FPS and temperatures. A ticker along the bottom shows the latest events from `Game.log`.
@@ -160,6 +160,11 @@ What these panels light up is only what the deck last sent, because the game log
 shield face, weapon slot, MFD view, weapon mode and emote sent last stay lit, and the SCM / NAV and 1st / 3rd
 switches and the Systems flip switches change over each time you send them. They drift if you use the
 keyboard. The missile rack is a drawing, not a live count. In smaller slots these blocks use the plain key grid.
+
+**Drawn / Grid switch:** the small blade after the Data tab switches every block to the plain key grid and
+back. The grid fits more blocks on one screen (the whole Flight tab, for one), and the drawn panels are
+easier to read. The lit half shows which one is on, and the deck remembers it. It is hidden on small and
+vertical mounts, which always use the grid.
 
 **MFD:** the four MFD arrows move the highlight from one cockpit screen to the next. Prev View and Next View
 change what the highlighted screen shows, and the named keys (Self Status, Target Status, Scanning, Comms,

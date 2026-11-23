@@ -14,6 +14,11 @@
   var userPickedAt = 0;
   var lastCtx = null;
   var hereView = '';      // the view that suits where the game says you are (seat, vehicle, on foot), marked on its tab
+  // Grid mode draws every block as a plain key grid, so more of them fit on one screen. Kept in this
+  // widget's own storage; when that is empty the deck starts with the drawn panels.
+  var GRID_KEY = 'versedeck.grid';
+  var gridMode = false;
+  try { gridMode = window.localStorage.getItem(GRID_KEY) === '1'; } catch (e) { /* storage is not available */ }
   var deckShown = true;
   var topFeedKey = '';
   var toastTimer = 0;
@@ -202,8 +207,8 @@
   function shape(id, m, rows) {
     var info = !!INFO[id];
     var n = info ? 0 : deck.groups[id].keys.length;
-    // Blocks with their own drawn layout use it in a wide slot with three rows of room.
-    if (!info && STYLED[id] && !m.vertical && rows === 3) return { id: id, gc: 5, gr: 3, cost: 5, styled: true };
+    // Blocks with their own drawn layout use it in a wide slot with three rows of room, unless Grid mode is on.
+    if (!info && !gridMode && STYLED[id] && !m.vertical && rows === 3) return { id: id, gc: 5, gr: 3, cost: 5, styled: true };
     if (m.vertical) {
       var gc = info ? 4 : Math.min(4, Math.max(1, n));
       var gr = info ? 3 : Math.ceil(n / gc);
@@ -738,7 +743,23 @@
       tabs += tab(v.id, v.label, v.short, (VD.icons[v.icon] && v.icon) || VIEW_ICON[v.id] || CTX_ICON[v.context] || 'hud', '');
     }
     tabs += tab('data', 'Data', 'DATA', 'system', ' vt-data');
+    // The Drawn / Grid switch: both choices shown, the one in use lit.
+    tabs += '<div class="vtab vt-mode' + (gridMode ? ' cmp' : '') + '" data-mode="1">' +
+      '<span class="mo mo-d">' + MODE_DRAWN + '<span>Drawn</span></span>' +
+      '<span class="mo mo-g">' + MODE_GRID + '<span>Grid</span></span></div>';
     html('vtabs', tabs);
+  }
+  var MODE_DRAWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="3.2"/><path d="M15 9.5h3M15 12h3M15 14.5h3"/></svg>';
+  var MODE_GRID = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="5" height="6" rx="1"/><rect x="9.5" y="5" width="5" height="6" rx="1"/><rect x="16" y="5" width="5" height="6" rx="1"/>' +
+    '<rect x="3" y="13" width="5" height="6" rx="1"/><rect x="9.5" y="13" width="5" height="6" rx="1"/><rect x="16" y="13" width="5" height="6" rx="1"/></svg>';
+
+  /** Flips between the drawn panels and plain key grids, and remembers the choice. */
+  function toggleCompact() {
+    gridMode = !gridMode;
+    try { window.localStorage.setItem(GRID_KEY, gridMode ? '1' : '0'); } catch (e) { /* storage is not available */ }
+    screenIdx = 0;
+    pickSlot = -1;
+    relayout(true);
   }
 
   function renderDeck() {
@@ -895,6 +916,7 @@
       var el = e.target.closest ? e.target.closest('.vtab') : null;
       if (!el) return;
       e.preventDefault();
+      if (el.hasAttribute('data-mode')) { toggleCompact(); return; }
       setView(el.getAttribute('data-view'), true);
     });
     $('pager').addEventListener('pointerdown', function (e) {

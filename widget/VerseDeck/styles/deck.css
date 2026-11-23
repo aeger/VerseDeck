@@ -104,6 +104,12 @@ body {
 .vtab.vt-data.on svg { stroke: #fff; }
 .vtab .here { position: absolute; top: calc(var(--u) * 0.9); right: calc(var(--u) * 3); display: flex; align-items: center; gap: calc(var(--u) * 0.5);
   font-size: calc(var(--fs-bind) * 0.75); letter-spacing: 0.14em; color: var(--good); }
+/* Drawn / Grid switch: a narrower blade with both choices stacked, the one in use lit. */
+.vtab.vt-mode { width: calc(var(--tab-w) * 0.62); gap: calc(var(--u) * 0.5); font-size: calc(var(--fs-label) * 0.85); letter-spacing: 0.1em; }
+.vt-mode .mo { display: flex; align-items: center; gap: calc(var(--u) * 0.7); opacity: 0.45; }
+.vt-mode .mo svg { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.2); stroke: var(--dim); }
+.vt-mode:not(.cmp) .mo-d, .vt-mode.cmp .mo-g { opacity: 1; color: #fff; }
+.vt-mode:not(.cmp) .mo-d svg, .vt-mode.cmp .mo-g svg { stroke: var(--accent); filter: drop-shadow(0 0 calc(var(--u) * 0.7) var(--accent)); }
 .vtab .here::before { content: ''; width: calc(var(--u) * 1); height: calc(var(--u) * 1); border-radius: 50%; background: var(--good); box-shadow: 0 0 calc(var(--u) * 0.9) var(--good); }
 
 .cell {
@@ -526,6 +532,7 @@ body {
   .vtab .lg { display: none; }
   .vtab .sm { display: inline; }
   .vtab .here { font-size: 0; right: calc(var(--u) * 2.6); }
+  .vt-mode .mo span { display: none; }
   .c-ship, .c-ops, .c-rig, .c-stat, .c-qt.on { display: none; }
   .tk-status, .tk-last, .tk-led { display: none; }
   .tk-feed { border-left: 0; padding-left: 0; }
@@ -544,6 +551,7 @@ body {
   .vtab { gap: calc(var(--u) * 0.3); font-size: var(--fs-bind); }
   .vtab svg { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); }
   .vtab .here { font-size: 0; top: calc(var(--u) * 0.6); right: calc(var(--u) * 2.4); }
+  .vtab.vt-mode { display: none; } /* slots this short never get the drawn panels */
   .c-ship, .c-ops, .c-rig, .c-stat, .c-qt.on { display: none; }
   .tick { display: none; }
   .pager { height: calc(var(--u) * 6.4); }
@@ -572,6 +580,7 @@ body {
   .vtabs { flex: 0 0 100%; height: calc(var(--u) * 10.5); }
   .vtab { flex: 1 1 0; width: auto; }
   .vtab .here { font-size: 0; }
+  .vtab.vt-mode { display: none; } /* stacked groups never get the drawn panels */
   .cell { height: calc(var(--u) * 12); flex-basis: 40%; }
   .c-ops { flex-basis: 100%; }
   .c-rig, .c-stat { display: none; }
