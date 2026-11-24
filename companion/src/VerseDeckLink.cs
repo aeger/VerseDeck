@@ -33,13 +33,13 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Verse Deck Link")]
 [assembly: AssemblyProduct("Verse Deck Link")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "1.2.0";
+        public const string Version = "1.3.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -90,6 +90,7 @@ namespace VerseDeckLink
             bool noTray = false;
             bool testMode = false;
             bool setupBinds = false;
+            bool record = false;
             string data = null;
             for (int i = 0; i < args.Length; i++)
             {
@@ -97,6 +98,7 @@ namespace VerseDeckLink
                 else if (args[i] == "--dry-run") DryRun = true;
                 else if (args[i] == "--test-mode") testMode = true;
                 else if (args[i] == "--setup-binds") setupBinds = true;
+                else if (args[i] == "--record") record = true;
                 else if (args[i] == "--data" && i + 1 < args.Length) data = args[++i];
             }
             DataDir = data ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VerseDeckLink");
@@ -148,6 +150,7 @@ namespace VerseDeckLink
             }
             Input.Start();
             Housekeeping.Start();
+            if (record) Recorder.Start();
 
             if (noTray)
             {
@@ -159,6 +162,7 @@ namespace VerseDeckLink
                 Application.Run(new Tray());
             }
             Input.ReleaseAll();
+            Recorder.Stop();
             GC.KeepAlive(mutex);
             return 0;
         }
@@ -829,6 +833,8 @@ namespace VerseDeckLink
         }
 
         public bool IsFocusedNow() { return pids.Contains(ForegroundPid()); }
+
+        public IntPtr Window { get { return window; } }
 
         public void TryFocus()
         {
@@ -1594,6 +1600,250 @@ namespace VerseDeckLink
         }
     }
 
+    // ------------------------------------------------------------------ session recorder
+    // Records a play session so the HUD reader can be designed from real frames:
+    //   * a JPEG of the game's monitor every 2 seconds while the game is in front,
+    //   * extra frames when Game.log reports something (seat, quantum, shop, terminal, ...),
+    //   * a fast burst (4 a second for 8 seconds) whenever Scroll Lock is pressed,
+    //   * the whole Game.log, copied as it grows, plus events.txt tying log lines to frames.
+    // Screen reading only, like any screen recorder. Nothing is sent anywhere.
+    internal static class Recorder
+    {
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+        [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO info);
+        [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+        [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+
+        const int VK_SCROLL = 0x91;
+        const int EveryMs = 2000, BurstEveryMs = 250, BurstMs = 8000, EventGapMs = 1000;
+        const long MinFreeBytes = 5L * 1024 * 1024 * 1024;
+
+        // Log lines worth a frame, and the tag that goes in the frame's file name.
+        static readonly string[][] Events = {
+            new[] { "CommodityUIProvider", "terminal" }, new[] { "CommodityBuy", "trade" }, new[] { "CommoditySell", "trade" },
+            new[] { "CommodityTransaction", "trade" }, new[] { "ShopBuyRequest", "shop" }, new[] { "ShopSellRequest", "shop" },
+            new[] { "RmShopFlowResponse", "shop" }, new[] { "Quantum", "qt" }, new[] { "Projected Start Location", "qt" },
+            new[] { "control token for '", "seat" }, new[] { "<RequestLocationInventory>", "location" },
+            new[] { "Mining", "mining" }, new[] { "Mineable", "mining" }, new[] { "SHUDEvent_OnNotification", "note" },
+            new[] { "ActorState] Dead", "death" }, new[] { "Fatal Collision", "death" }, new[] { "<Join PU>", "join" },
+        };
+
+        static Thread thread, writer;
+        static volatile bool running;
+        static BlockingCollection<KeyValuePair<Bitmap, string>> queue;
+        public static string Folder;
+        static int frames, dropped;
+        static StreamWriter events;
+        static string logPath;
+        static long logPos;
+        static DateTime logCreated;
+        static FileStream logCopy;
+        static bool backlogDone;
+
+        public static bool Running { get { return running; } }
+        public static int Frames { get { return frames; } }
+        public static string SessionsDir { get { return Path.Combine(App.DataDir, "sessions"); } }
+
+        public static string Start()
+        {
+            if (running) return null;
+            try
+            {
+                Folder = Path.Combine(SessionsDir, DateTime.Now.ToString("yyyy-MM-dd_HHmmss"));
+                Directory.CreateDirectory(Path.Combine(Folder, "frames"));
+                frames = 0; dropped = 0;
+                events = new StreamWriter(Path.Combine(Folder, "events.txt"), true, new UTF8Encoding(false));
+                events.AutoFlush = true;
+                logCopy = new FileStream(Path.Combine(Folder, "game.log"), FileMode.Append, FileAccess.Write, FileShare.Read);
+                logPath = null; logPos = 0; backlogDone = !File.Exists(Path.Combine(App.Config.GameFolder, "Game.log"));
+                File.WriteAllText(Path.Combine(Folder, "session.txt"),
+                    "Verse Deck Link " + App.Version + " session recording\r\n" +
+                    "Started: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " (this PC's local time)\r\n" +
+                    "Game folder: " + App.Config.GameFolder + "\r\n" +
+                    "Frames: frames\\HHmmss_fff_<tag>.jpg  (auto = every 2 s, mark = Scroll Lock burst, others = log event)\r\n");
+                queue = new BlockingCollection<KeyValuePair<Bitmap, string>>(6);
+                running = true;
+                writer = new Thread(WriteLoop) { IsBackground = true, Name = "recorder-writer" };
+                writer.Start();
+                thread = new Thread(Loop) { IsBackground = true, Name = "recorder" };
+                thread.Start();
+                App.Log("recorder: started " + Folder);
+                return null;
+            }
+            catch (Exception e)
+            {
+                App.Log("recorder start: " + e.Message);
+                running = false;
+                return e.Message;
+            }
+        }
+
+        public static void Stop()
+        {
+            if (!running) return;
+            running = false;
+            if (thread != null) thread.Join(3000);
+            if (queue != null) queue.CompleteAdding();
+            if (writer != null) writer.Join(10000);
+            try { PollLog(); } catch { }
+            try { if (events != null) events.Dispose(); } catch { }
+            try { if (logCopy != null) logCopy.Dispose(); } catch { }
+            try
+            {
+                File.AppendAllText(Path.Combine(Folder, "session.txt"),
+                    "Stopped: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\r\nFrames saved: " + frames +
+                    (dropped > 0 ? "\r\nFrames dropped (disk too slow): " + dropped : "") + "\r\n");
+            }
+            catch { }
+            App.Log("recorder: stopped, " + frames + " frames, " + dropped + " dropped");
+        }
+
+        static void Loop()
+        {
+            // Real pixels on a scaled 4K screen, whatever the rest of the app does.
+            try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { }
+            DateTime nextAuto = DateTime.MinValue, burstUntil = DateTime.MinValue, nextBurst = DateTime.MinValue;
+            DateTime nextLog = DateTime.MinValue, nextDisk = DateTime.MinValue, lastEvent = DateTime.MinValue;
+            List<KeyValuePair<DateTime, string>> pending = new List<KeyValuePair<DateTime, string>>();
+            bool scrollWasDown = (GetAsyncKeyState(VK_SCROLL) & 0x8000) != 0;
+            while (running)
+            {
+                try
+                {
+                    DateTime now = DateTime.Now;
+                    bool down = (GetAsyncKeyState(VK_SCROLL) & 0x8000) != 0;
+                    if (down && !scrollWasDown)
+                    {
+                        burstUntil = now.AddMilliseconds(BurstMs);
+                        nextBurst = now;
+                        Note("mark", "Scroll Lock pressed");
+                    }
+                    scrollWasDown = down;
+
+                    if (now >= nextLog)
+                    {
+                        nextLog = now.AddMilliseconds(400);
+                        foreach (KeyValuePair<string, string> hit in PollLog())
+                        {
+                            Note(hit.Key, hit.Value);
+                            if ((now - lastEvent).TotalMilliseconds >= EventGapMs)
+                            {
+                                lastEvent = now;
+                                pending.Add(new KeyValuePair<DateTime, string>(now, hit.Key));
+                                pending.Add(new KeyValuePair<DateTime, string>(now.AddMilliseconds(1500), hit.Key));
+                            }
+                        }
+                    }
+
+                    if (now >= nextDisk)
+                    {
+                        nextDisk = now.AddSeconds(30);
+                        if (new DriveInfo(Path.GetPathRoot(Folder)).AvailableFreeSpace < MinFreeBytes)
+                        {
+                            App.Log("recorder: less than 5 GB free, stopping");
+                            Note("stop", "less than 5 GB of disk left, recording stopped");
+                            ThreadPool.QueueUserWorkItem(_ => Stop());
+                            return;
+                        }
+                    }
+
+                    string tag = null;
+                    if (now < burstUntil && now >= nextBurst) { tag = "mark"; nextBurst = now.AddMilliseconds(BurstEveryMs); }
+                    else if (pending.Count > 0 && pending[0].Key <= now) { tag = pending[0].Value; pending.RemoveAt(0); }
+                    else if (now >= nextAuto) { tag = "auto"; }
+                    if (tag != null)
+                    {
+                        nextAuto = now.AddMilliseconds(EveryMs);
+                        Capture(tag);
+                    }
+                }
+                catch (Exception e) { App.Log("recorder: " + e.Message); Thread.Sleep(1000); }
+                Thread.Sleep(30);
+            }
+        }
+
+        static void Note(string tag, string text)
+        {
+            try { events.WriteLine(DateTime.Now.ToString("HH:mm:ss.fff") + "  " + tag.PadRight(8) + " " + text); } catch { }
+        }
+
+        static void Capture(string tag)
+        {
+            IntPtr win = App.Game.Window;
+            bool focused = App.Game.IsFocusedNow();
+            if (!focused && !App.Config.TestMode) return; // only the game, never the desktop
+            IntPtr mon = MonitorFromWindow(win, 1 /* nearest, or primary without a window */);
+            MONITORINFO mi = new MONITORINFO();
+            mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+            if (!GetMonitorInfo(mon, ref mi)) return;
+            int w = mi.rcMonitor.R - mi.rcMonitor.L, h = mi.rcMonitor.B - mi.rcMonitor.T;
+            Bitmap bmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(bmp)) g.CopyFromScreen(mi.rcMonitor.L, mi.rcMonitor.T, 0, 0, new Size(w, h));
+            string name = DateTime.Now.ToString("HHmmss_fff") + "_" + tag + ".jpg";
+            if (!queue.TryAdd(new KeyValuePair<Bitmap, string>(bmp, name))) { bmp.Dispose(); dropped++; }
+            else if (tag != "auto") Note(tag, "frame " + name);
+        }
+
+        static void WriteLoop()
+        {
+            System.Drawing.Imaging.ImageCodecInfo jpeg = null;
+            foreach (System.Drawing.Imaging.ImageCodecInfo c in System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders())
+                if (c.MimeType == "image/jpeg") jpeg = c;
+            System.Drawing.Imaging.EncoderParameters ep = new System.Drawing.Imaging.EncoderParameters(1);
+            ep.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 88L);
+            string dir = Path.Combine(Folder, "frames");
+            foreach (KeyValuePair<Bitmap, string> f in queue.GetConsumingEnumerable())
+            {
+                try { f.Key.Save(Path.Combine(dir, f.Value), jpeg, ep); Interlocked.Increment(ref frames); }
+                catch (Exception e) { App.Log("recorder save: " + e.Message); }
+                finally { f.Key.Dispose(); }
+            }
+        }
+
+        // Copies new Game.log bytes into the session and returns (tag, line) for lines that matter.
+        static List<KeyValuePair<string, string>> PollLog()
+        {
+            List<KeyValuePair<string, string>> hits = new List<KeyValuePair<string, string>>();
+            string path = Path.Combine(App.Config.GameFolder, "Game.log");
+            if (!File.Exists(path)) return hits;
+            DateTime created = File.GetCreationTimeUtc(path);
+            long len = new FileInfo(path).Length;
+            if (path != logPath || created != logCreated || len < logPos)
+            {
+                if (logPath != null) WriteCopy(Encoding.UTF8.GetBytes("\r\n==== Game.log restarted ====\r\n"));
+                logPath = path; logCreated = created; logPos = 0;
+            }
+            if (len <= logPos) return hits;
+            byte[] buf;
+            using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                fs.Seek(logPos, SeekOrigin.Begin);
+                buf = new byte[(int)Math.Min(fs.Length - logPos, 64L * 1024 * 1024)];
+                int got = 0, n;
+                while (got < buf.Length && (n = fs.Read(buf, got, buf.Length - got)) > 0) got += n;
+                // keep a cut line for next time
+                if (got == 0) return hits;
+                int end = Array.LastIndexOf(buf, (byte)10, got - 1);
+                if (end < 0) return hits;
+                if (end + 1 < buf.Length) Array.Resize(ref buf, end + 1);
+            }
+            logPos += buf.Length;
+            WriteCopy(buf);
+            if (!backlogDone) { backlogDone = true; return hits; } // the backlog from before recording started is copied, not turned into frames
+            foreach (string raw in Encoding.UTF8.GetString(buf).Split('\n'))
+            {
+                string line = raw.TrimEnd('\r');
+                foreach (string[] ev in Events)
+                    if (line.IndexOf(ev[0], StringComparison.Ordinal) >= 0) { hits.Add(new KeyValuePair<string, string>(ev[1], line)); break; }
+            }
+            return hits;
+        }
+
+        static void WriteCopy(byte[] b) { try { logCopy.Write(b, 0, b.Length); logCopy.Flush(); } catch { } }
+    }
+
     // ------------------------------------------------------------------ tray icon
     internal class Tray : ApplicationContext
     {
@@ -1610,6 +1860,8 @@ namespace VerseDeckLink
         private MenuItem autostart;
 
         private MenuItem testMode;
+
+        private MenuItem recordItem;
 
         public Tray()
         {
@@ -1653,6 +1905,17 @@ namespace VerseDeckLink
                 Open("explorer.exe", "\"" + App.DataDir + "\"");
             });
             contextMenu.MenuItems.Add("-");
+            recordItem = new MenuItem("Record session (Scroll Lock = capture burst)", (object param0, EventArgs param1) =>
+            {
+                ToggleRecording();
+            });
+            contextMenu.MenuItems.Add(recordItem);
+            contextMenu.MenuItems.Add("Open recorded sessions", (object param0, EventArgs param1) =>
+            {
+                Directory.CreateDirectory(Recorder.SessionsDir);
+                Open("explorer.exe", "\"" + Recorder.SessionsDir + "\"");
+            });
+            contextMenu.MenuItems.Add("-");
             autostart = new MenuItem("Start with Windows", (object param0, EventArgs param1) =>
             {
                 ToggleAutostart();
@@ -1668,6 +1931,7 @@ namespace VerseDeckLink
             {
                 icon.Visible = false;
                 App.Input.ReleaseAll();
+                Recorder.Stop();
                 ExitThread();
             });
             contextMenu.Popup += (object param0, EventArgs param1) =>
@@ -1687,6 +1951,21 @@ namespace VerseDeckLink
             {
                 Balloon("Running. Waiting for the Verse Deck widget.");
             }
+        }
+
+        private void ToggleRecording()
+        {
+            if (Recorder.Running)
+            {
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    Recorder.Stop();
+                    Balloon("Recording stopped, " + Recorder.Frames + " frames saved.");
+                });
+                return;
+            }
+            string err = Recorder.Start();
+            Balloon(err == null ? "Recording. Frames are taken only while Star Citizen is in front. Press Scroll Lock to capture a fast burst." : ("Could not start recording: " + err));
         }
 
         private void SetupBinds()
@@ -1734,6 +2013,8 @@ namespace VerseDeckLink
             menuItem.Text = text;
             status3.Text = (App.Tail.Found ? ("Log: " + App.Tail.CurrentPath) : "Log: Game.log not found");
             testMode.Checked = App.Config.TestMode;
+            recordItem.Checked = Recorder.Running;
+            recordItem.Text = Recorder.Running ? ("Recording session: " + Recorder.Frames + " frames (click to stop)") : "Record session (Scroll Lock = capture burst)";
             using (RegistryKey registryKey = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run"))
             {
                 autostart.Checked = registryKey != null && registryKey.GetValue("VerseDeckLink") != null;

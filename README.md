@@ -216,6 +216,21 @@ keys to your `actionmaps.xml`. It shows the full list before it changes anything
 You can also bind any of these yourself in the game's keybinding screen; the deck picks up whatever you
 choose.
 
+### Recording a session
+
+**Record session** in the tray menu saves a play session for working out what the screen shows. It writes to
+`%APPDATA%\VerseDeckLink\sessions\<date>_<time>\`:
+
+- a full-screen JPEG of the game's monitor every 2 seconds, taken only while Star Citizen is the window in front;
+- extra frames when `Game.log` reports something (seat, quantum, shop, commodity terminal, notification);
+- a fast burst of about 4 frames a second for 8 seconds each time you press **Scroll Lock** (the game has no
+  bind on it), for things that change quickly such as switching SCM to NAV;
+- `game.log`, a copy of the whole log as it grows, and `events.txt`, which lists the log events and Scroll Lock
+  presses next to the frames they caused.
+
+An hour takes roughly 2 GB. Recording stops by itself when the disk has less than 5 GB free. Click the menu item
+again to stop. `VerseDeckLink.exe --record` starts with recording on.
+
 ### Changing the keys
 
 Right-click the tray icon and choose **Edit control deck (deck.json)**. Saving the file updates the widget
@@ -274,6 +289,8 @@ state such as gear down or shields up is not logged either, so deck keys do not 
 - Verse Deck Link reads `Game.log` and `actionmaps.xml`, and sends ordinary keyboard and mouse input, the
   same way a macro keyboard does. It does not read or change game memory.
 - The only game file it ever writes is `actionmaps.xml`, and only when you run the key setup.
+- Session recording only happens when you turn it on. It reads the screen like any screen recorder, keeps
+  everything on this PC and uploads nothing.
 - It refuses connections from web pages, so a site open in your browser cannot press keys.
 - Not affiliated with Cloud Imperium Games, Roberts Space Industries, Corsair or Elgato.
 
