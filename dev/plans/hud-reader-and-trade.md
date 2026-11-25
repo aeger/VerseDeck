@@ -84,6 +84,15 @@ So the log already says which terminal you're at and some of what you buy. Commo
 - That gives exact live prices at the terminal you're standing at, which go into the trade maths.
 - Possibly later: submit them to UEX as a datarunner. That needs a token and approval.
 
+## Watch: patch 5.0 (expected around early December 2026)
+- Jeff heard on 2026-11-25 that 5.0 adds telemetry. I couldn't confirm it in a search, so check the patch notes when it ships.
+- If the game gives players its own data (a local API, a file or a stream of events), use that for the flight mode, ship and trade data, and keep OCR only for what it doesn't cover.
+- Either way, a big patch can move the HUD and rename log lines. Re-record a session on 5.0 before building Phase 2.
+
+**Log find (2026-11-25):** a commodity purchase logs
+`CommodityUIProvider::SendCommodityBuyRequest ... shopName[...] price[2749] shopPricePerCentiSCU[27.49] resourceGUID[...] quantity[100 cSCU] boxSize[1]`.
+That's the price, the quantity and the box size for each purchase. `resourceGUID` still has to be matched to a commodity name. `ClSetSelectedPlayerLocationInfo` gives the LocationId whose cargo is selected. Sell lines haven't been seen yet.
+
 ## Risks
 - **Window mode:** the screen grab needs Borderless or Windowed mode; Exclusive Fullscreen may return black frames. Check in Phase 0.
 - **Anti-cheat:** this is a read-only screen grab, the same thing OBS does, so Easy Anti-Cheat shouldn't be an issue.
