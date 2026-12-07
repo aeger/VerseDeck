@@ -101,7 +101,8 @@
     webcam: '<circle cx="12" cy="10" r="6"/><circle cx="12" cy="10" r="2"/><path d="M8 20h8M12 16v4"/>',
     recenter: '<circle cx="12" cy="12" r="3"/><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     lookahead: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><path d="M12 9l3 3-3 3"/>',
-    channel: '<path d="M4 9h16M4 15h16"/><path d="M8 5l-2 14M16 5l2 14"/>'
+    channel: '<path d="M4 9h16M4 15h16"/><path d="M8 5l-2 14M16 5l2 14"/>',
+    jump: '<ellipse cx="15" cy="12" rx="5" ry="8"/><ellipse cx="15" cy="12" rx="2" ry="4"/><path d="M2 12h9"/><path d="M8 9l3 3-3 3"/>'
   };
 
   function k(id, label, icon, sc, keys, o) {
@@ -124,7 +125,7 @@
   }
 
   var DECK = {
-    version: 5,
+    version: 6,
     // A view is one tab. `groups` are its slots: the block each one starts with (a slot can be
     // changed from the widget). `pinned` blocks are always shown and cannot be swapped out.
     views: [
@@ -139,6 +140,8 @@
         k('flt.gear', 'Landing Gear', 'gear', 'v_toggle_landing_system', 'n'),
         k('flt.mode', 'SCM / NAV', 'swap', 'v_master_mode_cycle_long', 'b', { mode: 'long', holdMs: 450 }),
         k('flt.qt', 'Engage Quantum', 'quantum', 'v_toggle_qdrive_engagement', 'mouse1', { mode: 'long', holdMs: 900, tone: 'go' }),
+        // The jump drive's jump request at a jump point (Pyro). Same left click as quantum, but a tap.
+        k('flt.jump', 'Jump', 'jump', 'v_toggle_jump_request', 'mouse1', { tone: 'go' }),
         k('flt.decouple', 'Decoupled', 'decouple', 'v_ifcs_vector_decoupling_toggle', 'c'),
         k('flt.cruise', 'Cruise', 'cruise', 'v_ifcs_throttle_swap_mode', 'lalt+c'),
         k('flt.vtol', 'VTOL', 'vtol', 'v_vtol_toggle', 'k'),

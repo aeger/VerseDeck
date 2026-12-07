@@ -321,7 +321,8 @@
   /** The two-column panel: a big card, a switch and one large key on the left, two labelled groups on the right. */
   function panel(f, o) {
     return '<div class="sk sk-two"><div class="skc">' + hero(f(o.hero), o.art, o.sub) + label(o.leftLabel) +
-      (o.seg ? seg(f(o.seg), o.segA, o.segB) : keyHtml(f(o.wide), { cls: 'wide' })) + keyHtml(f(o.big), { cls: 'big' }) + '</div>' +
+      (o.seg ? seg(f(o.seg), o.segA, o.segB) : keyHtml(f(o.wide), { cls: 'wide' })) +
+      (o.big2 ? '<div class="sk-bigs">' + keyHtml(f(o.big), { cls: 'big' }) + keyHtml(f(o.big2), { cls: 'big' }) + '</div>' : keyHtml(f(o.big), { cls: 'big' })) + '</div>' +
       '<div class="skc">' + label(o.gridLabel) + '<div class="sk-land">' + keyHtml(f(o.tall), { cls: 'tall' }) + keysOf(f, o.grid) + '</div>' +
       label(o.rowLabel) + '<div class="sk-row">' + keysOf(f, o.row) + '</div></div></div>';
   }
@@ -425,8 +426,8 @@
 
   var STYLED = {
     flt: function (f) {
-      if (!all(f, ['flt.ready', 'flt.mode', 'flt.qt', 'flt.gear', 'flt.atc', 'flt.vtol', 'flt.dock', 'flt.exit', 'flt.decouple', 'flt.cruise', 'flt.gsafe', 'flt.esp'])) return null;
-      return panel(f, { hero: 'flt.ready', art: 'ship-solid', sub: 'All systems on', leftLabel: 'Master mode', seg: 'flt.mode', segA: 'SCM', segB: 'NAV', big: 'flt.qt',
+      if (!all(f, ['flt.ready', 'flt.mode', 'flt.qt', 'flt.jump', 'flt.gear', 'flt.atc', 'flt.vtol', 'flt.dock', 'flt.exit', 'flt.decouple', 'flt.cruise', 'flt.gsafe', 'flt.esp'])) return null;
+      return panel(f, { hero: 'flt.ready', art: 'ship-solid', sub: 'All systems on', leftLabel: 'Master mode', seg: 'flt.mode', segA: 'SCM', segB: 'NAV', big: 'flt.qt', big2: 'flt.jump',
         gridLabel: 'Landing & seat', tall: 'flt.gear', grid: ['flt.atc', 'flt.vtol', 'flt.dock', 'flt.exit'],
         rowLabel: 'Assists', row: ['flt.decouple', 'flt.cruise', 'flt.gsafe', 'flt.esp'] });
     },

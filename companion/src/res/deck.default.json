@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "views": [
     {
       "id": "flight",
@@ -102,6 +102,15 @@
           "keys": "mouse1",
           "mode": "long",
           "holdMs": 900,
+          "tone": "go"
+        },
+        {
+          "id": "flt.jump",
+          "label": "Jump",
+          "icon": "jump",
+          "sc": "v_toggle_jump_request",
+          "keys": "mouse1",
+          "mode": "tap",
           "tone": "go"
         },
         {

@@ -32,13 +32,13 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Verse Deck Link")]
 [assembly: AssemblyProduct("Verse Deck Link")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.1.0")]
 
 namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.0.0";
+        public const string Version = "2.0.1";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;

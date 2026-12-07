@@ -704,6 +704,9 @@ body {
 .sk-strip { flex: 0 0 auto; height: calc(var(--u) * 8); display: grid; gap: calc(var(--u) * 0.9); grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .sk-strip.one { grid-template-columns: minmax(0, 1fr); }
 .sk-strip.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Two big keys side by side (Engage Quantum and Jump). */
+.sk-bigs { flex: 1 1 0; min-height: 0; display: grid; gap: calc(var(--u) * 0.9); grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.sk-bigs .key.big .kl { font-size: calc(var(--fs-key) * 0.9); letter-spacing: 0.02em; }
 /* Mining on its own: one wide column. Salvage: a nudge pad per head either side of the hull plate. */
 .sk-mn { grid-template-columns: minmax(0, 1fr); }
 .sk-mn .sk-mine { grid-template-columns: calc(var(--u) * 14) minmax(0, 1fr); }
