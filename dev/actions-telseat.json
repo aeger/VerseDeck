@@ -1,0 +1,7 @@
+[
+ {"eval":"VD.main.setTel({state:'live', data:{me:{move:'onfoot', uec:625175}}}); 'on foot'"}, {"wait":1500},
+ {"eval":"JSON.stringify({seat: document.getElementById('shipk').textContent, ship: document.getElementById('shipname').textContent, here: (document.querySelector('.vtab.here')||{}).textContent, view: document.querySelector('.vtab.on').textContent})"},
+ {"eval":"VD.main.setTel({state:'live', data:{me:{move:'seated', role:'pilot', uec:625175}, ship:{cls:'ORIG_350r', type:'spaceship', gear:'retracted', power:{plant:true, engines:true, weapons:true, shields:false}, ifcs:{coupled:true, gsafe:true, esp:true}}}}); 'seated'"}, {"wait":1500},
+ {"eval":"JSON.stringify({seat: document.getElementById('shipk').textContent, ship: document.getElementById('shipname').textContent, here: (document.querySelector('.vtab.here')||{}).textContent, view: document.querySelector('.vtab.on').textContent, lit: [].map.call(document.querySelectorAll('.key.live-on'), function(e){return e.getAttribute('data-key')}).join(',')})"},
+ {"shot":"telseat.png"}
+]

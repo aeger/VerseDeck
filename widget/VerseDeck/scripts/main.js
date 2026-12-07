@@ -485,6 +485,8 @@
     onSettings: function (payload) { if (insideIcue) applySettings(payload); else onIcueReady(payload); },
     onFilePlugin: onFilePlugin,
     onFpsPlugin: onFpsPlugin,
-    onSensorPlugin: onSensorPlugin
+    onSensorPlugin: onSensorPlugin,
+    /** Test hook: feed a telemetry message ({ state, data }) as the tray app would. */
+    setTel: function (t) { env.tel = { state: (t && t.state) || 'off', data: (t && t.data) || null }; dirty = true; }
   };
 })(globalThis.VD = globalThis.VD || {});

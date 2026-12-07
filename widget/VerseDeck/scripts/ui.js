@@ -877,6 +877,7 @@
 
   function seatContext(S) {
     if (!S.ship.inSeat) return 'foot';
+    if (S.ship.telType === 'ground' || S.ship.telType === 'gravlev') return 'ground';
     return GROUND.test((S.ship.name || '') + ' ' + (S.ship.cls || '')) ? 'ground' : 'ship';
   }
 
@@ -1166,7 +1167,37 @@
       (ok ? Math.round(value) + unit : '--') + '</div><div class="bar"><div class="barfill" style="width:' + pct + '%"></div></div></div>';
   }
 
+  /**
+   * The game's telemetry knows the seat and ship for certain; Game.log only sometimes logs taking a seat.
+   * While telemetry is live it decides: seated in a vehicle -> that ship, at the helm; on foot or EVA -> no seat.
+   * Seated without a vehicle frame (a chair, the ATLS) keeps what the log says.
+   */
+  function withTelemetry(S, tel) {
+    if (!tel || tel.state !== 'live' || !tel.data || !tel.data.me) return S;
+    var me = tel.data.me, sh = tel.data.ship;
+    var ship = null;
+    if (me.move === 'seated' && sh && sh.cls) {
+      var rec = VD.names && VD.names.ship ? VD.names.ship(sh.cls) : null;
+      ship = {};
+      for (var k in S.ship) ship[k] = S.ship[k];
+      if (rec && rec.cls !== S.ship.cls) for (var r in rec) ship[r] = rec[r];
+      ship.inSeat = true;
+      ship.telType = sh.type || '';
+    } else if (me.move === 'onfoot' || me.move === 'eva') {
+      if (!S.ship.inSeat) return S;
+      ship = {};
+      for (var j in S.ship) ship[j] = S.ship[j];
+      ship.inSeat = false;
+    }
+    if (!ship) return S;
+    var out = {};
+    for (var p in S) out[p] = S[p];
+    out.ship = ship;
+    return out;
+  }
+
   function render(S, env) {
+    S = withTelemetry(S, env.tel);
     var now = Date.now();
     var ses = S.session;
     var has = ses.start > 0;
