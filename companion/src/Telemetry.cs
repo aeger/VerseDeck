@@ -1,0 +1,237 @@
+// Reads Star Citizen's own telemetry stream (gRPC on 127.0.0.1:2942, sc.game.telemetry.v1) while the game runs,
+// boils each frame down to what the deck shows, and sends it to the widgets as { t: "tel", ... } when it changes.
+// The game only serves it when the user environment variable GRPC_CLIENT_SERVER_ENABLED=true is set
+// (and, from 5.0, the telemetry lines in user.cfg). Without it the deck works as before, from Game.log.
+
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using Grpc.Core;
+using Grpc.Net.Client;
+using VerseDeckLink.Telemetry;
+
+namespace VerseDeckLink
+{
+    static class TelemetryLink
+    {
+        public const string Address = "http://127.0.0.1:2942";
+        /// <summary>off (game not running), connecting, live, unavailable (the game is not serving it).</summary>
+        public static volatile string State = "off";
+        public static int Frames;
+        static Dictionary<string, object> last;
+        static string lastJson = "";
+        static DateTime lastSent = DateTime.MinValue;
+        static readonly object gate = new object();
+        // Bool fields the game leaves out on some builds (false and "not sent" look the same):
+        // they count as known only once the game has reported them true this session.
+        static bool seenLights, seenLightAmp;
+
+        public static Dictionary<string, object> Current { get { lock (gate) return last; } }
+
+        public static void Start()
+        {
+            Thread t = new Thread(() => Loop().GetAwaiter().GetResult()) { IsBackground = true, Name = "telemetry" };
+            t.Start();
+        }
+
+        static void SetState(string s)
+        {
+            if (State == s) return;
+            State = s;
+            App.Log("telemetry: " + s);
+            if (s != "live") { lock (gate) { last = null; lastJson = ""; } }
+            if (App.Server != null) App.Server.Broadcast(Message());
+        }
+
+        public static Dictionary<string, object> Message()
+        {
+            Dictionary<string, object> m = new Dictionary<string, object>();
+            m["t"] = "tel";
+            m["state"] = State;
+            lock (gate) m["data"] = last;
+            return m;
+        }
+
+        static async Task Loop()
+        {
+            while (true)
+            {
+                if (!App.Game.Running) { SetState("off"); seenLights = seenLightAmp = false; await Task.Delay(2000); continue; }
+                SetState("connecting");
+                try
+                {
+                    using (GrpcChannel channel = GrpcChannel.ForAddress(Address, new GrpcChannelOptions { HttpHandler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(3) } }))
+                    {
+                        GameTelemetryService.GameTelemetryServiceClient client = new GameTelemetryService.GameTelemetryServiceClient(channel);
+                        using (AsyncServerStreamingCall<TelemetryStreamResponse> call = client.TelemetryStream(new TelemetryStreamRequest()))
+                        {
+                            while (await call.ResponseStream.MoveNext(CancellationToken.None))
+                            {
+                                Frames++;
+                                if (State != "live") SetState("live");
+                                Publish(Summarise(call.ResponseStream.Current));
+                                if (!App.Game.Running) break;
+                            }
+                        }
+                    }
+                }
+                catch (RpcException e)
+                {
+                    SetState(e.StatusCode == StatusCode.Unavailable ? "unavailable" : "connecting");
+                    if (e.StatusCode != StatusCode.Unavailable) App.Log("telemetry: " + e.StatusCode + " " + e.Status.Detail);
+                }
+                catch (Exception e)
+                {
+                    App.Log("telemetry: " + e.GetType().Name + " " + e.Message);
+                    SetState("unavailable");
+                }
+                await Task.Delay(3000);
+            }
+        }
+
+        /// <summary>Sends the summary when it changed, at most 8 times a second (and always within a second).</summary>
+        static void Publish(Dictionary<string, object> data)
+        {
+            string json = App.Json().Serialize(data);
+            DateTime now = DateTime.UtcNow;
+            lock (gate)
+            {
+                last = data;
+                if (json == lastJson && (now - lastSent).TotalMilliseconds < 1000) return;
+                if ((now - lastSent).TotalMilliseconds < 125) return;
+                lastJson = json;
+                lastSent = now;
+            }
+            if (App.Server != null) App.Server.Broadcast(Message());
+        }
+
+        static string Name(Enum e) { string s = e.ToString(); return s == "Unspecified" ? null : s.ToLowerInvariant(); }
+        static double R(double v, int digits) { return Math.Round(v, digits); }
+        static bool On(Availability a) { return a != null && a.Active; }
+        static bool Enabled(Availability a) { return a != null && a.Enabled; }
+
+        static Dictionary<string, object> Summarise(TelemetryStreamResponse f)
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            ActorState a = f.Actor != null ? f.Actor.State : null;
+            if (a != null)
+            {
+                Dictionary<string, object> me = new Dictionary<string, object>();
+                me["move"] = Name(a.Locomotion);
+                me["seat"] = a.SeatName;
+                me["role"] = Name(a.CrewRole);
+                me["uec"] = a.UecBalance;
+                if (a.HasOperatorMode) me["op"] = Name(a.OperatorMode);
+                if (a.Location != null)
+                {
+                    List<string> where = new List<string>();
+                    foreach (LocationName n in a.Location.Hierarchy) if (!string.IsNullOrEmpty(n.DisplayName)) where.Add(n.DisplayName);
+                    me["where"] = where;
+                    me["armistice"] = a.Location.ArmisticeZone;
+                    if (a.Location.Jurisdiction != null) me["jurisdiction"] = a.Location.Jurisdiction.DisplayName;
+                }
+                if (f.Actor.Vitals != null && f.Actor.Vitals.Health != null && f.Actor.Vitals.Health.Max > 0)
+                    me["hp"] = R(100.0 * f.Actor.Vitals.Health.Current / f.Actor.Vitals.Health.Max, 0);
+                d["me"] = me;
+            }
+            VehicleState v = f.Vehicle != null ? f.Vehicle.State : null;
+            if (v != null && !string.IsNullOrEmpty(v.ClassName))
+            {
+                Dictionary<string, object> ship = new Dictionary<string, object>();
+                ship["cls"] = v.ClassName;
+                ship["make"] = v.Manufacturer;
+                ship["type"] = Name(v.Type);
+                if (v.LightsEnabled) seenLights = true;
+                if (seenLights) ship["lights"] = v.LightsEnabled;
+                if (v.HasHealth) ship["hull"] = R(v.Health, 2);
+                if (v.MasterMode != null && v.MasterMode.Mode != VehicleMasterMode.Unspecified)
+                {
+                    ship["mode"] = Name(v.MasterMode.Mode);
+                    ship["spooled"] = v.MasterMode.Spooled;
+                }
+                if (v.QuantumTravel != null)
+                {
+                    Dictionary<string, object> qt = new Dictionary<string, object>();
+                    qt["state"] = Name(v.QuantumTravel.State);
+                    qt["spool"] = R(v.QuantumTravel.SpoolRatio, 2);
+                    qt["cal"] = R(v.QuantumTravel.CalibrationRatio, 2);
+                    if (v.QuantumTravel.Destination != null) qt["dest"] = v.QuantumTravel.Destination.DisplayName;
+                    if (v.QuantumTravel.HasEtaSeconds) qt["eta"] = R(v.QuantumTravel.EtaSeconds, 0);
+                    ship["qt"] = qt;
+                }
+                if (v.Doors != null)
+                {
+                    if (v.Doors.OpenState != VehicleDoorState.Types.DoorOpenState.Unspecified) ship["doors"] = Name(v.Doors.OpenState);
+                    if (v.Doors.LockState != VehicleDoorState.Types.DoorLockState.Unspecified) ship["locks"] = Name(v.Doors.LockState);
+                }
+                if (v.Power != null)
+                {
+                    VehiclePowerState p = v.Power;
+                    Dictionary<string, object> pw = new Dictionary<string, object>();
+                    pw["plant"] = p.Powerplants; pw["engines"] = p.Engines; pw["weapons"] = p.Weapons; pw["shields"] = p.ShieldGenerators || p.ShieldEmitters;
+                    pw["coolers"] = p.Coolers; pw["life"] = p.LifeSupport; pw["sensors"] = p.Sensors;
+                    ship["power"] = pw;
+                }
+                if (v.Shields != null && (v.Shields.Level > 0 || v.Shields.Faces.Count > 0)) ship["shield"] = R(v.Shields.Level, 2);
+                if (v.Annunciators != null)
+                {
+                    VehicleAnnunciator n = v.Annunciators;
+                    Dictionary<string, object> warn = new Dictionary<string, object>();
+                    VehicleAnnunciator.Types.AnnunciatorState[] states = { n.Pwr, n.Wpn, n.Thr, n.Shld, n.Cool, n.Qdrv, n.Radr, n.Prox, n.Hit, n.Misl };
+                    string[] names = { "pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl" };
+                    for (int i = 0; i < names.Length; i++) { string s = Name(states[i]); if (s != null && s != "off" && s != "nominal") warn[names[i]] = s; }
+                    ship["warn"] = warn;
+                }
+                if (v.Flight != null)
+                {
+                    VehicleFlight fl = v.Flight;
+                    if (fl.State != null)
+                    {
+                        ship["landed"] = fl.State.IsLanded;
+                        if (fl.State.HasGear) ship["gear"] = Name(fl.State.Gear);
+                        if (fl.State.HasVtol) ship["vtol"] = Name(fl.State.Vtol);
+                    }
+                    if (fl.Settings != null)
+                    {
+                        VehicleFlightSettings s = fl.Settings;
+                        Dictionary<string, object> ifcs = new Dictionary<string, object>();
+                        ifcs["coupled"] = On(s.IfcsCoupled); ifcs["cruise"] = On(s.IfcsCruiseMode);
+                        ifcs["gsafe"] = Enabled(s.IfcsGSafe); ifcs["esp"] = Enabled(s.IfcsEsp);
+                        ifcs["limiter"] = On(s.IfcsSpeedLimiter); ifcs["gcomp"] = On(s.IfcsGravityCompensation);
+                        ifcs["prox"] = Enabled(s.IfcsProximityAssist);
+                        if (s.FlightLightAmplification) seenLightAmp = true;
+                        if (seenLightAmp) ifcs["lightamp"] = s.FlightLightAmplification;
+                        ship["ifcs"] = ifcs;
+                    }
+                    if (fl.Instruments != null)
+                    {
+                        VehicleFlightInstruments ins = fl.Instruments;
+                        ship["speed"] = R(ins.Speed, 0);
+                        ship["h2"] = R(ins.HydrogenFuel, 3);
+                        if (ins.HasQuantumFuel) ship["qfuel"] = R(ins.QuantumFuel, 3);
+                        if (ins.Boost != null) { ship["boost"] = R(ins.Boost.Reserves, 2); ship["boosting"] = ins.Boost.Engaged; }
+                    }
+                }
+                d["ship"] = ship;
+            }
+            WeaponsFrame w = f.Weapons;
+            if (w != null && d.ContainsKey("ship"))
+            {
+                int ready = 0, powered = 0;
+                foreach (WeaponState ws in w.Weapons) { if (ws.ReadyToFire) ready++; if (ws.IsPowered) powered++; }
+                Dictionary<string, object> wp = new Dictionary<string, object>();
+                wp["guns"] = w.Weapons.Count; wp["ready"] = ready; wp["powered"] = powered;
+                foreach (Countermeasures c in w.Countermeasures)
+                {
+                    string t = Name(c.Type);
+                    if (t != null) wp[t] = (int)c.Amount;
+                }
+                if (w.Settings != null) wp["gimbalsLocked"] = w.Settings.GimbalsLocked;
+                d["weapons"] = wp;
+            }
+            return d;
+        }
+    }
+}

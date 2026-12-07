@@ -10,3 +10,7 @@ dev/shots/
 dev/.companion-test-*/
 dev/.edge-cdp-*/
 dev/.source-stage/
+
+# .NET build output
+companion/bin/
+companion/obj/

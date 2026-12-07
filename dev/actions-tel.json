@@ -1,0 +1,9 @@
+[
+ {"eval":"JSON.stringify({tel: document.getElementById('dot-tel').className, lit: [].map.call(document.querySelectorAll('.key.live-on'), function(e){return e.getAttribute('data-key')}).join(','), nav: document.querySelector(\"[data-key='flt.mode']\").classList.contains('alt'), wallet: document.getElementById('tkled').textContent})"},
+ {"shot":"tel-flight.png"},
+ {"tapSel":".pg[data-screen='1']"}, {"wait":300},
+ {"eval":"JSON.stringify({lights: document.querySelector(\"[data-key='sys.lights']\").classList.contains('alt'), lit: [].map.call(document.querySelectorAll('.key.live-on'), function(e){return e.getAttribute('data-key')}).join(',')})"},
+ {"shot":"tel-sys.png"},
+ {"tapSel":"[data-key='sys.lights']"}, {"wait":300},
+ {"eval":"'lights after a tap (game still says on) -> alt=' + document.querySelector(\"[data-key='sys.lights']\").classList.contains('alt')"}
+]

@@ -10,8 +10,8 @@ A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDG
 [Troubleshooting](#troubleshooting) · [Building from source](#building-from-source)
 <!-- images:end -->
 
-- **Touch control deck.** 168 keys in 15 blocks: Flight, Power, Targeting, Weapons, Shields, MFD, Systems,
-  Mining, Salvage, Ground, Danger, Suit, Loadout, Emotes and Comms. In the Extra Large slot up to four blocks are on screen
+- **Touch control deck.** 180 keys in 16 blocks: Flight, Power, Targeting, Weapons, Shields, MFD, Systems,
+  Mining, Salvage, Ground, Danger, FOIP / Tobii, Suit, Loadout, Emotes and Comms. In the Extra Large slot up to four blocks are on screen
   at once (three when they are all drawn panels, or switch to Grid to fit more), and you choose which block goes in each slot. Key presses are sent by a small tray app,
   Verse Deck Link.
 - **Live telemetry.** A status bar shows your ship, location, armistice state, quantum route, active contract
@@ -60,7 +60,8 @@ All pictures are the widget's demo mode, so the ship, location and contract are 
 
 ## Install
 
-Needs iCUE 5.52 or newer and Windows 10 or 11. There are two files, both built from this repo
+Needs iCUE 5.52 or newer, Windows 10 or 11, and for the tray app the
+[.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) (x64). There are two files, both built from this repo
 (see [Building from source](#building-from-source)):
 
 | File | What it is |
@@ -132,6 +133,7 @@ bars shrink back to plain titles and the keys get a little taller.
 | Mining | Mining mode, fire and switch laser, modules 1-3, jettison |
 | Salvage | Salvage mode, gimbal and reset, focus, left / right beam, fracture, disintegrate, beam spacing and axis; the drawn panel adds a nudge pad for each head |
 | Ground | Engine, power, lights, brake, boost, brake on idle, doors, locks, camera, exit seat |
+| FOIP / Tobii | Head tracking on / off, recenter, pause tracking, webcam, recalibrate face, view self, look ahead, push to talk, proximity talk, voice channel, chat, CommLink |
 | Suit, Loadout, Emotes, Comms | On-foot controls |
 | Navigation, Contract, Rig, Event Feed | Data instead of keys |
 
@@ -202,6 +204,29 @@ IFCS, Config, Diagnostics, Resource Net) jump straight to that view.
   is given, so the key setup leaves it alone. It needs a joystick or HOTAS button bound in game.
 - Presses only go to Star Citizen. If the game is not the focused window the tray app brings it forward
   first, and if the game is not running nothing is sent.
+
+### Live state from the game
+
+Star Citizen can stream its own state to programs on the same PC (CIG's telemetry, served on
+`127.0.0.1:2942`). Verse Deck Link reads it whenever the game runs and the header shows **TEL** in green.
+Keys then light up from what the game says, not from what was pressed last:
+
+- A green bar along the top of a key means it is on in game: Flight Ready and the power toggles, gear,
+  VTOL, decoupled, cruise, G-Safe, ESP, mining and salvage mode, doors and locks.
+- The SCM / NAV switch and the light, light amp and scan switches follow the game.
+- The ticker shows your wallet balance, with the session's trade total in brackets.
+
+The stream has to be switched on once: set the user environment variable `GRPC_CLIENT_SERVER_ENABLED` to
+`true` and restart the RSI Launcher. From Star Citizen 5.0 also add these two lines to `user.cfg` in the game
+folder (`LIVE`, `PTU`):
+
+```
+server.game.telemetry.enabled = 1
+server.game.telemetry.debug.displayinfo = 1
+```
+
+CIG is still adding to it, so some states only arrive on PTU for now (SCM / NAV, quantum, lights, doors). Keys
+the game does not report keep working as before. The tray menu shows whether telemetry is live.
 
 ### Keys the game ships without
 
@@ -295,6 +320,8 @@ state such as gear down or shields up is not logged either, so deck keys do not 
 - Verse Deck Link reads `Game.log` and `actionmaps.xml`, and sends ordinary keyboard and mouse input, the
   same way a macro keyboard does. It does not read or change game memory.
 - The only game file it ever writes is `actionmaps.xml`, and only when you run the key setup.
+- It also reads Star Citizen's own telemetry stream, which the game serves on this PC only
+  (`127.0.0.1:2942`), and sends the parts the deck shows to the widget.
 - Session recording only happens when you turn it on. It reads the screen like any screen recorder, keeps
   everything on this PC and uploads nothing.
 - It refuses connections from web pages, so a site open in your browser cannot press keys.
@@ -308,13 +335,14 @@ The source is in `widget/VerseDeck` and `companion/src`.
 cd tools; npm install; cd ..
 node dev/gen-companion-res.js
 powershell -ExecutionPolicy Bypass -File companion/build.ps1
-powershell -ExecutionPolicy Bypass -File dev/make-dist.ps1 -Version 1.2.0
+powershell -ExecutionPolicy Bypass -File dev/make-dist.ps1 -Version 1.8.0
 ```
 
 - `npm install` fetches Corsair's widget packager. It is only needed once.
 - `gen-companion-res.js` copies the deck and the log markers from the widget into the tray app, so run it
   after changing `deckdata.js` or `parser.js`.
-- The companion builds with the C# compiler that ships with Windows, so no SDK is needed.
+- The companion is a .NET 9 Windows app (`companion/VerseDeckLink.csproj`). Building it needs the .NET 9 SDK;
+  running it needs the .NET 9 Desktop Runtime. `build.ps1` publishes one `VerseDeckLink.exe` into `companion/`.
 - `make-dist.ps1` writes the widget, the tray app, this README and a source zip to `dist/`.
 - `dev/make-screenshots.ps1` retakes the pictures in `docs/images` from the widget's demo mode.
 

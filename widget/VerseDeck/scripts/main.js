@@ -20,6 +20,8 @@
     link: { state: 'off', demo: false },
     log: { state: 'idle', live: false, hint: '', source: '' },
     game: { running: false, focused: false },
+    // Star Citizen's own telemetry, relayed by Verse Deck Link: state off / connecting / live / unavailable.
+    tel: { state: 'off', data: null },
     rig: { fps: null, inGame: false, gpuTemp: null, gpuLoad: null, cpuTemp: null, cpuLoad: null }
   };
   var seen = new Set();
@@ -155,7 +157,7 @@
     onState: function (s) {
       env.link.state = s;
       if (s !== 'on' && VD.ui.dropLatches) VD.ui.dropLatches();
-      if (s !== 'on') { subscribed = false; compInfo.logFound = false; env.game.running = false; env.game.focused = false; }
+      if (s !== 'on') { subscribed = false; compInfo.logFound = false; env.game.running = false; env.game.focused = false; env.tel = { state: 'off', data: null }; }
       chooseSource();
       dirty = true;
     },
@@ -166,8 +168,10 @@
           if (msg.layout !== undefined) takeLayout(msg.layout, true);
           if (msg.game) { env.game.running = !!msg.game.running; env.game.focused = !!msg.game.focused; }
           if (msg.log) { compInfo.logFound = !!msg.log.found; compInfo.logPath = msg.log.path || ''; }
+          if (msg.tel) env.tel = { state: msg.tel.state || 'off', data: msg.tel.data || null };
           chooseSource();
           break;
+        case 'tel': env.tel = { state: msg.state || 'off', data: msg.data || null }; break;
         case 'deck': if (validDeck(msg.deck)) VD.ui.setDeck(msg.deck); break;
         case 'layout': takeLayout(msg.layout, false); break;
         case 'game': env.game.running = !!msg.running; env.game.focused = !!msg.focused; break;
@@ -379,6 +383,14 @@
     env.game.focused = true;
     env.log.state = 'watching';
     active = 'demo';
+    // Sample telemetry so the demo shows keys lit from the game's state.
+    env.tel = { state: 'live', data: {
+      me: { move: 'seated', seat: 'Pilot', role: 'pilot', uec: 625175, hp: 100, op: 'flight' },
+      ship: { cls: 'DRAK_Corsair', make: 'Drake', type: 'spaceship', landed: false, gear: 'retracted', vtol: 'retracted', mode: 'navigation', spooled: true,
+        power: { plant: true, engines: true, weapons: true, shields: true, coolers: true, life: true, sensors: true },
+        ifcs: { coupled: true, cruise: false, gsafe: true, esp: true, limiter: true, gcomp: true, prox: true },
+        lights: true, speed: 212, h2: 0.82, qfuel: 0.64, warn: {} },
+      weapons: { guns: 4, ready: 4, powered: 4, decoy: 48, noise: 5 } } };
     if (params.demo === 'standby') { env.link.state = 'off'; env.link.demo = false; env.game.running = false; env.log.hint = 'Watching ' + logPath() + '. Telemetry appears as soon as Star Citizen writes to its log.'; return; }
     function rig() {
       var t = Date.now() / 1000;

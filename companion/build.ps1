@@ -1,22 +1,14 @@
-# Builds VerseDeckLink.exe with the C# compiler that ships with Windows. No SDK needed.
-# Usage:  powershell -ExecutionPolicy Bypass -File build.ps1
+# Builds VerseDeckLink.exe (.NET 9, Windows desktop runtime) next to this script.
+# Needs the .NET 9 SDK. The exe needs the .NET 9 Desktop Runtime on the PC that runs it.
+# Usage:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Out <folder>]
+param([string]$Out)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
-if (-not (Test-Path $csc)) { throw 'csc.exe was not found. .NET Framework 4.x is required (it is part of Windows 10 and 11).' }
-
-$src = Join-Path $here 'src'
-$out = Join-Path $here 'VerseDeckLink.exe'
-$cscArgs = @(
-    '/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', "/out:$out",
-    '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
-    '/r:System.Xml.dll', '/r:System.Web.Extensions.dll',
-    "/resource:$(Join-Path $src 'res\deck.default.json'),deck.default.json",
-    "/resource:$(Join-Path $src 'res\sc-defaults.json'),sc-defaults.json",
-    "/resource:$(Join-Path $src 'res\markers.json'),markers.json",
-    (Join-Path $src 'VerseDeckLink.cs')
-)
-& $csc @cscArgs
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'dotnet was not found. Install the .NET 9 SDK.' }
+$pub = Join-Path $here 'bin\publish'
+if (Test-Path $pub) { Remove-Item -Recurse -Force $pub -Confirm:$false }
+& dotnet publish (Join-Path $here 'VerseDeckLink.csproj') -c Release -o $pub -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
-Write-Host "Built $out"
+$dest = if ($Out) { $Out } else { $here }
+Copy-Item (Join-Path $pub 'VerseDeckLink.exe') (Join-Path $dest 'VerseDeckLink.exe') -Force
+Write-Host "Built $(Join-Path $dest 'VerseDeckLink.exe')"

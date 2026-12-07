@@ -1,5 +1,5 @@
 # Packages the widget, copies the tray app and builds the source bundle into dist\.
-# Usage:  powershell -ExecutionPolicy Bypass -File dev\make-dist.ps1 -Version 1.2.0
+# Usage:  powershell -ExecutionPolicy Bypass -File dev\make-dist.ps1 -Version 1.8.0
 param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -16,7 +16,7 @@ $top = Join-Path $stage 'VerseDeck-source'
 New-Item -ItemType Directory -Force (Join-Path $top 'companion'), (Join-Path $top 'dev'), (Join-Path $top 'tools'), (Join-Path $top 'widget') | Out-Null
 Copy-Item (Join-Path $root 'widget\VerseDeck') (Join-Path $top 'widget') -Recurse
 Copy-Item (Join-Path $root 'companion\src') (Join-Path $top 'companion') -Recurse
-Copy-Item (Join-Path $root 'companion\build.ps1') (Join-Path $top 'companion')
+Copy-Item (Join-Path $root 'companion\build.ps1'), (Join-Path $root 'companion\VerseDeckLink.csproj') (Join-Path $top 'companion')
 Get-ChildItem (Join-Path $root 'dev') -File | Where-Object { $_.Extension -in '.js', '.json', '.ps1' } | Copy-Item -Destination (Join-Path $top 'dev')
 Copy-Item (Join-Path $root 'dev\fixtures') (Join-Path $top 'dev') -Recurse
 Copy-Item (Join-Path $root 'tools\package.json'), (Join-Path $root 'tools\package-lock.json') (Join-Path $top 'tools')

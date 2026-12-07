@@ -26,6 +26,8 @@
   var onLayout = function () {};
   var held = {};
   var latched = {}; // `latch` keys held down until tapped again: key id -> true
+  var telSt = {};   // key id -> true / false, from the game's telemetry (absent: the game does not say)
+  var telKey = '';
   var picks = {};           // view id -> { base, groups }: the blocks the user put in that view's slots
   var pickSlot = -1;        // the slot whose block list is open, or -1
   var pickTimer = 0;
@@ -297,7 +299,7 @@
       : (o.art ? VD.art.use(o.art) : icon(key.icon)) + '<span class="kl' + (/[^\s\/]{11,}/.test(key.label) ? ' long' : '') + '">' + esc(key.label) + '</span>' +
         (o.sub ? '<span class="ksub">' + esc(o.sub) + '</span>' : '') + (o.pips ? '<span class="kpips"><i></i><i></i><i></i><i></i></span>' : '');
     return '<button type="button" class="key' + (key.tone ? ' ' + esc(key.tone) : '') + (o.cls ? ' ' + o.cls : '') + (unbound ? ' unbound' : '') +
-      (latched[key.id] ? ' latched' : '') + '" data-key="' + esc(key.id) + '">' +
+      (latched[key.id] ? ' latched' : '') + (telSt[key.id] === true && !FLIPS[key.id] ? ' live-on' : '') + '" data-key="' + esc(key.id) + '">' +
       '<span class="kp"></span><span class="kb">' + esc(bindLabel(key)) + '</span>' +
       (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : key.mode === 'latch' ? '<span class="kh">' + (latched[key.id] ? 'HELD' : 'TAP') + '</span>' : '') + body + '</button>';
   }
@@ -942,6 +944,62 @@
     }
   }
 
+  /** Which keys the game's telemetry says are on. Only keys whose state the game reports get an entry. */
+  function telStates(t) {
+    var st = {};
+    if (!t || t.state !== 'live' || !t.data) return st;
+    var sh = t.data.ship, me = t.data.me;
+    var on = function (v) { return v === 'deployed' || v === 'deploying'; };
+    if (sh) {
+      if (sh.gear) st['flt.gear'] = on(sh.gear);
+      if (sh.vtol) st['flt.vtol'] = on(sh.vtol);
+      if (sh.ifcs) {
+        st['flt.decouple'] = !sh.ifcs.coupled; st['flt.cruise'] = !!sh.ifcs.cruise;
+        st['flt.gsafe'] = !!sh.ifcs.gsafe; st['flt.esp'] = !!sh.ifcs.esp;
+        if ('lightamp' in sh.ifcs) st['sys.lightamp'] = !!sh.ifcs.lightamp;
+      }
+      if (sh.power) {
+        st['flt.ready'] = st['pwr.all'] = st['gnd.ready'] = st['gnd.power'] = !!sh.power.plant;
+        st['pwr.wpn'] = st['gun.pwr'] = !!sh.power.weapons;
+        st['pwr.thr'] = !!sh.power.engines;
+        st['pwr.shd'] = st['shd.pwr'] = !!sh.power.shields;
+      }
+      if ('lights' in sh) st['sys.lights'] = st['gnd.lights'] = !!sh.lights;
+      if (sh.mode) st['flt.mode'] = sh.mode === 'navigation';
+      if (sh.qt && sh.qt.state) st['flt.qt'] = sh.qt.state === 'traveling' || sh.qt.state === 'aligning';
+      if (sh.locks) { st['sys.dlock'] = sh.locks === 'locked'; st['sys.dunlock'] = sh.locks === 'unlocked'; }
+      if (sh.doors) { st['sys.dopen'] = sh.doors === 'opened'; st['sys.dclose'] = sh.doors === 'closed'; }
+    }
+    if (me && me.op) { st['mine.mode'] = me.op === 'mining'; st['salv.mode'] = me.op === 'salvage'; st['sys.scan'] = me.op === 'scanning'; }
+    return st;
+  }
+
+  /** Applies a telemetry update to the keys on screen, touching only the keys whose state changed. */
+  function applyTel(t) {
+    var next = telStates(t);
+    var key = JSON.stringify(next);
+    if (key === telKey) return;
+    telKey = key;
+    var ids = {}, id;
+    for (id in telSt) ids[id] = 1;
+    for (id in next) ids[id] = 1;
+    var prev = telSt;
+    telSt = next;
+    var box = $('groups');
+    if (!box) return;
+    for (id in ids) {
+      if (prev[id] === next[id]) continue;
+      var els = keyEls(id);
+      if (FLIPS[id]) {
+        if (!(id in next)) continue;
+        segOn[id] = next[id];
+        for (var i = 0; i < els.length; i++) if (els[i].classList.contains('seg') || els[i].classList.contains('sw')) els[i].classList.toggle('alt', next[id]);
+        continue;
+      }
+      for (var j = 0; j < els.length; j++) els[j].classList.toggle('live-on', next[id] === true);
+    }
+  }
+
   function wireDeck() {
     var box = $('groups');
     box.addEventListener('pointerdown', function (e) {
@@ -1022,6 +1080,7 @@
     var box = $('groups');
     var i, list;
     if (FLIPS[id]) {
+      if (id in telSt) return; // the game reports this one: the next telemetry frame draws it
       segOn[id] = !segOn[id];
       list = box.querySelectorAll('.seg[data-key="' + id + '"], .sw[data-key="' + id + '"]');
       for (i = 0; i < list.length; i++) list[i].classList.toggle('alt', segOn[id]);
@@ -1216,7 +1275,10 @@
     text('uee', (d.getFullYear() + 930) + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()));
     text('clock', pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
 
-    var ld = $('dot-log'), kd = $('dot-link'), gd = $('dot-game');
+    var ld = $('dot-log'), kd = $('dot-link'), gd = $('dot-game'), td = $('dot-tel');
+    var tst = env.tel ? env.tel.state : 'off';
+    if (td) td.className = 'dot ' + (tst === 'live' ? 'on' : tst === 'connecting' ? 'wait' : 'off');
+    applyTel(env.tel);
     if (ld) ld.className = 'dot ' + (env.log.live ? 'on' : env.log.state === 'watching' ? 'wait' : 'off');
     if (kd) kd.className = 'dot ' + (linkOn ? 'on' : env.link.state === 'connecting' ? 'wait' : 'off');
     if (gd) gd.className = 'dot ' + (!linkOn ? 'off' : env.game.focused ? 'on' : env.game.running ? 'wait' : 'off');
@@ -1314,7 +1376,9 @@
     cls('net', 'neg', net < 0);
     text('led-in', compact(inn));
     text('led-out', compact(out));
-    text('tkled', inn || out ? 'aUEC ' + (net > 0 ? '+' : '') + compact(net) : '');
+    var wallet = env.tel && env.tel.state === 'live' && env.tel.data && env.tel.data.me ? Number(env.tel.data.me.uec) : NaN;
+    text('tkled', isFinite(wallet) ? 'aUEC ' + Math.round(wallet).toLocaleString('en-US') + (inn || out ? ' (' + (net > 0 ? '+' : '') + compact(net) + ')' : '')
+      : inn || out ? 'aUEC ' + (net > 0 ? '+' : '') + compact(net) : '');
     cls('tkled', 'pos', net > 0);
     cls('tkled', 'neg', net < 0);
     var buildTxt = ses.build ? 'SC ' + ses.build + ' ' + ses.channel + (ses.shard ? ' / ' + ses.shard : '') : 'aUEC FROM TRADE, SHOP AND TRANSFER REQUESTS';

@@ -26,20 +26,19 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Xml;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Verse Deck Link")]
 [assembly: AssemblyProduct("Verse Deck Link")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 
 namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "1.3.1";
+        public const string Version = "2.0.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -150,6 +149,7 @@ namespace VerseDeckLink
             }
             Input.Start();
             Housekeeping.Start();
+            TelemetryLink.Start();
             if (record) Recorder.Start();
 
             if (noTray)
@@ -1528,7 +1528,7 @@ namespace VerseDeckLink
 
         private Dictionary<string, object> Hello()
         {
-            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode);
+            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message());
         }
 
         private void Send(Client c, object message)
@@ -1862,97 +1862,107 @@ namespace VerseDeckLink
 
         private NotifyIcon icon;
 
-        private MenuItem status1;
+        private ToolStripMenuItem status1;
 
-        private MenuItem status2;
+        private ToolStripMenuItem status2;
 
-        private MenuItem status3;
+        private ToolStripMenuItem status3;
 
-        private MenuItem autostart;
+        private ToolStripMenuItem status4;
 
-        private MenuItem testMode;
+        private ToolStripMenuItem autostart;
 
-        private MenuItem recordItem;
+        private ToolStripMenuItem testMode;
+
+        private ToolStripMenuItem recordItem;
+
+        private static ToolStripMenuItem Item(string text, EventHandler click)
+        {
+            return new ToolStripMenuItem(text, null, click);
+        }
 
         public Tray()
         {
-            ContextMenu contextMenu = new ContextMenu();
-            MenuItem item = new MenuItem(App.Name + " " + App.Version)
+            ContextMenuStrip contextMenu = new ContextMenuStrip();
+            ToolStripMenuItem item = new ToolStripMenuItem(App.Name + " " + App.Version)
             {
                 Enabled = false
             };
-            status1 = new MenuItem("Widget: waiting");
+            status1 = new ToolStripMenuItem("Widget: waiting");
             status1.Enabled = false;
-            status2 = new MenuItem("Game: not running");
+            status2 = new ToolStripMenuItem("Game: not running");
             status2.Enabled = false;
-            status3 = new MenuItem("Log: not found");
+            status3 = new ToolStripMenuItem("Log: not found");
             status3.Enabled = false;
-            contextMenu.MenuItems.Add(item);
-            contextMenu.MenuItems.Add(status1);
-            contextMenu.MenuItems.Add(status2);
-            contextMenu.MenuItems.Add(status3);
-            contextMenu.MenuItems.Add("-");
-            contextMenu.MenuItems.Add("Edit control deck (deck.json)", (object param0, EventArgs param1) =>
+            status4 = new ToolStripMenuItem("Telemetry: off");
+            status4.Enabled = false;
+            contextMenu.Items.Add(item);
+            contextMenu.Items.Add(status1);
+            contextMenu.Items.Add(status2);
+            contextMenu.Items.Add(status3);
+            contextMenu.Items.Add(status4);
+            contextMenu.Items.Add(new ToolStripSeparator());
+            contextMenu.Items.Add(Item("Edit control deck (deck.json)", (object param0, EventArgs param1) =>
             {
                 Open("notepad.exe", "\"" + Deck.FilePath + "\"");
-            });
-            contextMenu.MenuItems.Add("Reload deck and keybinds", (object param0, EventArgs param1) =>
+            }));
+            contextMenu.Items.Add(Item("Reload deck and keybinds", (object param0, EventArgs param1) =>
             {
                 App.Binds.Reload();
                 App.Deck.Reload();
                 App.Server.BroadcastDeck();
                 Balloon((App.Deck.LastError == "") ? "Deck reloaded." : ("deck.json has an error: " + App.Deck.LastError));
-            });
-            contextMenu.MenuItems.Add("Set up missing keys in Star Citizen...", (object param0, EventArgs param1) =>
+            }));
+            contextMenu.Items.Add(Item("Set up missing keys in Star Citizen...", (object param0, EventArgs param1) =>
             {
                 SetupBinds();
-            });
-            contextMenu.MenuItems.Add("Set Star Citizen folder...", (object param0, EventArgs param1) =>
+            }));
+            contextMenu.Items.Add(Item("Set Star Citizen folder...", (object param0, EventArgs param1) =>
             {
                 PickFolder();
-            });
-            contextMenu.MenuItems.Add("Open settings folder", (object param0, EventArgs param1) =>
+            }));
+            contextMenu.Items.Add(Item("Open settings folder", (object param0, EventArgs param1) =>
             {
                 Open("explorer.exe", "\"" + App.DataDir + "\"");
-            });
-            contextMenu.MenuItems.Add("-");
-            recordItem = new MenuItem("Record session (Scroll Lock = capture burst)", (object param0, EventArgs param1) =>
+            }));
+            contextMenu.Items.Add(new ToolStripSeparator());
+            recordItem = Item("Record session (Scroll Lock = capture burst)", (object param0, EventArgs param1) =>
             {
                 ToggleRecording();
             });
-            contextMenu.MenuItems.Add(recordItem);
-            contextMenu.MenuItems.Add("Open recorded sessions", (object param0, EventArgs param1) =>
+            contextMenu.Items.Add(recordItem);
+            contextMenu.Items.Add(Item("Open recorded sessions", (object param0, EventArgs param1) =>
             {
                 Directory.CreateDirectory(Recorder.SessionsDir);
                 Open("explorer.exe", "\"" + Recorder.SessionsDir + "\"");
-            });
-            contextMenu.MenuItems.Add("-");
-            autostart = new MenuItem("Start with Windows", (object param0, EventArgs param1) =>
+            }));
+            contextMenu.Items.Add(new ToolStripSeparator());
+            autostart = Item("Start with Windows", (object param0, EventArgs param1) =>
             {
                 ToggleAutostart();
             });
-            testMode = new MenuItem("Test mode: send keys to any window", (object param0, EventArgs param1) =>
+            testMode = Item("Test mode: send keys to any window", (object param0, EventArgs param1) =>
             {
                 App.Config.TestMode = !App.Config.TestMode;
             });
-            contextMenu.MenuItems.Add(autostart);
-            contextMenu.MenuItems.Add(testMode);
-            contextMenu.MenuItems.Add("-");
-            contextMenu.MenuItems.Add("Exit", (object param0, EventArgs param1) =>
+            contextMenu.Items.Add(autostart);
+            contextMenu.Items.Add(testMode);
+            contextMenu.Items.Add(new ToolStripSeparator());
+            contextMenu.Items.Add(Item("Exit", (object param0, EventArgs param1) =>
             {
                 icon.Visible = false;
                 App.Input.ReleaseAll();
                 Recorder.Stop();
                 ExitThread();
-            });
-            contextMenu.Popup += (object param0, EventArgs param1) =>
+            }));
+            contextMenu.Opening += (object param0, System.ComponentModel.CancelEventArgs param1) =>
             {
                 RefreshMenu();
             };
             icon = new NotifyIcon();
             icon.Icon = MakeIcon();
             icon.Text = "Verse Deck Link";
-            icon.ContextMenu = contextMenu;
+            icon.ContextMenuStrip = contextMenu;
             icon.Visible = true;
             if (!File.Exists(Path.Combine(App.Config.GameFolder, "Game.log")))
             {
@@ -2011,7 +2021,7 @@ namespace VerseDeckLink
         {
             int clientCount = App.Server.ClientCount;
             status1.Text = ((clientCount > 0) ? "Widget: connected" : "Widget: waiting for connection");
-            MenuItem menuItem = status2;
+            ToolStripMenuItem menuItem = status2;
             string text;
             if (App.Game.Running)
             {
@@ -2023,6 +2033,8 @@ namespace VerseDeckLink
             }
             menuItem.Text = text;
             status3.Text = (App.Tail.Found ? ("Log: " + App.Tail.CurrentPath) : "Log: Game.log not found");
+            string ts = TelemetryLink.State;
+            status4.Text = ts == "live" ? "Telemetry: live from the game" : ts == "unavailable" ? "Telemetry: the game is not serving it" : ts == "connecting" ? "Telemetry: connecting" : "Telemetry: off (game not running)";
             testMode.Checked = App.Config.TestMode;
             recordItem.Checked = Recorder.Running;
             recordItem.Text = Recorder.Running ? ("Recording session: " + Recorder.Frames + " frames (click to stop)") : "Record session (Scroll Lock = capture burst)";
