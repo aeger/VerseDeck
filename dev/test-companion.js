@@ -136,7 +136,9 @@ function build(lines) {
     assert.strictEqual(keyOf(deck2.deck, 'emo.cheer').bind, 'lalt+np_divide', 'the emote whose key was taken gets a spare one');
     assert.strictEqual(keyOf(deck2.deck, 'mfd.self').bind, 'lalt+np_1');
     assert.strictEqual(keyOf(deck2.deck, 'shd.fwd').bind, 'ralt+np_8');
-    const dupes = deck2.deck.groups.flatMap(g => g.keys).filter(k => k.suggest).map(k => k.bind).filter((b, i, a) => !b || a.indexOf(b) !== i);
+    // Keys that name the same action (Power Screen and Resource Net) share its bind; every other action has its own combo.
+    const setUp = [...new Map(deck2.deck.groups.flatMap(g => g.keys).filter(k => k.suggest).map(k => [k.map + '|' + k.sc, k])).values()];
+    const dupes = setUp.map(k => k.bind).filter((b, i, a) => !b || a.indexOf(b) !== i);
     assert.deepStrictEqual(dupes, [], 'every set-up key has its own combo');
     execFileSync(exe, ['--setup-binds', '--data', dataDir]);
     assert.strictEqual(fs.readFileSync(maps, 'utf8'), xml, 'a second run changes nothing');
