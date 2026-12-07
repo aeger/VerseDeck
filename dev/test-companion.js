@@ -56,7 +56,7 @@ function build(lines) {
   console.log('hello: ver', hello.ver, '| deck v' + hello.deck.version, '| groups', hello.deck.groups.length, '| log', JSON.stringify(hello.log), '| game', JSON.stringify(hello.game), '| rebinds', hello.rebinds);
   assert.strictEqual(hello.log.found, true);
   const keyOf = (deck, id) => deck.groups.flatMap(g => g.keys).find(k => k.id === id);
-  assert.strictEqual(hello.deck.version, 4, 'the old deck.json is replaced by the version 4 layout');
+  assert.strictEqual(hello.deck.version, 5, 'the old deck.json is replaced by the version 5 layout');
   assert.deepStrictEqual(hello.layout, {}, 'no slot layout has been saved yet');
   assert.ok(fs.existsSync(path.join(dataDir, 'deck.v1.backup.json')), 'the old deck.json is kept as a backup');
   const gear = keyOf(hello.deck, 'flt.gear');

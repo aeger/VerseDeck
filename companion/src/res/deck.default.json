@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "views": [
     {
       "id": "flight",
@@ -1649,6 +1649,116 @@
           "mode": "tap",
           "map": "player_emotes",
           "suggest": "ralt+np_2"
+        }
+      ]
+    },
+    {
+      "id": "foip",
+      "icon": "head",
+      "kind": "foot",
+      "label": "FOIP / Tobii",
+      "note": "Head tracking and voice",
+      "keys": [
+        {
+          "id": "foip.track",
+          "label": "Head Tracking",
+          "icon": "head",
+          "sc": "headtrack_enabled",
+          "keys": "np_divide",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
+          "id": "foip.recenter",
+          "label": "Recenter",
+          "icon": "recenter",
+          "sc": "headtrack_recenter_device",
+          "keys": "np_5",
+          "mode": "tap"
+        },
+        {
+          "id": "foip.ptt",
+          "label": "Push To Talk",
+          "icon": "comm",
+          "sc": "foip_pushtotalk",
+          "keys": "np_add",
+          "mode": "hold"
+        },
+        {
+          "id": "foip.recal",
+          "label": "Recalibrate Face",
+          "icon": "webcam",
+          "sc": "foip_recalibrate",
+          "keys": "np_multiply",
+          "mode": "tap"
+        },
+        {
+          "id": "foip.camera",
+          "label": "Webcam On / Off",
+          "icon": "webcam",
+          "sc": "headtrack_camera_enabled",
+          "keys": "",
+          "mode": "tap",
+          "map": "player_input_optical_tracking",
+          "suggest": "rshift+insert"
+        },
+        {
+          "id": "foip.hold",
+          "label": "Pause Tracking",
+          "icon": "head",
+          "sc": "headtrack_hold",
+          "keys": "",
+          "mode": "hold",
+          "map": "player_input_optical_tracking",
+          "suggest": "rshift+home"
+        },
+        {
+          "id": "foip.self",
+          "label": "View Self",
+          "icon": "eye",
+          "sc": "foip_viewownplayer",
+          "keys": "np_subtract",
+          "mode": "hold"
+        },
+        {
+          "id": "foip.lookahead",
+          "label": "Look Ahead",
+          "icon": "lookahead",
+          "sc": "v_look_ahead_enable",
+          "keys": "lalt+l",
+          "mode": "tap"
+        },
+        {
+          "id": "foip.prox",
+          "label": "Proximity Talk",
+          "icon": "comm",
+          "sc": "foip_pushtotalk_proximity",
+          "keys": "lalt+np_add",
+          "mode": "hold"
+        },
+        {
+          "id": "foip.channel",
+          "label": "Cycle Channel",
+          "icon": "channel",
+          "sc": "foip_cyclechannel",
+          "keys": "np_period",
+          "mode": "tap"
+        },
+        {
+          "id": "foip.chat",
+          "label": "Chat Window",
+          "icon": "hail",
+          "sc": "toggle_chat",
+          "keys": "f12",
+          "mode": "tap"
+        },
+        {
+          "id": "foip.link",
+          "label": "CommLink",
+          "icon": "comm",
+          "sc": "toggle_contact",
+          "keys": "f11",
+          "mode": "tap"
         }
       ]
     },

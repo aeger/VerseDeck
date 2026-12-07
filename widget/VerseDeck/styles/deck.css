@@ -644,6 +644,8 @@ body {
   position: absolute; right: calc(var(--u) * 1); top: calc(var(--u) * 1.6); bottom: calc(var(--u) * 1.6); width: 40%; height: auto; min-height: 0;
   color: var(--kc); stroke: none; fill: none;
 }
+/* A hero card with a line icon instead of drawn art (FOIP / Tobii): the icon stands where the art would. */
+.key.hero > svg:not(.art) { position: absolute; right: calc(var(--u) * 3); top: 50%; transform: translateY(-50%); width: 38%; height: 70%; stroke: var(--kc); stroke-width: 1.1; opacity: 0.85; }
 .key.hero .kpips { position: absolute; left: calc(var(--u) * 2.2); bottom: calc(var(--u) * 1.6); display: flex; gap: calc(var(--u) * 0.7); }
 .key.hero .kpips i { width: calc(var(--u) * 3.2); height: calc(var(--u) * 0.7); background: var(--kc); box-shadow: 0 0 calc(var(--u) * 1) var(--kc); }
 /* a two-way switch: one key, both settings shown, the one last sent lit */

@@ -96,7 +96,12 @@
     dooropen: '<path d="M6 21V4h12v17"/><path d="M4 21h16"/><path d="M6 4l7 3v14"/>',
     doorclose: '<path d="M6 21V4h12v17"/><path d="M4 21h16"/><path d="M12 4v17"/>',
     unlocked: '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
-    nudge: '<circle cx="12" cy="12" r="2"/><path d="M12 3l-2 3h4zM12 21l-2-3h4zM3 12l3-2v4zM21 12l-3-2v4z"/>'
+    nudge: '<circle cx="12" cy="12" r="2"/><path d="M12 3l-2 3h4zM12 21l-2-3h4zM3 12l3-2v4zM21 12l-3-2v4z"/>',
+    head: '<path d="M12 3a6 6 0 0 0-6 6v2a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z"/><path d="M9 10h.01M15 10h.01M10 14h4"/><path d="M7 18l-2 3M17 18l2 3"/>',
+    webcam: '<circle cx="12" cy="10" r="6"/><circle cx="12" cy="10" r="2"/><path d="M8 20h8M12 16v4"/>',
+    recenter: '<circle cx="12" cy="12" r="3"/><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+    lookahead: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><path d="M12 9l3 3-3 3"/>',
+    channel: '<path d="M4 9h16M4 15h16"/><path d="M8 5l-2 14M16 5l2 14"/>'
   };
 
   function k(id, label, icon, sc, keys, o) {
@@ -119,7 +124,7 @@
   }
 
   var DECK = {
-    version: 4,
+    version: 5,
     // A view is one tab. `groups` are its slots: the block each one starts with (a slot can be
     // changed from the widget). `pinned` blocks are always shown and cannot be swapped out.
     views: [
@@ -320,6 +325,21 @@
         emote('point', 'Point', 'rctrl+np_7'), emote('come', 'Come', 'rctrl+np_8'),
         emote('wait', 'Wait', 'rctrl+np_9'), emote('laugh', 'Laugh', 'rctrl+np_0'),
         emote('dance', 'Dance', 'ralt+np_1'), emote('sit', 'Sit', 'ralt+np_2')
+      ] },
+      // Head tracking (Tobii or webcam) and FOIP voice. Pick it into any slot from the block list.
+      { id: 'foip', icon: 'head', kind: 'foot', label: 'FOIP / Tobii', note: 'Head tracking and voice', keys: [
+        k('foip.track', 'Head Tracking', 'head', 'headtrack_enabled', 'np_divide', { tone: 'go' }),
+        k('foip.recenter', 'Recenter', 'recenter', 'headtrack_recenter_device', 'np_5'),
+        k('foip.ptt', 'Push To Talk', 'comm', 'foip_pushtotalk', 'np_add', { mode: 'hold' }),
+        k('foip.recal', 'Recalibrate Face', 'webcam', 'foip_recalibrate', 'np_multiply'),
+        need('foip.camera', 'Webcam On / Off', 'webcam', 'headtrack_camera_enabled', 'player_input_optical_tracking', 'rshift+insert'),
+        need('foip.hold', 'Pause Tracking', 'head', 'headtrack_hold', 'player_input_optical_tracking', 'rshift+home', { mode: 'hold' }),
+        k('foip.self', 'View Self', 'eye', 'foip_viewownplayer', 'np_subtract', { mode: 'hold' }),
+        k('foip.lookahead', 'Look Ahead', 'lookahead', 'v_look_ahead_enable', 'lalt+l'),
+        k('foip.prox', 'Proximity Talk', 'comm', 'foip_pushtotalk_proximity', 'lalt+np_add', { mode: 'hold' }),
+        k('foip.channel', 'Cycle Channel', 'channel', 'foip_cyclechannel', 'np_period'),
+        k('foip.chat', 'Chat Window', 'hail', 'toggle_chat', 'f12'),
+        k('foip.link', 'CommLink', 'comm', 'toggle_contact', 'f11')
       ] },
       { id: 'com', icon: 'comm', kind: 'foot', label: 'Comms', note: '', keys: [
         k('com.accept', 'Accept', 'check', 'notification_accept', 'lbracket', { tone: 'go' }),

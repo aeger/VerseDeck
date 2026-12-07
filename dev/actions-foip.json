@@ -1,0 +1,8 @@
+[
+ {"tapSel":".vtab[data-view='foot']"}, {"wait":300},
+ {"eval":"VD.ui.setLayout({foot:{base:'suit,wpn,emo,com,feed',groups:['foip','suit','wpn','emo','com']}}); 'layout set'"}, {"wait":500},
+ {"eval":"JSON.stringify({groups: [].map.call(document.querySelectorAll('.grp .gtag'), function(e){return e.textContent}).join(','), styled: document.querySelectorAll('.grp.styled').length})"},
+ {"tapSel":"[data-key='foip.recenter']"}, {"wait":250},
+ {"eval":"'tap -> ' + document.getElementById('decklast').textContent"},
+ {"shot":"foip.png"}
+]

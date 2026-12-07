@@ -464,6 +464,13 @@
         '<div class="sk-row">' + keysOf(f, ['salv.fracture', 'salv.disint', 'salv.narrow', 'salv.wider']) + '</div></div>' +
         pad('r', 'Right head', 'salv.axis') + '</div>';
     },
+    // Head tracking and voice: the tracking switch as the big card, Recenter under it, Push To Talk as the big key.
+    foip: function (f) {
+      if (!all(f, ['foip.track', 'foip.recenter', 'foip.ptt', 'foip.recal', 'foip.camera', 'foip.hold', 'foip.self', 'foip.lookahead', 'foip.prox', 'foip.channel', 'foip.chat', 'foip.link'])) return null;
+      return panel(f, { hero: 'foip.track', sub: 'Tobii / webcam', leftLabel: 'Tracking', wide: 'foip.recenter', big: 'foip.ptt',
+        gridLabel: 'Face & camera', tall: 'foip.recal', grid: ['foip.camera', 'foip.hold', 'foip.self', 'foip.lookahead'],
+        rowLabel: 'Voice', row: ['foip.prox', 'foip.channel', 'foip.chat', 'foip.link'] });
+    },
     // A cockpit screen in its bezel: view keys round the glass, the glass shows the view sent last.
     mfd: function (f) {
       if (!all(f, MFD_VIEWS.concat(['mfd.prev', 'mfd.next', 'mfd.up', 'mfd.down', 'mfd.left', 'mfd.right', 'mfd.repair']))) return null;
