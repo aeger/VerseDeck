@@ -122,7 +122,7 @@ function build(lines) {
     const allBinds = (xml.match(/<rebind input="kb1_[a-z]+\+[a-z_0-9]+" \/>/g) || []).length;
     console.log('key setup: ' + emoteBinds + ' emote binds, ' + allBinds + ' keyboard binds in the file');
     assert.strictEqual(emoteBinds, 12, 'all 12 emotes get a key');
-    assert.strictEqual(allBinds, 2 + 38, 'the 2 existing binds plus one for each of the 38 actions without a key');
+    assert.strictEqual(allBinds, 2 + 57, 'the 2 existing binds plus one for each of the 57 actions without a key');
     for (const name of ['v_mfd_select_view_self_status_short', 'v_shield_raise_level_forward', 'v_set_missile_mode', 'v_toggle_all_doors']) {
       assert.ok(xml.includes('<action name="' + name + '">'), name + ' gets a key');
     }
@@ -133,7 +133,7 @@ function build(lines) {
     assert.strictEqual(fs.readdirSync(path.join(dataDir, 'backups')).length, 1, 'one backup');
     const deck2 = await waitFor(m => m.t === 'deck' && keyOf(m.deck, 'emo.wave').bind, 8000);
     assert.strictEqual(keyOf(deck2.deck, 'emo.wave').bind, 'rctrl+np_1');
-    assert.strictEqual(keyOf(deck2.deck, 'emo.cheer').bind, 'ralt+end', 'the emote whose key was taken gets a spare one');
+    assert.strictEqual(keyOf(deck2.deck, 'emo.cheer').bind, 'lalt+np_divide', 'the emote whose key was taken gets a spare one');
     assert.strictEqual(keyOf(deck2.deck, 'mfd.self').bind, 'lalt+np_1');
     assert.strictEqual(keyOf(deck2.deck, 'shd.fwd').bind, 'ralt+np_8');
     const dupes = deck2.deck.groups.flatMap(g => g.keys).filter(k => k.suggest).map(k => k.bind).filter((b, i, a) => !b || a.indexOf(b) !== i);
