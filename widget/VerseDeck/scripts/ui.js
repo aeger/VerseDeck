@@ -25,6 +25,7 @@
   var onKey = function () {};
   var onLayout = function () {};
   var held = {};
+  var latched = {}; // `latch` keys held down until tapped again: key id -> true
   var picks = {};           // view id -> { base, groups }: the blocks the user put in that view's slots
   var pickSlot = -1;        // the slot whose block list is open, or -1
   var pickTimer = 0;
@@ -206,7 +207,7 @@
   /** Size of one group in the current slot: columns and rows of keys, and its cost against the capacity. */
   function shape(id, m, rows) {
     var info = !!INFO[id];
-    var n = info ? 0 : deck.groups[id].keys.length;
+    var n = info ? 0 : gridKeys(deck.groups[id]).length;
     // Blocks with their own drawn layout use it in a wide slot with three rows of room, unless Grid mode is on.
     if (!info && !gridMode && STYLED[id] && !m.vertical && rows === 3) return { id: id, gc: 5, gr: 3, cost: 5, styled: true };
     if (m.vertical) {
@@ -295,9 +296,10 @@
     var body = o.inner !== undefined ? o.inner
       : (o.art ? VD.art.use(o.art) : icon(key.icon)) + '<span class="kl' + (/[^\s\/]{11,}/.test(key.label) ? ' long' : '') + '">' + esc(key.label) + '</span>' +
         (o.sub ? '<span class="ksub">' + esc(o.sub) + '</span>' : '') + (o.pips ? '<span class="kpips"><i></i><i></i><i></i><i></i></span>' : '');
-    return '<button type="button" class="key' + (key.tone ? ' ' + esc(key.tone) : '') + (o.cls ? ' ' + o.cls : '') + (unbound ? ' unbound' : '') + '" data-key="' + esc(key.id) + '">' +
+    return '<button type="button" class="key' + (key.tone ? ' ' + esc(key.tone) : '') + (o.cls ? ' ' + o.cls : '') + (unbound ? ' unbound' : '') +
+      (latched[key.id] ? ' latched' : '') + '" data-key="' + esc(key.id) + '">' +
       '<span class="kp"></span><span class="kb">' + esc(bindLabel(key)) + '</span>' +
-      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : '') + body + '</button>';
+      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : key.mode === 'latch' ? '<span class="kh">' + (latched[key.id] ? 'HELD' : 'TAP') + '</span>' : '') + body + '</button>';
   }
 
   /* ---------- styled blocks: every key block except Danger has its own drawn panel ----------
@@ -421,10 +423,10 @@
 
   var STYLED = {
     flt: function (f) {
-      if (!all(f, ['flt.ready', 'flt.mode', 'flt.qt', 'flt.gear', 'flt.atc', 'flt.autoland', 'flt.vtol', 'flt.dock', 'flt.decouple', 'flt.cruise', 'flt.brake', 'flt.exit'])) return null;
+      if (!all(f, ['flt.ready', 'flt.mode', 'flt.qt', 'flt.gear', 'flt.atc', 'flt.vtol', 'flt.dock', 'flt.exit', 'flt.decouple', 'flt.cruise', 'flt.gsafe', 'flt.esp'])) return null;
       return panel(f, { hero: 'flt.ready', art: 'ship-solid', sub: 'All systems on', leftLabel: 'Master mode', seg: 'flt.mode', segA: 'SCM', segB: 'NAV', big: 'flt.qt',
-        gridLabel: 'Landing & docking', tall: 'flt.gear', grid: ['flt.atc', 'flt.autoland', 'flt.vtol', 'flt.dock'],
-        rowLabel: 'Assists', row: ['flt.decouple', 'flt.cruise', 'flt.brake', 'flt.exit'] });
+        gridLabel: 'Landing & seat', tall: 'flt.gear', grid: ['flt.atc', 'flt.vtol', 'flt.dock', 'flt.exit'],
+        rowLabel: 'Assists', row: ['flt.decouple', 'flt.cruise', 'flt.gsafe', 'flt.esp'] });
     },
     suit: function (f) {
       if (!all(f, ['suit.mobi', 'suit.cam', 'suit.freecam', 'suit.helmet', 'suit.stow', 'suit.wipe', 'suit.torch', 'suit.thought', 'suit.map', 'suit.inv', 'suit.loot', 'suit.med'])) return null;
@@ -433,19 +435,34 @@
         rowLabel: 'Items & maps', row: ['suit.map', 'suit.inv', 'suit.loot', 'suit.med'] });
     },
     // Two tool sides, each drawn round what it works on: tap the rock to fire the laser; the beam keys are the salvage heads.
-    ind: function (f) {
-      if (!all(f, ['ind.mine', 'ind.lasertype', 'ind.laser', 'ind.gimbal', 'ind.fracture', 'ind.disint', 'ind.beaml', 'ind.beamr', 'ind.mod1', 'ind.mod2', 'ind.mod3', 'ind.jettison'])) return null;
+    // Mining: the mode and laser strip, the module rack beside the rock you fire at, jettison under it.
+    mine: function (f) {
+      if (!all(f, ['mine.mode', 'mine.lasertype', 'mine.laser', 'mine.mod1', 'mine.mod2', 'mine.mod3', 'mine.jettison'])) return null;
       var hex = '';
-      for (var i = 1; i <= 3; i++) hex += keyHtml(f('ind.mod' + i), { cls: 'hex', inner: '<span class="hn">' + i + '</span>' });
-      return '<div class="sk sk-ind"><div class="skc">' + label('Mining') +
-        '<div class="sk-strip">' + keyHtml(f('ind.mine'), { cls: 'wide' }) + keyHtml(f('ind.lasertype'), { cls: 'wide' }) + '</div>' +
+      for (var i = 1; i <= 3; i++) hex += keyHtml(f('mine.mod' + i), { cls: 'hex', inner: '<span class="hn">' + i + '</span>' });
+      return '<div class="sk sk-mn"><div class="skc">' +
+        '<div class="sk-strip">' + keyHtml(f('mine.mode'), { cls: 'wide' }) + keyHtml(f('mine.lasertype'), { cls: 'wide' }) + '</div>' +
         '<div class="sk-mine"><div class="sk-rack"><span class="sk-cap">Modules</span>' + hex + '</div>' +
-        keyHtml(f('ind.laser'), { cls: 'scene', inner: VD.art.use('mine-scene', 'sc') + '<span class="kl">' + esc(f('ind.laser').label) + '</span><span class="ksub">Tap the rock</span>' }) + '</div>' +
-        keyHtml(f('ind.jettison'), { cls: 'wide jet' }) + '</div>' +
-        '<div class="skc">' + label('Salvage') + '<div class="sk-strip one">' + keyHtml(f('ind.gimbal'), { cls: 'wide' }) + '</div>' +
+        keyHtml(f('mine.laser'), { cls: 'scene', inner: VD.art.use('mine-scene', 'sc') + '<span class="kl">' + esc(f('mine.laser').label) + '</span><span class="ksub">Tap the rock</span>' }) + '</div>' +
+        keyHtml(f('mine.jettison'), { cls: 'wide jet' }) + '</div></div>';
+    },
+    // Salvage: a nudge pad for each head either side of the hull plate with its two beams, cut and spacing keys below.
+    salv: function (f) {
+      var ids = ['salv.mode', 'salv.gimbal', 'salv.reset', 'salv.focus', 'salv.beaml', 'salv.beamr', 'salv.fracture', 'salv.disint', 'salv.wider', 'salv.narrow', 'salv.axis',
+        'salv.lup', 'salv.ldown', 'salv.lleft', 'salv.lright', 'salv.rup', 'salv.rdown', 'salv.rleft', 'salv.rright'];
+      if (!all(f, ids)) return null;
+      var hat = function (id, pos) { var k = f(id); return keyHtml(k, { cls: 'hk ' + pos, inner: icon(k.icon) }); };
+      var pad = function (side, name, extra) {
+        return '<div class="skc">' + label(name) + '<div class="sk-hat">' + hat('salv.' + side + 'up', 'u') + hat('salv.' + side + 'left', 'l') +
+          '<span class="hmid">' + icon('nudge') + '</span>' + hat('salv.' + side + 'right', 'r') + hat('salv.' + side + 'down', 'd') + '</div>' +
+          keyHtml(f(extra), { cls: 'wide' }) + '</div>';
+      };
+      return '<div class="sk sk-sv">' + pad('l', 'Left head', 'salv.focus') +
+        '<div class="skc"><div class="sk-strip three">' + keysOf(f, ['salv.mode', 'salv.gimbal', 'salv.reset'], 'wide') + '</div>' +
         '<div class="sk-plate">' + VD.art.use('salvage-scene', 'sc') +
-        keyHtml(f('ind.beaml'), { cls: 'head l' }) + keyHtml(f('ind.beamr'), { cls: 'head r' }) + '</div>' +
-        '<div class="sk-pair cut">' + keysOf(f, ['ind.fracture', 'ind.disint']) + '</div></div></div>';
+        keyHtml(f('salv.beaml'), { cls: 'head l' }) + keyHtml(f('salv.beamr'), { cls: 'head r' }) + '</div>' +
+        '<div class="sk-row">' + keysOf(f, ['salv.fracture', 'salv.disint', 'salv.narrow', 'salv.wider']) + '</div></div>' +
+        pad('r', 'Right head', 'salv.axis') + '</div>';
     },
     // A cockpit screen in its bezel: view keys round the glass, the glass shows the view sent last.
     mfd: function (f) {
@@ -468,7 +485,7 @@
     },
     // A mixing desk: a breaker for all power, then one channel strip per system (max, more, on / off).
     pwr: function (f) {
-      if (!all(f, ['pwr.all', 'pwr.thr', 'pwr.shd', 'pwr.wpn', 'pwr.wpnup', 'pwr.engup', 'pwr.shdup', 'pwr.reset', 'pwr.wpnmax', 'pwr.engmax', 'pwr.shdmax', 'pwr.ports'])) return null;
+      if (!all(f, ['pwr.all', 'pwr.thr', 'pwr.shd', 'pwr.wpn', 'pwr.wpnup', 'pwr.engup', 'pwr.shdup', 'pwr.reset', 'pwr.wpnmax', 'pwr.engmax', 'pwr.shdmax', 'pwr.screen'])) return null;
       var ch = function (name, ic, max, up, tog) {
         return '<div class="sk-ch"><div class="chh">' + icon(ic) + esc(name) + '</div><i class="rail"></i>' +
           keyHtml(f(max), { cls: 'warn', inner: '<span class="kl">Max</span>' }) +
@@ -477,7 +494,7 @@
       };
       return '<div class="sk sk-pwr"><div class="skc">' + label('Master') +
         keyHtml(f('pwr.all'), { cls: 'breaker', inner: '<span class="lever"><i>On</i></span>' + lbl(f('pwr.all')) }) +
-        keyHtml(f('pwr.reset'), { cls: 'wide' }) + keyHtml(f('pwr.ports'), { cls: 'wide' }) + '</div>' +
+        keyHtml(f('pwr.reset'), { cls: 'wide' }) + keyHtml(f('pwr.screen'), { cls: 'wide' }) + '</div>' +
         '<div class="skc">' + label('Channels') + '<div class="sk-chans">' +
         ch('Weapons', 'weapon', 'pwr.wpnmax', 'pwr.wpnup', 'pwr.wpn') + ch('Engines', 'thruster', 'pwr.engmax', 'pwr.engup', 'pwr.thr') +
         ch('Shields', 'shield', 'pwr.shdmax', 'pwr.shdup', 'pwr.shd') + '</div></div></div>';
@@ -499,11 +516,13 @@
     },
     // An overhead panel: flip switches, a ping button, the view keys and two app tiles.
     sys: function (f) {
-      if (!all(f, ['sys.mobi', 'sys.map', 'sys.lights', 'sys.scan', 'sys.ping', 'sys.lightamp', 'sys.cam', 'sys.lookback', 'sys.freelook'])) return null;
+      if (!all(f, ['sys.mobi', 'sys.map', 'sys.lights', 'sys.scan', 'sys.ping', 'sys.lightamp', 'sys.cam', 'sys.lookback', 'sys.freelook',
+        'sys.dopen', 'sys.dclose', 'sys.dlock', 'sys.dunlock'])) return null;
       var app = function (k, c) { return keyHtml(k, { cls: 'app ' + c, inner: '<span class="ic">' + icon(k.icon) + '</span>' + lbl(k) }); };
       return '<div class="sk sk-sys"><div class="sk-sws">' + flip(f('sys.lights')) + flip(f('sys.lightamp')) + flip(f('sys.scan')) + '</div>' +
         rnd(f('sys.ping'), { cls: 'ping' }) +
-        '<div class="skc">' + label('View') + '<div class="sk-trio">' + keysOf(f, ['sys.cam', 'sys.lookback', 'sys.freelook']) + '</div></div>' +
+        '<div class="sk-sysv"><div class="skc">' + label('View') + '<div class="sk-trio">' + keysOf(f, ['sys.cam', 'sys.lookback', 'sys.freelook']) + '</div></div>' +
+        '<div class="skc">' + label('Doors') + '<div class="sk-quad">' + keysOf(f, ['sys.dopen', 'sys.dclose', 'sys.dlock', 'sys.dunlock']) + '</div></div></div>' +
         '<div class="sk-apps">' + app(f('sys.mobi'), 'mobi') + app(f('sys.map'), 'map') + '</div></div>';
     },
     // Armament: a Guns / Missiles selector knob, a missile rack between Arm Fewer and Arm More, flare tubes.
@@ -574,6 +593,13 @@
     }
   };
 
+  /** The keys the plain grid shows: all but those marked `drawn` (only the drawn panel has room for them). */
+  function gridKeys(g) {
+    var out = [];
+    for (var i = 0; i < g.keys.length; i++) if (!g.keys[i].drawn) out.push(g.keys[i]);
+    return out;
+  }
+
   function styledBody(s) {
     var g = deck.groups[s.id];
     var f = function (id) { for (var i = 0; i < g.keys.length; i++) if (g.keys[i].id === id) return g.keys[i]; return null; };
@@ -595,8 +621,8 @@
         headHtml(s, INFO[s.id].label, s.id === 'feed' ? 'From Game.log' : '') + body + '</section>';
     }
     var g = deck.groups[s.id];
-    var keys = '';
-    for (var j = 0; j < g.keys.length; j++) keys += keyHtml(g.keys[j]);
+    var keys = '', gk = gridKeys(g);
+    for (var j = 0; j < gk.length; j++) keys += keyHtml(gk[j]);
     return '<section class="grp' + (s.id === 'emr' || g.tone === 'bad' ? ' danger' : '') + (s.pinned ? ' pinned' : '') + open + '"' + attrs + '>' +
       headHtml(s, g.label || g.title || g.id, g.note) + '<div class="gkeys">' + keys + '</div></section>';
   }
@@ -877,9 +903,35 @@
     } else if (key.mode === 'hold') {
       h.passthrough = true;
       onKey(key, 'down');
+    } else if (key.mode === 'latch') {
+      h.fired = true;
+      setLatched(key, !latched[key.id]);
     } else {
       h.fired = true;
       onKey(key, 'tap');
+    }
+  }
+
+  /** A `latch` key: on sends key down and leaves it held, off lets it go. */
+  function setLatched(key, on) {
+    if (on) latched[key.id] = true; else delete latched[key.id];
+    var els = keyEls(key.id);
+    for (var i = 0; i < els.length; i++) {
+      els[i].classList.toggle('latched', on);
+      var kh = els[i].querySelector('.kh');
+      if (kh) kh.textContent = on ? 'HELD' : 'TAP';
+    }
+    onKey(key, on ? 'down' : 'up');
+  }
+
+  /** Forgets every latched key without sending anything (the tray app lets go of them itself when the link drops). */
+  function dropLatches() {
+    latched = {};
+    var els = $('groups') ? $('groups').querySelectorAll('.key.latched') : [];
+    for (var i = 0; i < els.length; i++) {
+      els[i].classList.remove('latched');
+      var kh = els[i].querySelector('.kh');
+      if (kh) kh.textContent = 'TAP';
     }
   }
 
@@ -953,6 +1005,7 @@
     }
     if (ok) markSent(id);
     var key = findKey(id);
+    if (!ok && latched[id]) { delete latched[id]; for (var j = 0; j < els.length; j++) els[j].classList.remove('latched'); }
     text('decklast', (key ? key.label.toUpperCase() : '') + (ok ? ' SENT' : ' / ' + (message || 'FAILED').toUpperCase()));
     cls('decklast', 'bad', !ok);
   }
@@ -1331,6 +1384,7 @@
     render: render,
     fx: fx,
     toast: toast,
-    keyResult: keyResult
+    keyResult: keyResult,
+    dropLatches: dropLatches
   };
 })(globalThis.VD = globalThis.VD || {});

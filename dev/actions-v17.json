@@ -1,0 +1,11 @@
+[
+ {"eval":"JSON.stringify({view: document.querySelector('.vtab.on').textContent, groups: [].map.call(document.querySelectorAll('.grp .gtag'), function(e){return e.textContent}).join(',')})"},
+ {"shot":"flight.png"},
+ {"tapSel":".vtab[data-view='work']"}, {"wait":400},
+ {"eval":"JSON.stringify({view: document.querySelector('.vtab.on').textContent, groups: [].map.call(document.querySelectorAll('.grp .gtag'), function(e){return e.textContent}).join(','), styled: document.querySelectorAll('.grp.styled').length, nudge: document.querySelectorAll(\"[data-key^='salv.l']\").length})"},
+ {"shot":"work.png"},
+ {"tapSel":".vtab.vt-mode"}, {"wait":400},
+ {"eval":"JSON.stringify({grid: true, salvKeys: document.querySelectorAll(\"[data-key^='salv.']\").length, nudgeInGrid: document.querySelectorAll(\"[data-key='salv.lup']\").length})"},
+ {"shot":"work-grid.png"},
+ {"tapSel":".vtab.vt-mode"}, {"wait":300}
+]

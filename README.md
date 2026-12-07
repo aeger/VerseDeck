@@ -10,8 +10,8 @@ A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDG
 [Troubleshooting](#troubleshooting) · [Building from source](#building-from-source)
 <!-- images:end -->
 
-- **Touch control deck.** 150 keys in 14 blocks: Flight, Power, Targeting, Weapons, Shields, MFD, Systems,
-  Industry, Ground, Danger, Suit, Loadout, Emotes and Comms. In the Extra Large slot up to four blocks are on screen
+- **Touch control deck.** 168 keys in 15 blocks: Flight, Power, Targeting, Weapons, Shields, MFD, Systems,
+  Mining, Salvage, Ground, Danger, Suit, Loadout, Emotes and Comms. In the Extra Large slot up to four blocks are on screen
   at once (three when they are all drawn panels, or switch to Grid to fit more), and you choose which block goes in each slot. Key presses are sent by a small tray app,
   Verse Deck Link.
 - **Live telemetry.** A status bar shows your ship, location, armistice state, quantum route, active contract
@@ -122,14 +122,15 @@ bars shrink back to plain titles and the keys get a little taller.
 
 | Block | What is in it |
 | --- | --- |
-| Flight | Flight ready, gear, SCM / NAV, quantum, decoupled, cruise, VTOL, brake, landing, autoland, docking, exit seat |
-| Power | Power toggles, weapon / engine / shield power up and max, reset, port locks |
+| Flight | Flight ready, gear, SCM / NAV, quantum, decoupled, cruise, G-Safe, ESP, VTOL, landing, docking, exit seat |
+| Power | Power toggles, weapon / engine / shield power up and max, reset, the power screen (MFD Resource Network) |
 | Targeting | Hostile, attacker, reticle lock, unlock, friendly, all, sub-target, pin, decoy, noise, gimbals, hail |
 | Weapons | Guns and missile mode, gimbals, aim mode, staggered fire, missile count, countermeasures, weapons power |
 | Shields | Raise a shield face (top, front, bottom, left, right, back), reset, shields power, more / less / max / min |
-| MFD | Move between the cockpit screens, cycle the view on the selected screen, jump to a view, repair all |
-| Systems | mobiGlas, star map, lights, scan mode, ping, light amplification, camera, look behind, freelook |
-| Industry | Mining mode and laser, modules, jettison, salvage beams and modes |
+| MFD | Move between the cockpit screens, cycle the view on the selected screen, jump to a view, repair all (see below) |
+| Systems | mobiGlas, star map, lights, scan mode, ping, light amplification, camera, look behind, freelook, open / close / lock / unlock doors |
+| Mining | Mining mode, fire and switch laser, modules 1-3, jettison |
+| Salvage | Salvage mode, gimbal and reset, focus, left / right beam, fracture, disintegrate, beam spacing and axis; the drawn panel adds a nudge pad for each head |
 | Ground | Engine, power, lights, brake, boost, brake on idle, doors, locks, camera, exit seat |
 | Suit, Loadout, Emotes, Comms | On-foot controls |
 | Navigation, Contract, Rig, Event Feed | Data instead of keys |
@@ -150,8 +151,9 @@ drawn as a panel of its own:
   sent last.
 - **Systems** is an overhead panel with flip switches for lights, light amp and scan mode, a Ping button and
   mobiGlas / Star Map tiles.
-- **Industry** splits into mining and salvage: tap the rock to fire the mining laser, and the two beam keys
-  sit either side of a hull plate.
+- **Mining** puts the module rack beside the rock: tap the rock to fire the laser. **Salvage** has the two
+  beam keys either side of a hull plate and a nudge pad for each head (left and right). The nudge pads only
+  appear on the drawn panel, not in Grid mode.
 - **Ground** is a dashboard: a start button, Brake and Boost as pedals you hold, and the cabin keys.
 - **Emotes** is a wheel with a slice per emote. **Comms** has Accept / Decline as a call card, a big Push
   To Talk and Request Rescue under a hazard cover.
@@ -192,8 +194,12 @@ IFCS, Config, Diagnostics, Resource Net) jump straight to that view.
   reads your `actionmaps.xml` and uses your key instead. The bind is printed on each key.
 - Keys marked **HOLD** in red or amber (eject, self destruct, emergency exit, jettison) only fire after you
   hold them for about a second.
-- Space Brake, Brake, Boost, Push To Talk, Look Behind, Freelook and Free Camera stay pressed for as long as
-  your finger is down.
+- Brake, Boost, Push To Talk and the salvage nudges stay pressed for as long as your finger is down.
+- Look Behind, Freelook and Free Camera are marked **TAP**: one tap holds the key down (the key lights green and
+  says **HELD**), the next tap lets it go. The tray app lets go of them by itself after 15 minutes or when the
+  widget disconnects.
+- **Repair All** cannot work from the deck: Star Citizen does not allow a keyboard key for it and drops any it
+  is given, so the key setup leaves it alone. It needs a joystick or HOTAS button bound in game.
 - Presses only go to Star Citizen. If the game is not the focused window the tray app brings it forward
   first, and if the game is not running nothing is sent.
 

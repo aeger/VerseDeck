@@ -154,6 +154,7 @@
   var companion = VD.link.createCompanion({
     onState: function (s) {
       env.link.state = s;
+      if (s !== 'on' && VD.ui.dropLatches) VD.ui.dropLatches();
       if (s !== 'on') { subscribed = false; compInfo.logFound = false; env.game.running = false; env.game.focused = false; }
       chooseSource();
       dirty = true;

@@ -90,7 +90,13 @@
     missile: '<path d="M4 20l5-5"/><path d="M9 15l-1-4 9-8h4v4l-8 9z"/>',
     rover: '<path d="M3 15V9h9l4 3h5v3"/><circle cx="7" cy="16.5" r="2.5"/><circle cx="17" cy="16.5" r="2.5"/><path d="M9.5 16.5h5"/>',
     door: '<path d="M6 21V4h12v17"/><path d="M4 21h16"/><path d="M14.5 12v1.5"/>',
-    boost: '<path d="M5 17l5-5-5-5"/><path d="M12 17l5-5-5-5"/>'
+    boost: '<path d="M5 17l5-5-5-5"/><path d="M12 17l5-5-5-5"/>',
+    gsafe: '<path d="M17 7.5A6.5 6.5 0 1 0 18.5 13H12"/><path d="M12 3v2M12 19v2"/>',
+    esp: '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M6 6l2 2M16 16l2 2"/>',
+    dooropen: '<path d="M6 21V4h12v17"/><path d="M4 21h16"/><path d="M6 4l7 3v14"/>',
+    doorclose: '<path d="M6 21V4h12v17"/><path d="M4 21h16"/><path d="M12 4v17"/>',
+    unlocked: '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
+    nudge: '<circle cx="12" cy="12" r="2"/><path d="M12 3l-2 3h4zM12 21l-2-3h4zM3 12l3-2v4zM21 12l-3-2v4z"/>'
   };
 
   function k(id, label, icon, sc, keys, o) {
@@ -113,12 +119,12 @@
   }
 
   var DECK = {
-    version: 3,
+    version: 4,
     // A view is one tab. `groups` are its slots: the block each one starts with (a slot can be
     // changed from the widget). `pinned` blocks are always shown and cannot be swapped out.
     views: [
       { id: 'flight', label: 'Flight', short: 'FLT', context: 'ship', groups: ['flt', 'pwr', 'tgt', 'sys'], pinned: ['emr'] },
-      { id: 'work', label: 'Industry', short: 'IND', context: 'ship', groups: ['flt', 'ind', 'pwr', 'sys'], pinned: ['emr'] },
+      { id: 'work', label: 'Industry', short: 'IND', context: 'ship', groups: ['mine', 'salv', 'pwr', 'sys'], pinned: ['emr'] },
       { id: 'ground', label: 'Ground', short: 'GND', context: 'ground', groups: ['gnd', 'tgt', 'sys', 'nav'], pinned: ['emr'] },
       { id: 'foot', label: 'On Foot', short: 'FOOT', context: 'foot', groups: ['suit', 'wpn', 'emo', 'com', 'feed'] }
     ],
@@ -131,9 +137,9 @@
         k('flt.decouple', 'Decoupled', 'decouple', 'v_ifcs_vector_decoupling_toggle', 'c'),
         k('flt.cruise', 'Cruise', 'cruise', 'v_ifcs_throttle_swap_mode', 'lalt+c'),
         k('flt.vtol', 'VTOL', 'vtol', 'v_vtol_toggle', 'k'),
-        k('flt.brake', 'Space Brake', 'brake', 'v_space_brake', 'x', { mode: 'hold' }),
+        need('flt.gsafe', 'G-Safe', 'gsafe', 'v_ifcs_toggle_gforce_safety', 'spaceship_movement', 'lalt+insert'),
         k('flt.atc', 'Request Landing', 'tower', 'v_atc_request', 'lalt+n'),
-        k('flt.autoland', 'Autoland', 'autoland', 'v_autoland', 'n', { mode: 'long', holdMs: 700 }),
+        need('flt.esp', 'ESP', 'esp', 'v_ifcs_toggle_esp', 'spaceship_movement', 'lalt+home'),
         k('flt.dock', 'Dock / Cargo', 'cargo', 'v_toggle_docking_request', 'ralt+n'),
         k('flt.exit', 'Exit Seat', 'exit', 'pl_exit', 'y', { mode: 'long', holdMs: 700, tone: 'warn' })
       ] },
@@ -149,7 +155,8 @@
         k('pwr.wpnmax', 'Weapons Max', 'weapon', 'v_engineering_assignment_weapons_max', 'f5', { mode: 'long', holdMs: 600 }),
         k('pwr.engmax', 'Engines Max', 'thruster', 'v_engineering_assignment_engine_max', 'f6', { mode: 'long', holdMs: 600 }),
         k('pwr.shdmax', 'Shields Max', 'shield', 'v_engineering_assignment_shields_max', 'f7', { mode: 'long', holdMs: 600 }),
-        k('pwr.ports', 'Port Locks', 'lock', 'v_toggle_all_portlocks', 'ralt+k')
+        // The ship's power routing screen (the MFD Resource Network view), next to the power controls.
+        need('pwr.screen', 'Power Screen', 'system', 'v_mfd_select_view_resource_network_short', 'vehicle_mfd', 'rctrl+home')
       ] },
       { id: 'tgt', icon: 'target', kind: 'ship', label: 'Targeting', note: 'Combat', keys: [
         k('tgt.hostile', 'Next Hostile', 'hostile', 'v_target_cycle_hostile_fwd', '5', { tone: 'warn' }),
@@ -165,19 +172,36 @@
         k('tgt.gimbal', 'Gimbals', 'gimbal', 'v_weapon_gimbals_state_toggle', 'g'),
         k('tgt.hail', 'Hail Target', 'hail', 'v_target_hail', '9')
       ] },
-      { id: 'ind', icon: 'mining', kind: 'ship', label: 'Industry', note: 'Mining and salvage', keys: [
-        k('ind.mine', 'Mining Mode', 'mining', 'v_toggle_mining_mode', 'm', { tone: 'go' }),
-        k('ind.laser', 'Fire Laser', 'laser', 'v_toggle_mining_laser_fire', 'mouse1'),
-        k('ind.lasertype', 'Switch Laser', 'swap', 'v_toggle_mining_laser_type', 'lalt+mouse1'),
-        k('ind.jettison', 'Jettison Cargo', 'jettison', 'v_jettison_volatile_cargo', 'lalt+j', { confirm: true, tone: 'bad' }),
-        k('ind.mod1', 'Module 1', 'module', 'v_mining_use_consumable1', 'lalt+1'),
-        k('ind.mod2', 'Module 2', 'module', 'v_mining_use_consumable2', 'lalt+2'),
-        k('ind.mod3', 'Module 3', 'module', 'v_mining_use_consumable3', 'lalt+3'),
-        k('ind.gimbal', 'Salvage Gimbal', 'gimbal', 'v_salvage_toggle_gimbal_mode', 'g'),
-        k('ind.fracture', 'Fracture', 'cut', 'v_salvage_toggle_fire_fracture', 'ralt+w'),
-        k('ind.disint', 'Disintegrate', 'cut', 'v_salvage_toggle_fire_disintegrate', 'ralt+s'),
-        k('ind.beaml', 'Left Beam', 'beam', 'v_salvage_toggle_fire_left', 'ralt+a'),
-        k('ind.beamr', 'Right Beam', 'beam', 'v_salvage_toggle_fire_right', 'ralt+d')
+      { id: 'mine', icon: 'mining', kind: 'ship', label: 'Mining', note: 'Laser and modules', keys: [
+        need('mine.mode', 'Mining Mode', 'mining', 'v_set_mining_mode', 'seat_general', 'lalt+pgup', { tone: 'go' }),
+        k('mine.laser', 'Fire Laser', 'laser', 'v_toggle_mining_laser_fire', 'mouse1'),
+        k('mine.lasertype', 'Switch Laser', 'swap', 'v_toggle_mining_laser_type', 'lalt+mouse1'),
+        k('mine.jettison', 'Jettison Cargo', 'jettison', 'v_jettison_volatile_cargo', 'lalt+j', { confirm: true, tone: 'bad' }),
+        k('mine.mod1', 'Module 1', 'module', 'v_mining_use_consumable1', 'lalt+1'),
+        k('mine.mod2', 'Module 2', 'module', 'v_mining_use_consumable2', 'lalt+2'),
+        k('mine.mod3', 'Module 3', 'module', 'v_mining_use_consumable3', 'lalt+3')
+      ] },
+      // Keys marked `drawn` only appear on the drawn Salvage panel (the nudge pads); the plain grid leaves them out.
+      { id: 'salv', icon: 'cut', kind: 'ship', label: 'Salvage', note: 'Beams and heads', keys: [
+        need('salv.mode', 'Salvage Mode', 'cut', 'v_set_salvage_mode', 'seat_general', 'lalt+pgdn', { tone: 'go' }),
+        k('salv.gimbal', 'Gimbal', 'gimbal', 'v_salvage_toggle_gimbal_mode', 'g'),
+        k('salv.reset', 'Reset Gimbal', 'reset', 'v_salvage_reset_gimbal', 'lalt+g'),
+        k('salv.focus', 'Focus All', 'target', 'v_salvage_focus_all_heads', 'lalt+s'),
+        k('salv.beaml', 'Left Beam', 'beam', 'v_salvage_toggle_fire_left', 'ralt+a'),
+        k('salv.beamr', 'Right Beam', 'beam', 'v_salvage_toggle_fire_right', 'ralt+d'),
+        k('salv.fracture', 'Fracture', 'cut', 'v_salvage_toggle_fire_fracture', 'ralt+w'),
+        k('salv.disint', 'Disintegrate', 'cut', 'v_salvage_toggle_fire_disintegrate', 'ralt+s'),
+        need('salv.wider', 'Spacing +', 'right', 'v_salvage_increase_beam_spacing', 'spaceship_salvage', 'ralt+end'),
+        need('salv.narrow', 'Spacing -', 'left', 'v_salvage_decrease_beam_spacing', 'spaceship_salvage', 'rctrl+delete'),
+        k('salv.axis', 'Spacing Axis', 'swap', 'v_salvage_toggle_beam_spacing_axis', 'lalt+mouse2'),
+        need('salv.lup', 'Left Up', 'up', 'v_salvage_nudge_up__left', 'spaceship_salvage', 'rctrl+np_divide', { mode: 'hold', drawn: true }),
+        need('salv.ldown', 'Left Down', 'down', 'v_salvage_nudge_down__left', 'spaceship_salvage', 'rctrl+np_multiply', { mode: 'hold', drawn: true }),
+        need('salv.lleft', 'Left Left', 'left', 'v_salvage_nudge_left__left', 'spaceship_salvage', 'rctrl+np_subtract', { mode: 'hold', drawn: true }),
+        need('salv.lright', 'Left Right', 'right', 'v_salvage_nudge_right__left', 'spaceship_salvage', 'rctrl+np_period', { mode: 'hold', drawn: true }),
+        need('salv.rup', 'Right Up', 'up', 'v_salvage_nudge_up__right', 'spaceship_salvage', 'ralt+np_divide', { mode: 'hold', drawn: true }),
+        need('salv.rdown', 'Right Down', 'down', 'v_salvage_nudge_down__right', 'spaceship_salvage', 'ralt+np_multiply', { mode: 'hold', drawn: true }),
+        need('salv.rleft', 'Right Left', 'left', 'v_salvage_nudge_left__right', 'spaceship_salvage', 'ralt+np_subtract', { mode: 'hold', drawn: true }),
+        need('salv.rright', 'Right Right', 'right', 'v_salvage_nudge_right__right', 'spaceship_salvage', 'ralt+np_period', { mode: 'hold', drawn: true })
       ] },
       { id: 'sys', icon: 'eye', kind: 'ship', label: 'Systems', note: 'Displays and view', keys: [
         k('sys.mobi', 'mobiGlas', 'mobi', 'mobiglas', 'f1', { tone: 'go' }),
@@ -187,8 +211,13 @@
         k('sys.ping', 'Ping', 'ping', 'v_invoke_ping', 'tab', { mode: 'long', holdMs: 500 }),
         k('sys.lightamp', 'Light Amp', 'eye', 'v_light_amplification_toggle', 'ralt+l'),
         k('sys.cam', 'Camera', 'camera', 'v_view_cycle_fwd', 'f4'),
-        k('sys.lookback', 'Look Behind', 'camera', 'v_view_look_behind', 'comma', { mode: 'hold' }),
-        k('sys.freelook', 'Freelook', 'eye', 'v_view_freelook_mode', 'z', { mode: 'hold' })
+        // `latch`: the first tap holds the key down, the next tap lets it go.
+        k('sys.lookback', 'Look Behind', 'camera', 'v_view_look_behind', 'comma', { mode: 'latch' }),
+        k('sys.freelook', 'Freelook', 'eye', 'v_view_freelook_mode', 'z', { mode: 'latch' }),
+        need('sys.dopen', 'Open Doors', 'dooropen', 'v_open_all_doors', 'spaceship_general', 'lalt+np_5'),
+        need('sys.dclose', 'Close Doors', 'doorclose', 'v_close_all_doors', 'spaceship_general', 'lalt+end'),
+        need('sys.dlock', 'Lock Doors', 'lock', 'v_lock_all_doors', 'spaceship_general', 'ralt+delete', { tone: 'warn' }),
+        need('sys.dunlock', 'Unlock Doors', 'unlocked', 'v_unlock_all_doors', 'spaceship_general', 'rctrl+pgup')
       ] },
       { id: 'gun', icon: 'weapon', kind: 'ship', label: 'Weapons', note: 'Ship guns and missiles', keys: [
         need('gun.guns', 'Guns Mode', 'weapon', 'v_set_guns_mode', 'seat_general', 'rctrl+end', { tone: 'warn' }),
@@ -236,7 +265,9 @@
         need('mfd.config', 'Config', 'module', 'v_mfd_select_view_configuration_short', 'vehicle_mfd', 'ralt+np_7'),
         need('mfd.diag', 'Diagnostics', 'medical', 'v_mfd_select_view_diagnostics_short', 'vehicle_mfd', 'rctrl+insert'),
         need('mfd.power', 'Resource Net', 'system', 'v_mfd_select_view_resource_network_short', 'vehicle_mfd', 'rctrl+home'),
-        need('mfd.repair', 'Repair All', 'wrench', 'v_mfd_quick_action_repair_all', 'vehicle_mfd', 'rctrl+pgup', { tone: 'warn' })
+        // Star Citizen does not allow a keyboard bind for Repair All (its keyboard slot is empty in the
+        // game's defaults and the game drops any kb1_ rebind), so key setup leaves it alone.
+        k('mfd.repair', 'Repair All', 'wrench', 'v_mfd_quick_action_repair_all', '', { tone: 'warn', nokb: true })
       ] },
       { id: 'gnd', icon: 'rover', kind: 'ship', label: 'Ground', note: 'Wheels and tracks', keys: [
         k('gnd.ready', 'Engine On', 'power', 'v_flightready', 'ralt+r', { tone: 'go' }),
@@ -269,7 +300,7 @@
         k('suit.med', 'Consumables', 'med', 'pc_qs_consumables', '4'),
         k('suit.loot', 'Loot', 'loot', 'pc_pit_looting', 'i', { mode: 'long', holdMs: 500 }),
         k('suit.thought', 'Inner Thought', 'thought', 'pc_personal_thought', 'lalt+f'),
-        k('suit.freecam', 'Free Camera', 'eye', 'free_thirdperson_camera', 'z', { mode: 'hold' })
+        k('suit.freecam', 'Free Camera', 'eye', 'free_thirdperson_camera', 'z', { mode: 'latch' })
       ] },
       { id: 'wpn', icon: 'rifle', kind: 'foot', label: 'Loadout', note: 'Hand weapons', keys: [
         k('wpn.primary', 'Primary', 'rifle', 'select_primary_pit', '1'),

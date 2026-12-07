@@ -33,13 +33,13 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Verse Deck Link")]
 [assembly: AssemblyProduct("Verse Deck Link")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
 
 namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "1.3.0";
+        public const string Version = "1.3.1";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -690,6 +690,12 @@ namespace VerseDeckLink
                 foreach (string nav in new string[] { "insert", "home", "pgup", "end", "pgdn" })
                     pool.Add(mod + "+" + nav);
             pool.Add("rctrl+delete"); pool.Add("ralt+delete");
+            // More room once those run out: the numpad's / * - . keys, then right shift with the navigation keys.
+            foreach (string mod in new string[] { "rctrl", "ralt", "lalt" })
+                foreach (string np in new string[] { "np_divide", "np_multiply", "np_subtract", "np_period" })
+                    pool.Add(mod + "+" + np);
+            foreach (string nav in new string[] { "insert", "home", "pgup", "end", "pgdn", "delete" })
+                pool.Add("rshift+" + nav);
             foreach (DeckKey k in wanting)
             {
                 if (Keys2.Combo(k.Suggest) != null && used.Contains(Binds.Normalise(k.Suggest)))
@@ -982,14 +988,19 @@ namespace VerseDeckLink
             foreach (string id in ids) Release(id);
         }
 
-        /// <summary>Safety net: nothing stays held for more than 15 seconds.</summary>
+        /// <summary>Safety net: nothing stays held for more than 15 seconds, or 15 minutes for a latch key
+        /// (Look Behind, Freelook: held down until the next tap on the deck).</summary>
         public void ReleaseStale()
         {
             List<string> ids = new List<string>();
             lock (heldLock)
             {
                 foreach (KeyValuePair<string, DateTime> kv in heldSince)
-                    if ((DateTime.UtcNow - kv.Value).TotalSeconds > 15) ids.Add(kv.Key);
+                {
+                    DeckKey k = App.Deck.Find(kv.Key);
+                    double limit = k != null && k.Mode == "latch" ? 900 : 15;
+                    if ((DateTime.UtcNow - kv.Value).TotalSeconds > limit) ids.Add(kv.Key);
+                }
             }
             foreach (string id in ids) { App.Log("auto release " + id); Release(id); }
         }

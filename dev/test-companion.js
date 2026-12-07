@@ -56,7 +56,7 @@ function build(lines) {
   console.log('hello: ver', hello.ver, '| deck v' + hello.deck.version, '| groups', hello.deck.groups.length, '| log', JSON.stringify(hello.log), '| game', JSON.stringify(hello.game), '| rebinds', hello.rebinds);
   assert.strictEqual(hello.log.found, true);
   const keyOf = (deck, id) => deck.groups.flatMap(g => g.keys).find(k => k.id === id);
-  assert.strictEqual(hello.deck.version, 3, 'the old deck.json is replaced by the version 3 layout');
+  assert.strictEqual(hello.deck.version, 4, 'the old deck.json is replaced by the version 4 layout');
   assert.deepStrictEqual(hello.layout, {}, 'no slot layout has been saved yet');
   assert.ok(fs.existsSync(path.join(dataDir, 'deck.v1.backup.json')), 'the old deck.json is kept as a backup');
   const gear = keyOf(hello.deck, 'flt.gear');
@@ -158,9 +158,9 @@ function build(lines) {
     assert.deepStrictEqual(hello2.layout, picked, 'a widget that connects later gets the saved layout');
     ws2.close();
     console.log('slot layout saved and shared');
-    const r7 = await ask('down', 'flt.brake'); assert.strictEqual(r7.ok, true);
+    const r7 = await ask('down', 'gnd.brake'); assert.strictEqual(r7.ok, true);
     await sleep(300);
-    ws.send(JSON.stringify({ t: 'up', btn: 'flt.brake' }));
+    ws.send(JSON.stringify({ t: 'up', btn: 'gnd.brake' }));
     const r8 = await ask('down', 'com.ptt'); assert.strictEqual(r8.ok, true); // left held: must be released on disconnect
     await sleep(2500);
     console.log('key requests acknowledged (ready, rebound gear, unbound lights, unknown, long hold, emote setup, hold/release)');

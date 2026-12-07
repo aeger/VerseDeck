@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "views": [
     {
       "id": "flight",
@@ -22,8 +22,8 @@
       "short": "IND",
       "context": "ship",
       "groups": [
-        "flt",
-        "ind",
+        "mine",
+        "salv",
         "pwr",
         "sys"
       ],
@@ -129,12 +129,14 @@
           "mode": "tap"
         },
         {
-          "id": "flt.brake",
-          "label": "Space Brake",
-          "icon": "brake",
-          "sc": "v_space_brake",
-          "keys": "x",
-          "mode": "hold"
+          "id": "flt.gsafe",
+          "label": "G-Safe",
+          "icon": "gsafe",
+          "sc": "v_ifcs_toggle_gforce_safety",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_movement",
+          "suggest": "lalt+insert"
         },
         {
           "id": "flt.atc",
@@ -145,13 +147,14 @@
           "mode": "tap"
         },
         {
-          "id": "flt.autoland",
-          "label": "Autoland",
-          "icon": "autoland",
-          "sc": "v_autoland",
-          "keys": "n",
-          "mode": "long",
-          "holdMs": 700
+          "id": "flt.esp",
+          "label": "ESP",
+          "icon": "esp",
+          "sc": "v_ifcs_toggle_esp",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_movement",
+          "suggest": "lalt+home"
         },
         {
           "id": "flt.dock",
@@ -273,12 +276,14 @@
           "holdMs": 600
         },
         {
-          "id": "pwr.ports",
-          "label": "Port Locks",
-          "icon": "lock",
-          "sc": "v_toggle_all_portlocks",
-          "keys": "ralt+k",
-          "mode": "tap"
+          "id": "pwr.screen",
+          "label": "Power Screen",
+          "icon": "system",
+          "sc": "v_mfd_select_view_resource_network_short",
+          "keys": "",
+          "mode": "tap",
+          "map": "vehicle_mfd",
+          "suggest": "rctrl+home"
         }
       ]
     },
@@ -392,23 +397,25 @@
       ]
     },
     {
-      "id": "ind",
+      "id": "mine",
       "icon": "mining",
       "kind": "ship",
-      "label": "Industry",
-      "note": "Mining and salvage",
+      "label": "Mining",
+      "note": "Laser and modules",
       "keys": [
         {
-          "id": "ind.mine",
+          "id": "mine.mode",
           "label": "Mining Mode",
           "icon": "mining",
-          "sc": "v_toggle_mining_mode",
-          "keys": "m",
+          "sc": "v_set_mining_mode",
+          "keys": "",
           "mode": "tap",
-          "tone": "go"
+          "tone": "go",
+          "map": "seat_general",
+          "suggest": "lalt+pgup"
         },
         {
-          "id": "ind.laser",
+          "id": "mine.laser",
           "label": "Fire Laser",
           "icon": "laser",
           "sc": "v_toggle_mining_laser_fire",
@@ -416,7 +423,7 @@
           "mode": "tap"
         },
         {
-          "id": "ind.lasertype",
+          "id": "mine.lasertype",
           "label": "Switch Laser",
           "icon": "swap",
           "sc": "v_toggle_mining_laser_type",
@@ -424,7 +431,7 @@
           "mode": "tap"
         },
         {
-          "id": "ind.jettison",
+          "id": "mine.jettison",
           "label": "Jettison Cargo",
           "icon": "jettison",
           "sc": "v_jettison_volatile_cargo",
@@ -434,7 +441,7 @@
           "tone": "bad"
         },
         {
-          "id": "ind.mod1",
+          "id": "mine.mod1",
           "label": "Module 1",
           "icon": "module",
           "sc": "v_mining_use_consumable1",
@@ -442,7 +449,7 @@
           "mode": "tap"
         },
         {
-          "id": "ind.mod2",
+          "id": "mine.mod2",
           "label": "Module 2",
           "icon": "module",
           "sc": "v_mining_use_consumable2",
@@ -450,39 +457,59 @@
           "mode": "tap"
         },
         {
-          "id": "ind.mod3",
+          "id": "mine.mod3",
           "label": "Module 3",
           "icon": "module",
           "sc": "v_mining_use_consumable3",
           "keys": "lalt+3",
           "mode": "tap"
+        }
+      ]
+    },
+    {
+      "id": "salv",
+      "icon": "cut",
+      "kind": "ship",
+      "label": "Salvage",
+      "note": "Beams and heads",
+      "keys": [
+        {
+          "id": "salv.mode",
+          "label": "Salvage Mode",
+          "icon": "cut",
+          "sc": "v_set_salvage_mode",
+          "keys": "",
+          "mode": "tap",
+          "tone": "go",
+          "map": "seat_general",
+          "suggest": "lalt+pgdn"
         },
         {
-          "id": "ind.gimbal",
-          "label": "Salvage Gimbal",
+          "id": "salv.gimbal",
+          "label": "Gimbal",
           "icon": "gimbal",
           "sc": "v_salvage_toggle_gimbal_mode",
           "keys": "g",
           "mode": "tap"
         },
         {
-          "id": "ind.fracture",
-          "label": "Fracture",
-          "icon": "cut",
-          "sc": "v_salvage_toggle_fire_fracture",
-          "keys": "ralt+w",
+          "id": "salv.reset",
+          "label": "Reset Gimbal",
+          "icon": "reset",
+          "sc": "v_salvage_reset_gimbal",
+          "keys": "lalt+g",
           "mode": "tap"
         },
         {
-          "id": "ind.disint",
-          "label": "Disintegrate",
-          "icon": "cut",
-          "sc": "v_salvage_toggle_fire_disintegrate",
-          "keys": "ralt+s",
+          "id": "salv.focus",
+          "label": "Focus All",
+          "icon": "target",
+          "sc": "v_salvage_focus_all_heads",
+          "keys": "lalt+s",
           "mode": "tap"
         },
         {
-          "id": "ind.beaml",
+          "id": "salv.beaml",
           "label": "Left Beam",
           "icon": "beam",
           "sc": "v_salvage_toggle_fire_left",
@@ -490,12 +517,144 @@
           "mode": "tap"
         },
         {
-          "id": "ind.beamr",
+          "id": "salv.beamr",
           "label": "Right Beam",
           "icon": "beam",
           "sc": "v_salvage_toggle_fire_right",
           "keys": "ralt+d",
           "mode": "tap"
+        },
+        {
+          "id": "salv.fracture",
+          "label": "Fracture",
+          "icon": "cut",
+          "sc": "v_salvage_toggle_fire_fracture",
+          "keys": "ralt+w",
+          "mode": "tap"
+        },
+        {
+          "id": "salv.disint",
+          "label": "Disintegrate",
+          "icon": "cut",
+          "sc": "v_salvage_toggle_fire_disintegrate",
+          "keys": "ralt+s",
+          "mode": "tap"
+        },
+        {
+          "id": "salv.wider",
+          "label": "Spacing +",
+          "icon": "right",
+          "sc": "v_salvage_increase_beam_spacing",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_salvage",
+          "suggest": "ralt+end"
+        },
+        {
+          "id": "salv.narrow",
+          "label": "Spacing -",
+          "icon": "left",
+          "sc": "v_salvage_decrease_beam_spacing",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_salvage",
+          "suggest": "rctrl+delete"
+        },
+        {
+          "id": "salv.axis",
+          "label": "Spacing Axis",
+          "icon": "swap",
+          "sc": "v_salvage_toggle_beam_spacing_axis",
+          "keys": "lalt+mouse2",
+          "mode": "tap"
+        },
+        {
+          "id": "salv.lup",
+          "label": "Left Up",
+          "icon": "up",
+          "sc": "v_salvage_nudge_up__left",
+          "keys": "",
+          "mode": "hold",
+          "drawn": true,
+          "map": "spaceship_salvage",
+          "suggest": "rctrl+np_divide"
+        },
+        {
+          "id": "salv.ldown",
+          "label": "Left Down",
+          "icon": "down",
+          "sc": "v_salvage_nudge_down__left",
+          "keys": "",
+          "mode": "hold",
+          "drawn": true,
+          "map": "spaceship_salvage",
+          "suggest": "rctrl+np_multiply"
+        },
+        {
+          "id": "salv.lleft",
+          "label": "Left Left",
+          "icon": "left",
+          "sc": "v_salvage_nudge_left__left",
+          "keys": "",
+          "mode": "hold",
+          "drawn": true,
+          "map": "spaceship_salvage",
+          "suggest": "rctrl+np_subtract"
+        },
+        {
+          "id": "salv.lright",
+          "label": "Left Right",
+          "icon": "right",
+          "sc": "v_salvage_nudge_right__left",
+          "keys": "",
+          "mode": "hold",
+          "drawn": true,
+          "map": "spaceship_salvage",
+          "suggest": "rctrl+np_period"
+        },
+        {
+          "id": "salv.rup",
+          "label": "Right Up",
+          "icon": "up",
+          "sc": "v_salvage_nudge_up__right",
+          "keys": "",
+          "mode": "hold",
+          "drawn": true,
+          "map": "spaceship_salvage",
+          "suggest": "ralt+np_divide"
+        },
+        {
+          "id": "salv.rdown",
+          "label": "Right Down",
+          "icon": "down",
+          "sc": "v_salvage_nudge_down__right",
+          "keys": "",
+          "mode": "hold",
+          "drawn": true,
+          "map": "spaceship_salvage",
+          "suggest": "ralt+np_multiply"
+        },
+        {
+          "id": "salv.rleft",
+          "label": "Right Left",
+          "icon": "left",
+          "sc": "v_salvage_nudge_left__right",
+          "keys": "",
+          "mode": "hold",
+          "drawn": true,
+          "map": "spaceship_salvage",
+          "suggest": "ralt+np_subtract"
+        },
+        {
+          "id": "salv.rright",
+          "label": "Right Right",
+          "icon": "right",
+          "sc": "v_salvage_nudge_right__right",
+          "keys": "",
+          "mode": "hold",
+          "drawn": true,
+          "map": "spaceship_salvage",
+          "suggest": "ralt+np_period"
         }
       ]
     },
@@ -570,7 +729,7 @@
           "icon": "camera",
           "sc": "v_view_look_behind",
           "keys": "comma",
-          "mode": "hold"
+          "mode": "latch"
         },
         {
           "id": "sys.freelook",
@@ -578,7 +737,48 @@
           "icon": "eye",
           "sc": "v_view_freelook_mode",
           "keys": "z",
-          "mode": "hold"
+          "mode": "latch"
+        },
+        {
+          "id": "sys.dopen",
+          "label": "Open Doors",
+          "icon": "dooropen",
+          "sc": "v_open_all_doors",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_general",
+          "suggest": "lalt+np_5"
+        },
+        {
+          "id": "sys.dclose",
+          "label": "Close Doors",
+          "icon": "doorclose",
+          "sc": "v_close_all_doors",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_general",
+          "suggest": "lalt+end"
+        },
+        {
+          "id": "sys.dlock",
+          "label": "Lock Doors",
+          "icon": "lock",
+          "sc": "v_lock_all_doors",
+          "keys": "",
+          "mode": "tap",
+          "tone": "warn",
+          "map": "spaceship_general",
+          "suggest": "ralt+delete"
+        },
+        {
+          "id": "sys.dunlock",
+          "label": "Unlock Doors",
+          "icon": "unlocked",
+          "sc": "v_unlock_all_doors",
+          "keys": "",
+          "mode": "tap",
+          "map": "spaceship_general",
+          "suggest": "rctrl+pgup"
         }
       ]
     },
@@ -978,8 +1178,7 @@
           "keys": "",
           "mode": "tap",
           "tone": "warn",
-          "map": "vehicle_mfd",
-          "suggest": "rctrl+pgup"
+          "nokb": true
         }
       ]
     },
@@ -1238,7 +1437,7 @@
           "icon": "eye",
           "sc": "free_thirdperson_camera",
           "keys": "z",
-          "mode": "hold"
+          "mode": "latch"
         }
       ]
     },
