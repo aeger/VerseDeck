@@ -16,7 +16,7 @@ A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDG
   Verse Deck Link.
 - **Live telemetry.** A status bar shows your ship, location, armistice state, quantum route, active contract
   and objective, FPS and temperatures. A ticker along the bottom shows the latest events from `Game.log`.
-  A slot can also show data instead of keys (Navigation, Contract, Rig or the Event Feed), and the **Data** tab
+  A slot can also show data instead of keys (Navigation, Contract, Rig, Trade or the Event Feed), and the **Data** tab
   swaps the whole deck for the full panels.
 
 <!-- images:start -->
@@ -136,6 +136,7 @@ bars shrink back to plain titles and the keys get a little taller.
 | FOIP / Tobii | Head tracking on / off, recenter, pause tracking, webcam, recalibrate face, view self, look ahead, push to talk, proximity talk, voice channel, chat, CommLink |
 | Suit, Loadout, Emotes, Comms | On-foot controls |
 | Navigation, Contract, Rig, Event Feed | Data instead of keys |
+| Trade | The three best cargo runs from where you are, or where to sell what is in your hold (see below) |
 
 **Drawn blocks:** in a wide slot (Large or Extra Large, mounted flat), every key block except Danger is
 drawn as a panel of its own:
@@ -250,6 +251,25 @@ keys to your `actionmaps.xml`. It shows the full list before it changes anything
 You can also bind any of these yourself in the game's keybinding screen; the deck picks up whatever you
 choose.
 
+### Trade
+
+Pick **Trade** into any slot. Verse Deck Link works it out from three things:
+
+- **Prices** from [UEX](https://uexcorp.space), the community price site (no account needed). Prices refresh
+  every 30 minutes while the game runs and are kept on disk, so the block still works offline with the last copy.
+- **Where you are**, from `Game.log`: the station or town you open an inventory at, or the start point of a
+  plotted route. Until one of those happens the block asks where you are.
+- **Your wallet and ship** from the game's telemetry. The deck remembers the last ship with a cargo hold, since
+  you trade on foot at the terminal.
+
+With an empty hold it shows the three best runs from here (one per commodity): profit, how many SCU (the
+smallest of your hold, the terminal's stock and what you can afford), buy and sell price and distance. After a
+commodity purchase it switches to the hold: what you bought and paid, and the three best places to sell it.
+Selling takes it off again. A red or yellow tag shows a price UEX hasn't seen updated for days.
+
+The game logs a purchase without the commodity's name, so the deck matches the price you paid against the
+terminal's UEX prices. If cargo is lost (destroyed ship, a bug), tap **Clear hold** twice.
+
 ### Stick guard
 
 Star Citizen numbers joysticks js1, js2 ... in the order Windows lists them, and that order can change when
@@ -348,6 +368,8 @@ state such as gear down or shields up is not logged either, so deck keys do not 
 - The only game file it ever writes is `actionmaps.xml`: when you run the key setup, and when the stick guard
   fixes joystick binds after the game exits (it can be turned off). Each time it saves a backup first.
 - It can press buttons on a vJoy virtual joystick, for the few actions the game won't bind to a key.
+- For the Trade block it downloads public price, terminal and vehicle lists from UEX (api.uexcorp.space). It
+  sends nothing about you: no name, location or wallet.
 - It also reads Star Citizen's own telemetry stream, which the game serves on this PC only
   (`127.0.0.1:2942`), and sends the parts the deck shows to the widget.
 - Session recording only happens when you turn it on. It reads the screen like any screen recorder, keeps

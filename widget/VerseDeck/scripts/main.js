@@ -22,6 +22,8 @@
     game: { running: false, focused: false },
     // Star Citizen's own telemetry, relayed by Verse Deck Link: state off / connecting / live / unavailable.
     tel: { state: 'off', data: null },
+    // Trade runs and the hold, worked out by Verse Deck Link from UEX prices and Game.log.
+    trade: null,
     rig: { fps: null, inGame: false, gpuTemp: null, gpuLoad: null, cpuTemp: null, cpuLoad: null }
   };
   var seen = new Set();
@@ -169,9 +171,11 @@
           if (msg.game) { env.game.running = !!msg.game.running; env.game.focused = !!msg.game.focused; }
           if (msg.log) { compInfo.logFound = !!msg.log.found; compInfo.logPath = msg.log.path || ''; }
           if (msg.tel) env.tel = { state: msg.tel.state || 'off', data: msg.tel.data || null };
+          if (msg.trade) env.trade = msg.trade;
           chooseSource();
           break;
         case 'tel': env.tel = { state: msg.state || 'off', data: msg.data || null }; break;
+        case 'trade': env.trade = msg; break;
         case 'deck': if (validDeck(msg.deck)) VD.ui.setDeck(msg.deck); break;
         case 'layout': takeLayout(msg.layout, false); break;
         case 'game': env.game.running = !!msg.running; env.game.focused = !!msg.focused; break;
@@ -393,6 +397,10 @@
         ifcs: { coupled: true, cruise: false, gsafe: true, esp: true, limiter: true, gcomp: true, prox: true },
         lights: true, speed: 212, h2: 0.82, qfuel: 0.64, warn: {} },
       weapons: { guns: 4, ready: 4, powered: 4, decoy: 48, noise: 5 } } };
+    env.trade = { t: 'trade', state: 'buy', loc: 'Everus Harbor', ship: 'Drake Corsair', scu: 72, uec: 625175, pricesAge: 12, routes: [
+      { c: 'Medical Supplies', to: 'HUR-L2 Faithful Dream Station', gm: 4, scu: 72, buy: 3607, sell: 5800, profit: 157896 },
+      { c: 'Astatine', to: 'ARC-L2 Lively Pathway Station', gm: 58, scu: 72, buy: 2881, sell: 3900, profit: 73368, age: 50 },
+      { c: 'Scrap', to: 'Rappel', gm: 38, scu: 72, buy: 2749, sell: 3700, profit: 68472, age: 200 }] };
     if (params.demo === 'standby') { env.link.state = 'off'; env.link.demo = false; env.game.running = false; env.log.hint = 'Watching ' + logPath() + '. Telemetry appears as soon as Star Citizen writes to its log.'; return; }
     function rig() {
       var t = Date.now() / 1000;
@@ -468,7 +476,7 @@
   function boot() {
     if (booted) return;
     booted = true;
-    VD.ui.init({ onKey: onKey, onLayout: onLayout });
+    VD.ui.init({ onKey: onKey, onLayout: onLayout, onTrade: function (m) { if (!env.link.demo && companion.state === 'on') companion.send({ t: 'trade', op: m.op }); } });
     VD.ui.setDeck(VD.defaultDeck);
     if (!params.demo) VD.ui.setLayout(loadLayout());
     if (params.still) document.getElementById('app').classList.add('still');
@@ -489,6 +497,8 @@
     onFpsPlugin: onFpsPlugin,
     onSensorPlugin: onSensorPlugin,
     /** Test hook: feed a telemetry message ({ state, data }) as the tray app would. */
-    setTel: function (t) { env.tel = { state: (t && t.state) || 'off', data: (t && t.data) || null }; dirty = true; }
+    setTel: function (t) { env.tel = { state: (t && t.state) || 'off', data: (t && t.data) || null }; dirty = true; },
+    /** Test hook: feed a trade message as the tray app would. */
+    setTrade: function (t) { env.trade = t; dirty = true; }
   };
 })(globalThis.VD = globalThis.VD || {});

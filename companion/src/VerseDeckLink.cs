@@ -34,13 +34,13 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Verse Deck Link")]
 [assembly: AssemblyProduct("Verse Deck Link")]
-[assembly: AssemblyVersion("2.1.3.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
 
 namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.1.3";
+        public const string Version = "2.2.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -94,6 +94,9 @@ namespace VerseDeckLink
             bool record = false;
             string sticks = null;
             string data = null;
+            string tradeLog = null, tradeShip = null;
+            long tradeUec = -1;
+            bool tradeCheck = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--no-tray") noTray = true;
@@ -104,6 +107,9 @@ namespace VerseDeckLink
                 else if (args[i] == "--check-sticks") sticks = "check";
                 else if (args[i] == "--fix-sticks") sticks = "fix";
                 else if (args[i] == "--data" && i + 1 < args.Length) data = args[++i];
+                else if (args[i] == "--trade-check") { tradeCheck = true; if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) tradeLog = args[++i]; }
+                else if (args[i] == "--ship" && i + 1 < args.Length) tradeShip = args[++i];
+                else if (args[i] == "--uec" && i + 1 < args.Length) long.TryParse(args[++i], out tradeUec);
             }
             DataDir = data ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VerseDeckLink");
             Directory.CreateDirectory(DataDir);
@@ -122,6 +128,14 @@ namespace VerseDeckLink
                 Log("key setup: " + report.Replace("\n", " | "));
                 Console.WriteLine(report);
                 return BindSetup.LastOk ? 0 : 3;
+            }
+
+            if (tradeCheck)
+            {
+                // One-shot: run a Game.log through the trade reader and print what the Trade block would show.
+                Config = Config.Load();
+                Console.WriteLine(Trade.Check(tradeLog, tradeShip, tradeUec));
+                return 0;
             }
 
             if (sticks != null)
@@ -179,6 +193,7 @@ namespace VerseDeckLink
             Input.Start();
             Housekeeping.Start();
             TelemetryLink.Start();
+            Trade.Start();
             ThreadPool.QueueUserWorkItem(_ => { try { Sticks.StartupCheck(); } catch (Exception e) { Log("sticks: " + e.Message); } });
             if (record) Recorder.Start();
 
@@ -1284,6 +1299,7 @@ namespace VerseDeckLink
             }
             if (list.Count > 0)
             {
+                try { Trade.OnLines(list); } catch (Exception ex) { App.Log("trade: " + ex.Message); }
                 lock (keptLock)
                 {
                     kept.AddRange(list);
@@ -1581,6 +1597,9 @@ namespace VerseDeckLink
                 });
                 break;
             }
+            case "trade":
+                Trade.Command(dictionary);
+                break;
             case "layout":
                 // A widget changed what its slots show: keep it and tell every widget.
                 if (dictionary.ContainsKey("layout") && App.Layout.Set(dictionary["layout"]))
@@ -1608,7 +1627,7 @@ namespace VerseDeckLink
 
         private Dictionary<string, object> Hello()
         {
-            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message());
+            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message(), "trade", Trade.Message());
         }
 
         private void Send(Client c, object message)

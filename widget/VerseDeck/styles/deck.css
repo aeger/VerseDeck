@@ -336,6 +336,25 @@ body {
 .ib-fps { flex: 0 0 auto; display: flex; align-items: baseline; gap: calc(var(--u) * 1.2); font-size: var(--fs-big); font-weight: 700; line-height: 0.95; font-stretch: 75%; }
 .ib-fps small { font-size: var(--fs-label); font-weight: 500; letter-spacing: 0.2em; color: var(--dim); }
 .ib-fps.warn span { color: var(--warn); } .ib-fps.bad span { color: var(--bad); }
+/* Trade block */
+.tr-list { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.8); overflow: hidden; }
+.tr-row { flex: 0 0 auto; display: flex; align-items: center; gap: calc(var(--u) * 1.2); min-width: 0; padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2);
+  background: rgba(255, 255, 255, 0.04); border-left: calc(var(--u) * 0.45) solid var(--accent); }
+.tr-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.tr-main b { font-size: var(--fs-mid); font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-main span, .tr-num span { font-size: var(--fs-bind); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: 0.06em; }
+.tr-num { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; }
+.tr-num b { font-size: var(--fs-mid); font-weight: 700; line-height: 1.1; }
+.tr-num b.good { color: var(--good); } .tr-num b.bad { color: var(--bad); }
+.tr-age { font-style: normal; margin-left: 0.5em; color: var(--warn); } .tr-age.old { color: var(--bad); }
+.tr-hold { flex: 0 0 auto; display: flex; align-items: baseline; gap: calc(var(--u) * 1.2); min-width: 0; }
+.tr-hold b { font-size: var(--fs-mid); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-hold .mono { margin-left: auto; color: var(--dim); font-size: var(--fs-bind); white-space: nowrap; }
+.tr-foot { flex: 0 0 auto; font-size: var(--fs-bind); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dimmer); white-space: nowrap; }
+.tr-bar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 1); }
+.tr-clear { font: inherit; font-size: var(--fs-bind); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--dimmer); padding: calc(var(--u) * 0.7) calc(var(--u) * 1.4); cursor: pointer; }
+.tr-clear.arm { color: var(--bg); background: var(--bad); border-color: var(--bad); }
 .ib-meters { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.2) calc(var(--u) * 1.6); }
 
 /* ---------- feed (ticker, feed group and the OPS panel) ---------- */

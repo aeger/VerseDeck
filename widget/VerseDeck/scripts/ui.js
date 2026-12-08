@@ -23,6 +23,7 @@
   var topFeedKey = '';
   var toastTimer = 0;
   var onKey = function () {};
+  var onTrade = function () {};
   var onLayout = function () {};
   var held = {};
   var latched = {}; // `latch` keys held down until tapped again: key id -> true
@@ -38,10 +39,12 @@
     feed: { label: 'Event Feed', icon: 'contract' },
     nav: { label: 'Navigation', icon: 'nav' },
     ops: { label: 'Contract', icon: 'objective' },
-    rig: { label: 'Rig', icon: 'system' }
+    rig: { label: 'Rig', icon: 'system' },
+    trade: { label: 'Trade', icon: 'trade' }
   };
-  var INFO_IDS = ['feed', 'nav', 'ops', 'rig'];
-  var infoHtml = { feed: '', nav: '', ops: '', rig: '' };
+  var INFO_IDS = ['feed', 'nav', 'ops', 'rig', 'trade'];
+  var infoHtml = { feed: '', nav: '', ops: '', rig: '', trade: '' };
+  var tradeArm = 0;       // when Clear hold was tapped once (a second tap within 4 s clears)
   var CHEVRON = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
   // Vehicles that drive (or hover) rather than fly, for the Ground view.
   var GROUND = /\b(ursa|cyclone|nova|ballista|centurion|spartan|storm|lynx|roc|mule|stv|ptv|g12[ar]?|ranger|nox|dragonfly|pulse|x1|hoverquad)\b/i;
@@ -845,7 +848,7 @@
     for (var i = 0; i < scr.length; i++) out += groupHtml(scr[i]);
     held = {};
     cache.gfeed = infoHtml.feed;
-    cache['g-nav'] = infoHtml.nav; cache['g-ops'] = infoHtml.ops; cache['g-rig'] = infoHtml.rig;
+    cache['g-nav'] = infoHtml.nav; cache['g-ops'] = infoHtml.ops; cache['g-rig'] = infoHtml.rig; cache['g-trade'] = infoHtml.trade;
     html('groups', out);
     placePicker();
   }
@@ -1028,6 +1031,13 @@
       }
       // With a block list open, a touch anywhere else only closes it. No key is pressed.
       if (pickSlot >= 0) { e.preventDefault(); closePicker(); return; }
+      var tb = e.target.closest ? e.target.closest('[data-trade]') : null;
+      if (tb) {
+        e.preventDefault();
+        if (Date.now() - tradeArm < 4000) { tradeArm = 0; onTrade({ op: tb.getAttribute('data-trade') }); tb.textContent = 'Clearing...'; }
+        else { tradeArm = Date.now(); tb.classList.add('arm'); tb.textContent = 'Tap again to clear'; }
+        return;
+      }
       var el = e.target.closest ? e.target.closest('[data-key]') : null;
       if (!el) return;
       e.preventDefault();
@@ -1235,6 +1245,48 @@
       for (var i = 0; i < list.length; i++) drawSeg(list[i], 0);
     }
     camCtx = ctx;
+  }
+
+  /** Hours since UEX last saw a price, as a short tag; nothing when it is under a day old. */
+  function ageTag(h) { return typeof h === 'number' && h >= 24 ? '<i class="tr-age' + (h >= 24 * 7 ? ' old' : '') + '">' + Math.round(h / 24) + 'd</i>' : ''; }
+  function gmTag(gm) { return typeof gm === 'number' ? SEP + gm + ' Gm' : ''; }
+
+  /** The Trade block: the best runs from here, or where to sell what is in the hold. Data from Verse Deck Link (UEX + Game.log). */
+  function tradeHtml(t, now) {
+    if (!t) return '<div class="ib-k">TRADE</div><div class="ib-hero idle">No data</div><div class="ib-sub">Needs Verse Deck Link 2.2 or later</div>';
+    var head = '<div class="ib-k">' + (t.loc ? esc(t.loc) : 'TRADE') + '</div>';
+    var fleet = (t.ship ? esc(t.ship) + (t.scu ? ' ' + t.scu + ' SCU' : '') : '') + (typeof t.uec === 'number' ? (t.ship ? SEP : '') + 'aUEC ' + compact(t.uec) : '');
+    var foot = '<div class="tr-foot">UEX prices' + (typeof t.pricesAge === 'number' ? ' ' + (t.pricesAge < 2 ? 'just updated' : t.pricesAge + ' min old') : '') + '</div>';
+    var i, out = '';
+    if (t.state === 'buy') {
+      var r = t.routes || [];
+      out = head + '<div class="ib-sub">' + (fleet || 'Best runs from here') + '</div><div class="tr-list">';
+      for (i = 0; i < r.length; i++) {
+        out += '<div class="tr-row"><div class="tr-main"><b>' + esc(r[i].c) + '</b><span>' + esc(r[i].to) + gmTag(r[i].gm) + '</span></div>' +
+          '<div class="tr-num"><b class="mono good">+' + compact(r[i].profit) + '</b><span class="mono">' + r[i].scu + ' SCU' + SEP + compact(r[i].buy) + '&rarr;' + compact(r[i].sell) + ageTag(r[i].age) + '</span></div></div>';
+      }
+      if (!r.length) out += '<div class="ib-sub">No profitable run from here in the UEX data</div>';
+      return out + '</div>' + foot;
+    }
+    if (t.state === 'sell') {
+      var h = t.hold || [];
+      out = head + '<div class="tr-list">';
+      for (i = 0; i < h.length && i < 2; i++) {
+        out += '<div class="tr-hold"><span class="ib-k">IN HOLD</span><b>' + h[i].scu + ' SCU ' + esc(h[i].c) + '</b><span class="mono">paid ' + compact(h[i].paid) + '</span></div>';
+        var b = h[i].best || [];
+        for (var j = 0; j < b.length; j++) {
+          var p = b[j].profit;
+          out += '<div class="tr-row"><div class="tr-main"><b>' + esc(b[j].to) + '</b><span>' + esc(b[j].toSub || '') + gmTag(b[j].gm) + '</span></div>' +
+            '<div class="tr-num"><b class="mono ' + (p >= 0 ? 'good' : 'bad') + '">' + (p >= 0 ? '+' : '') + compact(p) + '</b><span class="mono">' + compact(b[j].price) + '/SCU' + ageTag(b[j].age) + '</span></div></div>';
+        }
+        if (!b.length) out += '<div class="ib-sub">No UEX sell price for this</div>';
+      }
+      var armed = now - tradeArm < 4000;
+      return out + '</div><div class="tr-bar">' + foot + '<button type="button" class="tr-clear' + (armed ? ' arm' : '') + '" data-trade="clear">' +
+        (armed ? 'Tap again to clear' : 'Clear hold') + '</button></div>';
+    }
+    return head + '<div class="ib-hero idle">' + (t.state === 'nodata' || t.state === 'loading' ? 'Loading prices' : t.state === 'noship' ? 'No cargo ship' : 'Where are you?') + '</div>' +
+      '<div class="ib-sub">' + esc(t.note || '') + '</div>' + (fleet ? '<div class="ib-sub">' + fleet + '</div>' : '') + foot;
   }
 
   function render(S, env) {
@@ -1489,9 +1541,11 @@
       gauge('CPU TEMP', r.cpuTemp, unit, 30, 100, 92) + gauge('CPU LOAD', r.cpuLoad, '%', 0, 100, null) + '</div>' +
       '<div class="ib-stats">' + stat('SESSION', has ? dur(sessMs) : '--:--') + stat('CLOCK', pad2(d.getHours()) + ':' + pad2(d.getMinutes())) + '</div>' +
       '<div class="ib-sub">' + esc(ses.build ? buildTxt : (env.game.running || env.rig.inGame ? 'Star Citizen' : 'Game not running')) + '</div>';
+    infoHtml.trade = tradeHtml(env.trade, now);
     html('g-nav', infoHtml.nav);
     html('g-ops', infoHtml.ops);
     html('g-rig', infoHtml.rig);
+    html('g-trade', infoHtml.trade);
 
     // ----- ticker status
     text('deckstatus', env.link.demo ? 'DEMO' : !linkOn ? (env.link.state === 'connecting' ? 'LINKING' : 'LINK OFFLINE / START VERSE DECK LINK') :
@@ -1508,6 +1562,7 @@
     init: function (handlers) {
       onKey = handlers.onKey || onKey;
       onLayout = handlers.onLayout || onLayout;
+      onTrade = handlers.onTrade || onTrade;
       if (VD.art) VD.art.install();
       wireDeck();
     },
