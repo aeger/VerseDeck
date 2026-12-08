@@ -161,9 +161,10 @@ drawn as a panel of its own:
   To Talk and Request Rescue under a hazard cover.
 
 What these panels light up is only what the deck last sent, because the game log does not report it: the
-shield face, weapon slot, MFD view, weapon mode and emote sent last stay lit, and the SCM / NAV and 1st / 3rd
-switches and the Systems flip switches change over each time you send them. They drift if you use the
-keyboard. The missile rack is a drawing, not a live count. In smaller slots these blocks use the plain key grid.
+shield face, weapon slot, MFD view, weapon mode and emote sent last stay lit, and the SCM / NAV switch and
+the Systems flip switches change over each time you send them. The on-foot view switch steps 1st -> 3rd ->
+Far -> 1st like the game's F4, and goes back to 1st when you leave a seat, respawn or start the game. They
+drift if you use the keyboard. The missile rack is a drawing, not a live count. In smaller slots these blocks use the plain key grid.
 
 **Drawn / Grid switch:** the small blade after the Data tab switches every block to the plain key grid and
 back. The grid fits more blocks on one screen (the whole Flight tab, for one), and the drawn panels are

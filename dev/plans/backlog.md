@@ -1,6 +1,6 @@
 # Backlog: for the next update
 
-## On-foot camera switch out of sync (Jeff, 2026-12-06)
+## On-foot camera switch out of sync (Jeff, 2026-12-06): done in widget 1.9.1 (2026-12-07)
 
 The Suit block's view switch (`suit.cam`, action `thirdperson`, F4) is drawn as a two-way 1st / 3rd switch
 and flips on every send (`FLIPS` in `ui.js`). On foot the game actually steps through three views:

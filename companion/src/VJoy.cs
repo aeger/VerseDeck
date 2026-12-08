@@ -115,10 +115,12 @@ namespace VerseDeckLink
 
         public static void Set(int button, bool down)
         {
-            App.Log((App.DryRun ? "[dry] " : "") + (down ? "down " : "up   ") + "vjoy button " + button);
-            if (App.DryRun) return;
-            if (!Ready()) return;
-            lock (gate) { if (device != 0) SetBtn(down, device, (byte)button); }
+            string what = (down ? "down " : "up   ") + "vjoy button " + button;
+            if (App.DryRun) { App.Log("[dry] " + what); return; }
+            if (!Ready()) { App.Log(what + " not sent: no vJoy device"); return; }
+            bool sent;
+            lock (gate) { sent = device != 0 && SetBtn(down, device, (byte)button); }
+            App.Log(what + (sent ? "" : " FAILED (vJoy refused it)"));
         }
 
         public static void Release()

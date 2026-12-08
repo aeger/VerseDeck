@@ -655,8 +655,7 @@ body {
 .skc > .key.seg, .skc > .key.wide { flex: 0 0 auto; height: calc(var(--u) * 8); }
 .key.seg { flex-direction: row; align-items: stretch; gap: 0; padding: 0; }
 .key.seg .so { flex: 1 1 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-mid); font-weight: 700; letter-spacing: 0.16em; color: var(--dim); }
-.key.seg .so:nth-last-child(2), .key.seg.alt .so:last-child { background: var(--kc); color: var(--bg); }
-.key.seg.alt .so:nth-last-child(2) { background: none; color: var(--dim); }
+.key.seg .so.on { background: var(--kc); color: var(--bg); }
 .key.seg .kb { left: auto; right: calc(var(--u) * 2.2); z-index: 1; }
 .key.seg.alt .kb { color: var(--bg); }
 .key.wide { flex-direction: row; gap: calc(var(--u) * 1.4); padding-top: calc(var(--u) * 2.2); }

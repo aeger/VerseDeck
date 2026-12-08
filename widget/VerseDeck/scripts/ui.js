@@ -308,20 +308,30 @@
    * Each builder gets `f(id)` (a key of the block, or null) and returns the block's body, or null
    * when a key it needs is missing (an edited deck.json), so the block falls back to the key grid.
    * Every control is still an element with data-key, so touch and key results work as for the grid. */
-  var segOn = {};   // two-way switches (SCM / NAV, 1st / 3rd): true after an odd number of sends
+  var segOn = {};   // two-way switches (SCM / NAV): true after an odd number of sends; cycle switches: the step they are on
   var lastPick = {}; // block id -> the shield face, weapon slot, MFD view, weapon mode or emote sent last, drawn lit
 
   function all(f, ids) { for (var i = 0; i < ids.length; i++) if (!f(ids[i])) return false; return true; }
   function label(t) { return '<div class="skg">' + esc(t) + '</div>'; }
   function keysOf(f, ids, cls) { var out = ''; for (var i = 0; i < ids.length; i++) out += keyHtml(f(ids[i]), cls ? { cls: cls } : null); return out; }
   function hero(key, art, sub) { return keyHtml(key, { cls: 'hero', art: art, sub: sub, pips: true }); }
-  function seg(key, a, b) {
-    return keyHtml(key, { cls: 'seg' + (segOn[key.id] ? ' alt' : ''), inner: '<span class="so">' + esc(a) + '</span><span class="so">' + esc(b) + '</span>' });
+  /** A switch with one lit segment per position: two for a flip (SCM / NAV), three for a cycle (1st / 3rd / far). */
+  function seg(key, names) {
+    var pos = segPos(key.id), inner = '';
+    for (var i = 0; i < names.length; i++) inner += '<span class="so' + (i === pos ? ' on' : '') + '">' + esc(names[i]) + '</span>';
+    return keyHtml(key, { cls: 'seg' + (pos === names.length - 1 ? ' alt' : ''), inner: inner });
+  }
+  function segPos(id) { return CYCLES[id] ? (segOn[id] || 0) : (segOn[id] ? 1 : 0); }
+  /** Redraw a switch's lit segment after a send or a telemetry change. */
+  function drawSeg(el, pos) {
+    var so = el.querySelectorAll('.so');
+    for (var i = 0; i < so.length; i++) so[i].classList.toggle('on', i === pos);
+    el.classList.toggle('alt', pos === so.length - 1);
   }
   /** The two-column panel: a big card, a switch and one large key on the left, two labelled groups on the right. */
   function panel(f, o) {
     return '<div class="sk sk-two"><div class="skc">' + hero(f(o.hero), o.art, o.sub) + label(o.leftLabel) +
-      (o.seg ? seg(f(o.seg), o.segA, o.segB) : keyHtml(f(o.wide), { cls: 'wide' })) +
+      (o.seg ? seg(f(o.seg), o.segs) : keyHtml(f(o.wide), { cls: 'wide' })) +
       (o.big2 ? '<div class="sk-bigs">' + keyHtml(f(o.big), { cls: 'big' }) + keyHtml(f(o.big2), { cls: 'big' }) + '</div>' : keyHtml(f(o.big), { cls: 'big' })) + '</div>' +
       '<div class="skc">' + label(o.gridLabel) + '<div class="sk-land">' + keyHtml(f(o.tall), { cls: 'tall' }) + keysOf(f, o.grid) + '</div>' +
       label(o.rowLabel) + '<div class="sk-row">' + keysOf(f, o.row) + '</div></div></div>';
@@ -389,7 +399,9 @@
   }
 
   // Two-way things the game does not report: the deck flips its drawing on each send, like the SCM / NAV switch.
-  var FLIPS = { 'flt.mode': 1, 'suit.cam': 1, 'sys.lights': 1, 'sys.lightamp': 1, 'sys.scan': 1 };
+  var FLIPS = { 'flt.mode': 1, 'sys.lights': 1, 'sys.lightamp': 1, 'sys.scan': 1 };
+  // Keys that step through more than two states, with the number of steps. On foot, F4 goes 1st -> 3rd -> far 3rd -> 1st.
+  var CYCLES = { 'suit.cam': 3 };
   function rnd(key, o) { o = o || {}; return '<div class="sk-rw">' + keyHtml(key, { cls: 'rnd' + (o.cls ? ' ' + o.cls : ''), inner: o.inner }) + '</div>'; }
   function lbl(key) { return '<span class="kl">' + esc(key.label) + '</span>'; }
   /** A flip switch: a lever drawn over or back each time the key is sent, with a lamp that is lit when it is over. */
@@ -427,13 +439,13 @@
   var STYLED = {
     flt: function (f) {
       if (!all(f, ['flt.ready', 'flt.mode', 'flt.qt', 'flt.jump', 'flt.gear', 'flt.atc', 'flt.vtol', 'flt.dock', 'flt.exit', 'flt.decouple', 'flt.cruise', 'flt.gsafe', 'flt.esp'])) return null;
-      return panel(f, { hero: 'flt.ready', art: 'ship-solid', sub: 'All systems on', leftLabel: 'Master mode', seg: 'flt.mode', segA: 'SCM', segB: 'NAV', big: 'flt.qt', big2: 'flt.jump',
+      return panel(f, { hero: 'flt.ready', art: 'ship-solid', sub: 'All systems on', leftLabel: 'Master mode', seg: 'flt.mode', segs: ['SCM', 'NAV'], big: 'flt.qt', big2: 'flt.jump',
         gridLabel: 'Landing & seat', tall: 'flt.gear', grid: ['flt.atc', 'flt.vtol', 'flt.dock', 'flt.exit'],
         rowLabel: 'Assists', row: ['flt.decouple', 'flt.cruise', 'flt.gsafe', 'flt.esp'] });
     },
     suit: function (f) {
       if (!all(f, ['suit.mobi', 'suit.cam', 'suit.freecam', 'suit.helmet', 'suit.stow', 'suit.wipe', 'suit.torch', 'suit.thought', 'suit.map', 'suit.inv', 'suit.loot', 'suit.med'])) return null;
-      return panel(f, { hero: 'suit.mobi', art: 'suit-solid', sub: 'Contracts / apps', leftLabel: 'View', seg: 'suit.cam', segA: '1st', segB: '3rd', big: 'suit.freecam',
+      return panel(f, { hero: 'suit.mobi', art: 'suit-solid', sub: 'Contracts / apps', leftLabel: 'View', seg: 'suit.cam', segs: ['1st', '3rd', 'Far'], big: 'suit.freecam',
         gridLabel: 'Helmet & light', tall: 'suit.helmet', grid: ['suit.stow', 'suit.wipe', 'suit.torch', 'suit.thought'],
         rowLabel: 'Items & maps', row: ['suit.map', 'suit.inv', 'suit.loot', 'suit.med'] });
     },
@@ -995,7 +1007,10 @@
       if (FLIPS[id]) {
         if (!(id in next)) continue;
         segOn[id] = next[id];
-        for (var i = 0; i < els.length; i++) if (els[i].classList.contains('seg') || els[i].classList.contains('sw')) els[i].classList.toggle('alt', next[id]);
+        for (var i = 0; i < els.length; i++) {
+          if (els[i].classList.contains('seg')) drawSeg(els[i], next[id] ? 1 : 0);
+          else if (els[i].classList.contains('sw')) els[i].classList.toggle('alt', next[id]);
+        }
         continue;
       }
       for (var j = 0; j < els.length; j++) els[j].classList.toggle('live-on', next[id] === true);
@@ -1081,11 +1096,20 @@
   function markSent(id) {
     var box = $('groups');
     var i, list;
+    if (CYCLES[id]) {
+      segOn[id] = ((segOn[id] || 0) + 1) % CYCLES[id];
+      list = box.querySelectorAll('.seg[data-key="' + id + '"]');
+      for (i = 0; i < list.length; i++) drawSeg(list[i], segOn[id]);
+      return;
+    }
     if (FLIPS[id]) {
       if (id in telSt) return; // the game reports this one: the next telemetry frame draws it
       segOn[id] = !segOn[id];
       list = box.querySelectorAll('.seg[data-key="' + id + '"], .sw[data-key="' + id + '"]');
-      for (i = 0; i < list.length; i++) list[i].classList.toggle('alt', segOn[id]);
+      for (i = 0; i < list.length; i++) {
+        if (list[i].classList.contains('seg')) drawSeg(list[i], segOn[id] ? 1 : 0);
+        else list[i].classList.toggle('alt', segOn[id]);
+      }
       return;
     }
     if (MFD_PAGE[id]) {
@@ -1197,8 +1221,25 @@
     return out;
   }
 
+  /**
+   * The on-foot camera starts in first person after leaving a seat, a respawn or a new game session, so put the
+   * 1st / 3rd / Far switch back there when any of those change. Telemetry doesn't report the camera view itself.
+   */
+  var camCtx = null;
+  function resetCamera(S, tel) {
+    var me = tel && tel.state === 'live' && tel.data && tel.data.me;
+    var ctx = (me ? 'live:' + me.move : 'off') + '|' + (S.session ? S.session.start : '') + '|' + (S.status ? S.status.deaths : '');
+    if (camCtx !== null && ctx !== camCtx && segOn['suit.cam']) {
+      segOn['suit.cam'] = 0;
+      var list = document.querySelectorAll('.seg[data-key="suit.cam"]');
+      for (var i = 0; i < list.length; i++) drawSeg(list[i], 0);
+    }
+    camCtx = ctx;
+  }
+
   function render(S, env) {
     S = withTelemetry(S, env.tel);
+    resetCamera(S, env.tel);
     var now = Date.now();
     var ses = S.session;
     var has = ses.start > 0;
