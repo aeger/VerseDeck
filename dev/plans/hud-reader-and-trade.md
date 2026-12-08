@@ -84,3 +84,9 @@ Still not in telemetry, so these keep their earlier plans:
 - A commodity terminal opening logs `CommodityUIProvider::LoadShopInventoryData ... shopName[...] commodityName[...] Available Box Sizes`.
 - A commodity purchase logs `SendCommodityBuyRequest ... shopName[...] price[2749] shopPricePerCentiSCU[27.49] resourceGUID[...] quantity[100 cSCU] boxSize[1]`.
 - No sell line has been seen yet.
+
+## Notes from 2026-12-07
+- **LIVE field check:** a 5-hour recording (telemetry.jsonl) never carried location, operatorMode, vehicle.masterMode, quantumTravel, shield level or quantum fuel. Wallet, ship, power, gear, lights, IFCS, speed, H2 and seat all work.
+- **First sell line:** `SendCommoditySellRequest ... shopName[...] amount[14844] resourceGUID[...] quantity[4] transactionMode[Location]`. amount is the total; there is no per-unit price or commodity name.
+- **Annunciator field 6 conflict:** GameGlass's schema has it as the QDRV lamp; the community schema used by [dembadger/star-citizen-telemetry-simulator](https://github.com/dembadger/star-citizen-telemetry-simulator) (MIT, from Sokren/sc-telemetry-deck) has it as master_mode (1 NAV, 2 SCM). Link 2.1.3 records the raw value as `ship.a6`; compare it with SCM/NAV presses in the next recording. If it tracks, light the SCM/NAV switch from it.
+- **Simulator:** that tool serves synthetic frames on 127.0.0.1:2942 with the game closed, so the deck's telemetry paths can be tested without playing. Its schema is a smaller subset than ours.

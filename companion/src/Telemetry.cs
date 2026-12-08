@@ -185,6 +185,9 @@ namespace VerseDeckLink
                     string[] names = { "pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl" };
                     for (int i = 0; i < names.Length; i++) { string s = Name(states[i]); if (s != null && s != "off" && s != "nominal") warn[names[i]] = s; }
                     ship["warn"] = warn;
+                    // Annunciator field 6: GameGlass's schema calls it the QDRV lamp, the community schema used by the
+                    // telemetry simulator calls it master_mode (1 NAV, 2 SCM). Keep the raw number so a recording can tell.
+                    ship["a6"] = (int)n.Qdrv;
                 }
                 if (v.Flight != null)
                 {
