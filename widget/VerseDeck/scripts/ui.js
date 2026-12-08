@@ -1109,14 +1109,14 @@
   }
 
   /* ---------- toast and pulses ---------- */
-  function toast(title, sub, tone) {
+  function toast(title, sub, tone, ms) {
     var el = $('toast');
     if (!el) return;
     $('toast-t').textContent = title;
     $('toast-s').textContent = sub || '';
     el.className = 'toast show' + (tone ? ' ' + tone : '');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.className = 'toast' + (tone ? ' ' + tone : ''); }, 3600);
+    toastTimer = setTimeout(function () { el.className = 'toast' + (tone ? ' ' + tone : ''); }, ms || 3600);
   }
 
   function pulse(id) {

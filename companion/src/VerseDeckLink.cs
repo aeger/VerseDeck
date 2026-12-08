@@ -2,11 +2,13 @@
 //
 // What it does, and nothing more:
 //   * listens on localhost for the widget (WebSocket),
-//   * presses the keys the widget asks for, as ordinary keyboard/mouse input,
+//   * presses the keys the widget asks for, as ordinary keyboard/mouse input (or a vJoy button for the
+//     few actions the game won't let you bind to a key),
 //   * forwards the interesting lines of Star Citizen's Game.log to the widget.
 // It never reads or writes game memory. The only game files it touches are Game.log and
 // actionmaps.xml, which it reads. It writes actionmaps.xml in one case only: when you choose
-// "Set up missing keys" it adds key binds for deck keys the game ships without one, after saving a backup.
+// "Set up missing keys" it adds key binds for deck keys the game ships without one, and the stick guard
+// (Sticks.cs) puts joystick binds back on the right device. Both save a backup first.
 //
 // Builds with the C# compiler that ships with Windows (.NET Framework 4.x), see build.ps1.
 
@@ -32,13 +34,13 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Verse Deck Link")]
 [assembly: AssemblyProduct("Verse Deck Link")]
-[assembly: AssemblyVersion("2.0.1.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
 
 namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.0.1";
+        public const string Version = "2.1.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -90,6 +92,7 @@ namespace VerseDeckLink
             bool testMode = false;
             bool setupBinds = false;
             bool record = false;
+            string sticks = null;
             string data = null;
             for (int i = 0; i < args.Length; i++)
             {
@@ -98,6 +101,8 @@ namespace VerseDeckLink
                 else if (args[i] == "--test-mode") testMode = true;
                 else if (args[i] == "--setup-binds") setupBinds = true;
                 else if (args[i] == "--record") record = true;
+                else if (args[i] == "--check-sticks") sticks = "check";
+                else if (args[i] == "--fix-sticks") sticks = "fix";
                 else if (args[i] == "--data" && i + 1 < args.Length) data = args[++i];
             }
             DataDir = data ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VerseDeckLink");
@@ -117,6 +122,30 @@ namespace VerseDeckLink
                 Log("key setup: " + report.Replace("\n", " | "));
                 Console.WriteLine(report);
                 return BindSetup.LastOk ? 0 : 3;
+            }
+
+            if (sticks != null)
+            {
+                // One-shot: report on the stick binds (and fix them with --fix-sticks), then exit.
+                Config = Config.Load();
+                Binds = new Binds();
+                Deck = new Deck();
+                Game = new GameWatch();
+                Binds.Reload();
+                Deck.Reload();
+                string outText;
+                bool good = true;
+                if (sticks == "fix") outText = Sticks.Repair(out good);
+                else
+                {
+                    string err;
+                    Sticks.Report rep = Sticks.Check(false, out err);
+                    outText = rep == null ? err : rep.Text() + (rep.Fixes.Count > 0 ? "\n\nThe fix would: " + string.Join("; ", rep.Fixes.ToArray()) : "");
+                    good = rep != null && rep.Problems.Count == 0;
+                }
+                Log("sticks (" + sticks + "): " + outText.Replace("\n", " | "));
+                Console.WriteLine(outText);
+                return good ? 0 : 4;
             }
 
             bool first;
@@ -150,6 +179,7 @@ namespace VerseDeckLink
             Input.Start();
             Housekeeping.Start();
             TelemetryLink.Start();
+            ThreadPool.QueueUserWorkItem(_ => { try { Sticks.StartupCheck(); } catch (Exception e) { Log("sticks: " + e.Message); } });
             if (record) Recorder.Start();
 
             if (noTray)
@@ -162,6 +192,7 @@ namespace VerseDeckLink
                 Application.Run(new Tray());
             }
             Input.ReleaseAll();
+            VJoy.Release();
             Recorder.Stop();
             GC.KeepAlive(mutex);
             return 0;
@@ -177,6 +208,7 @@ namespace VerseDeckLink
         public bool RefocusGame = true;
         public bool TestMode = false;
         public int TapMs = 60;
+        public bool AutoFixSticks = true;
 
         static string FilePath { get { return Path.Combine(App.DataDir, "config.json"); } }
 
@@ -193,6 +225,7 @@ namespace VerseDeckLink
                     if (d.ContainsKey("requireGameFocus")) c.RequireGameFocus = Convert.ToBoolean(d["requireGameFocus"]);
                     if (d.ContainsKey("refocusGame")) c.RefocusGame = Convert.ToBoolean(d["refocusGame"]);
                     if (d.ContainsKey("tapMs")) c.TapMs = Math.Max(20, Math.Min(500, Convert.ToInt32(d["tapMs"])));
+                    if (d.ContainsKey("autoFixSticks")) c.AutoFixSticks = Convert.ToBoolean(d["autoFixSticks"]);
                 }
                 else c.Save();
             }
@@ -210,7 +243,8 @@ namespace VerseDeckLink
                 sb.AppendLine("  \"gameFolder\": " + App.Json().Serialize(GameFolder) + ",");
                 sb.AppendLine("  \"requireGameFocus\": " + (RequireGameFocus ? "true" : "false") + ",");
                 sb.AppendLine("  \"refocusGame\": " + (RefocusGame ? "true" : "false") + ",");
-                sb.AppendLine("  \"tapMs\": " + TapMs);
+                sb.AppendLine("  \"tapMs\": " + TapMs + ",");
+                sb.AppendLine("  \"autoFixSticks\": " + (AutoFixSticks ? "true" : "false"));
                 sb.AppendLine("}");
                 File.WriteAllText(FilePath, sb.ToString());
             }
@@ -261,6 +295,7 @@ namespace VerseDeckLink
         public ushort Scan;
         public bool Extended;
         public int Mouse; // 0 = keyboard, 1..5 = buttons, 6 = wheel up, 7 = wheel down
+        public int VJoy;  // vJoy button number ("vjoy:N"), 0 = not vJoy
         public bool Modifier;
     }
 
@@ -313,6 +348,14 @@ namespace VerseDeckLink
         public static KeyDef Find(string name)
         {
             KeyDef d;
+            Match vj = Regex.Match(name.Trim(), @"^vjoy:(\d{1,3})$", RegexOptions.IgnoreCase);
+            if (vj.Success)
+            {
+                int b = int.Parse(vj.Groups[1].Value);
+                if (b < 1 || b > 128) return null;
+                d = new KeyDef(); d.Name = "vjoy:" + b; d.VJoy = b;
+                return d;
+            }
             return map.TryGetValue(name.Trim(), out d) ? d : null;
         }
 
@@ -336,6 +379,7 @@ namespace VerseDeckLink
 
         public static void Send(KeyDef k, bool down)
         {
+            if (k.VJoy > 0) { VJoy.Set(k.VJoy, down); return; }
             if (k.Mouse >= 6 && !down) return; // wheel has no release
             App.Log((App.DryRun ? "[dry] " : "") + (down ? "down " : "up   ") + k.Name);
             if (App.DryRun) return;
@@ -375,6 +419,9 @@ namespace VerseDeckLink
         DateTime stamp = DateTime.MinValue;
         string loadedFrom = "";
         public int OverrideCount { get { return overrides.Count; } }
+        /// <summary>The js number the game gave the vJoy device (0 = not in the file), and its buttons already bound.</summary>
+        public int VJoyInstance;
+        public HashSet<int> VJoyUsed = new HashSet<int>();
 
         public Binds()
         {
@@ -402,6 +449,8 @@ namespace VerseDeckLink
         public void Reload()
         {
             Dictionary<string, string> found = new Dictionary<string, string>();
+            int vjoy = 0;
+            HashSet<int> vjoyUsed = new HashSet<int>();
             string p = ActionMapsPath();
             loadedFrom = p;
             stamp = File.Exists(p) ? File.GetLastWriteTimeUtc(p) : DateTime.MinValue;
@@ -411,29 +460,40 @@ namespace VerseDeckLink
                 {
                     XmlDocument doc = new XmlDocument();
                     using (FileStream fs = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) doc.Load(fs);
+                    foreach (XmlElement o in doc.SelectNodes("//options[@type='joystick']"))
+                        if (o.GetAttribute("Product").IndexOf("vJoy", StringComparison.OrdinalIgnoreCase) >= 0) int.TryParse(o.GetAttribute("instance"), out vjoy);
                     foreach (XmlNode action in doc.SelectNodes("//action"))
                     {
                         XmlAttribute nameAttr = action.Attributes["name"];
                         if (nameAttr == null) continue;
-                        string best = null;
+                        string best = null, vbest = null;
                         foreach (XmlNode rb in action.SelectNodes("rebind"))
                         {
                             XmlAttribute inp = rb.Attributes["input"];
                             if (inp == null) continue;
                             string v = inp.Value;
+                            if (vjoy > 0)
+                            {
+                                Match vm = Regex.Match(v, "^js" + vjoy + @"_button(\d+)$");
+                                if (vm.Success) { int b = int.Parse(vm.Groups[1].Value); vjoyUsed.Add(b); if (vbest == null) vbest = "vjoy:" + b; continue; }
+                            }
                             Match m = Regex.Match(v, @"^(kb|mo)\d+_(.*)$");
                             if (!m.Success) continue;
                             string keys = m.Groups[2].Value.Trim();
                             if (m.Groups[1].Value == "kb") { best = keys; break; }
                             if (best == null) best = keys;
                         }
+                        // a vJoy button stands in when there is no keyboard bind (Repair All can't have one)
+                        if (vbest != null && string.IsNullOrEmpty(best)) best = vbest;
                         if (best != null) found[nameAttr.Value] = best; // empty string means the player unbound it
                     }
                 }
             }
             catch (Exception e) { App.Log("actionmaps: " + e.Message); }
             overrides = found;
-            App.Log("keybinds: " + defaults.Count + " defaults, " + overrides.Count + " rebinds from " + p);
+            VJoyInstance = vjoy;
+            VJoyUsed = vjoyUsed;
+            App.Log("keybinds: " + defaults.Count + " defaults, " + overrides.Count + " rebinds from " + p + (vjoy > 0 ? ", vJoy is js" + vjoy + " (" + vjoyUsed.Count + " buttons bound)" : ""));
         }
 
         /// <summary>Effective key combo for a deck key. Empty string when the player unbound the action.</summary>
@@ -450,7 +510,7 @@ namespace VerseDeckLink
         {
             HashSet<string> used = new HashSet<string>();
             foreach (KeyValuePair<string, string> kv in defaults) if (!overrides.ContainsKey(kv.Key)) used.Add(Norm(kv.Value));
-            foreach (KeyValuePair<string, string> kv in overrides) if (kv.Value.Length > 0) used.Add(Norm(kv.Value));
+            foreach (KeyValuePair<string, string> kv in overrides) if (kv.Value.Length > 0 && !kv.Value.StartsWith("vjoy:")) used.Add(Norm(kv.Value));
             used.Remove("");
             return used;
         }
@@ -473,6 +533,7 @@ namespace VerseDeckLink
         public string Label = "", Map = "", Suggest = "";
         public string Id, Sc, Keys, Mode, Bind;
         public int HoldMs;
+        public bool NoKb;   // the game refuses keyboard binds for this action: key setup gives it a vJoy button
         public ArrayList Seq;
     }
 
@@ -555,6 +616,7 @@ namespace VerseDeckLink
                     key.Label = k.ContainsKey("label") ? Convert.ToString(k["label"]) : key.Id;
                     key.Map = k.ContainsKey("map") ? Convert.ToString(k["map"]) : "";
                     key.Suggest = k.ContainsKey("suggest") ? Convert.ToString(k["suggest"]) : "";
+                    key.NoKb = k.ContainsKey("nokb") && Convert.ToBoolean(k["nokb"]);
                     key.Bind = key.Seq != null ? "" : App.Binds.Resolve(key.Sc, key.Keys);
                     k["bind"] = key.Bind;
                     found[key.Id] = key;
@@ -666,11 +728,29 @@ namespace VerseDeckLink
             List<Item> plan = new List<Item>();
             HashSet<string> used = App.Binds.UsedCombos();
             List<DeckKey> wanting = new List<DeckKey>();
+            List<DeckKey> joy = new List<DeckKey>();
             foreach (DeckKey k in App.Deck.All())
             {
-                if (k.Seq != null || k.Sc.Length == 0 || k.Map.Length == 0 || k.Suggest.Length == 0) continue;
+                if (k.Seq != null || k.Sc.Length == 0 || k.Map.Length == 0) continue;
                 if (!string.IsNullOrEmpty(k.Bind)) continue;
+                if (k.NoKb) { joy.Add(k); continue; }
+                if (k.Suggest.Length == 0) continue;
                 wanting.Add(k);
+            }
+            // Actions the game won't bind to a key get the next free vJoy button.
+            joy.Sort(delegate (DeckKey a, DeckKey b) { return string.CompareOrdinal(a.Id, b.Id); });
+            HashSet<string> joyActions = new HashSet<string>();
+            HashSet<int> joyUsed = new HashSet<int>(App.Binds.VJoyUsed);
+            foreach (DeckKey k in joy)
+            {
+                if (!joyActions.Add(k.Map + "|" + k.Sc)) continue;
+                if (App.Binds.VJoyInstance <= 0 || !VJoy.Installed()) { skipped.Add(k.Label + " (needs vJoy, which the game doesn't list)"); continue; }
+                int btn = 0;
+                for (int b = 1; b <= VJoy.Buttons; b++) if (!joyUsed.Contains(b)) { btn = b; break; }
+                if (btn == 0) { skipped.Add(k.Label + " (no free vJoy button)"); continue; }
+                joyUsed.Add(btn);
+                Item ji = new Item(); ji.Key = k; ji.Combo = "vjoy:" + btn;
+                plan.Add(ji);
             }
             wanting.Sort(delegate (DeckKey a, DeckKey b) { return string.CompareOrdinal(a.Id, b.Id); });
             // Two deck keys for the same action share one bind.
@@ -719,6 +799,12 @@ namespace VerseDeckLink
             return plan;
         }
 
+        /// <summary>How a planned bind reads to a person.</summary>
+        public static string Display(string combo)
+        {
+            return combo.StartsWith("vjoy:") ? "vJoy button " + combo.Substring(5) : combo.ToUpperInvariant();
+        }
+
         public static string Apply()
         {
             LastOk = false;
@@ -762,37 +848,31 @@ namespace VerseDeckLink
                         action.SetAttribute("name", it.Key.Sc);
                         map.AppendChild(action);
                     }
-                    bool hasKeyboard = false;
+                    bool joy = it.Combo.StartsWith("vjoy:");
+                    string prefix = joy ? "js" + App.Binds.VJoyInstance + "_" : "kb\\d+_";
+                    bool hasBind = false;
                     foreach (XmlNode n in action.SelectNodes("rebind"))
                     {
                         XmlAttribute input = n.Attributes["input"];
-                        if (input != null && Regex.IsMatch(input.Value, "^kb\\d+_\\s*\\S")) hasKeyboard = true;
+                        if (input != null && Regex.IsMatch(input.Value, "^" + prefix + "\\s*\\S")) hasBind = true;
                     }
-                    if (hasKeyboard) continue;
-                    // an emptied keyboard slot ("kb1_ ") is replaced instead of duplicated
+                    if (hasBind) continue;
+                    // an emptied slot ("kb1_ ", "js1_ ") is replaced instead of duplicated
+                    List<XmlNode> empty = new List<XmlNode>();
                     foreach (XmlNode n in action.SelectNodes("rebind"))
                     {
                         XmlAttribute input = n.Attributes["input"];
-                        if (input != null && Regex.IsMatch(input.Value, "^kb\\d+_\\s*$")) action.RemoveChild(n);
+                        if (input != null && Regex.IsMatch(input.Value, "^" + prefix + "\\s*$")) empty.Add(n);
                     }
+                    foreach (XmlNode n in empty) action.RemoveChild(n);
                     XmlElement rebind = doc.CreateElement("rebind");
-                    rebind.SetAttribute("input", "kb1_" + it.Combo);
+                    rebind.SetAttribute("input", joy ? "js" + App.Binds.VJoyInstance + "_button" + it.Combo.Substring(5) : "kb1_" + it.Combo);
                     action.AppendChild(rebind);
-                    added.Add(it.Key.Label + " = " + it.Combo);
+                    added.Add(it.Key.Label + " = " + Display(it.Combo));
                 }
                 if (added.Count == 0) { LastOk = true; return "Nothing to do. Every deck key already has a key."; }
 
-                string backupDir = Path.Combine(App.DataDir, "backups");
-                Directory.CreateDirectory(backupDir);
-                string backup = Path.Combine(backupDir, "actionmaps." + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".xml");
-                File.Copy(file, backup, false);
-
-                XmlWriterSettings ws = new XmlWriterSettings();
-                ws.Indent = true; ws.IndentChars = " "; ws.OmitXmlDeclaration = true; ws.Encoding = new UTF8Encoding(false);
-                string tmp = file + ".versedeck.tmp";
-                using (XmlWriter w = XmlWriter.Create(tmp, ws)) doc.Save(w);
-                File.Copy(tmp, file, true);
-                File.Delete(tmp);
+                string backup = ActionMapsFile.Save(doc, file);
 
                 LastOk = true;
                 string report = "Added " + added.Count + " key" + (added.Count == 1 ? "" : "s") + " to your Star Citizen keybinds:\n" + string.Join("\n", added.ToArray());
@@ -1870,6 +1950,19 @@ namespace VerseDeckLink
 
         private ToolStripMenuItem status4;
 
+        private ToolStripMenuItem status5;
+
+        private ToolStripMenuItem autoFix;
+
+        private static Tray current;
+
+        /// <summary>A balloon from anywhere (the stick guard). Safe before the tray exists.</summary>
+        public static void Notify(string text)
+        {
+            Tray t = current;
+            if (t != null) t.Balloon(text);
+        }
+
         private ToolStripMenuItem autostart;
 
         private ToolStripMenuItem testMode;
@@ -1896,11 +1989,14 @@ namespace VerseDeckLink
             status3.Enabled = false;
             status4 = new ToolStripMenuItem("Telemetry: off");
             status4.Enabled = false;
+            status5 = new ToolStripMenuItem(Sticks.Status);
+            status5.Enabled = false;
             contextMenu.Items.Add(item);
             contextMenu.Items.Add(status1);
             contextMenu.Items.Add(status2);
             contextMenu.Items.Add(status3);
             contextMenu.Items.Add(status4);
+            contextMenu.Items.Add(status5);
             contextMenu.Items.Add(new ToolStripSeparator());
             contextMenu.Items.Add(Item("Edit control deck (deck.json)", (object param0, EventArgs param1) =>
             {
@@ -1917,6 +2013,20 @@ namespace VerseDeckLink
             {
                 SetupBinds();
             }));
+            contextMenu.Items.Add(Item("Check sticks...", (object param0, EventArgs param1) =>
+            {
+                CheckSticks();
+            }));
+            contextMenu.Items.Add(Item("Save current stick binds as the good set", (object param0, EventArgs param1) =>
+            {
+                MessageBox.Show(Sticks.SaveCurrentAsGood(), App.Name);
+            }));
+            autoFix = Item("Fix stick binds automatically when the game exits", (object param0, EventArgs param1) =>
+            {
+                App.Config.AutoFixSticks = !App.Config.AutoFixSticks;
+                App.Config.Save();
+            });
+            contextMenu.Items.Add(autoFix);
             contextMenu.Items.Add(Item("Set Star Citizen folder...", (object param0, EventArgs param1) =>
             {
                 PickFolder();
@@ -1964,6 +2074,7 @@ namespace VerseDeckLink
             icon.Text = "Verse Deck Link";
             icon.ContextMenuStrip = contextMenu;
             icon.Visible = true;
+            current = this;
             if (!File.Exists(Path.Combine(App.Config.GameFolder, "Game.log")))
             {
                 Balloon("Running. Game.log was not found yet. If Star Citizen is installed somewhere else, right-click this icon and set the folder.");
@@ -2005,7 +2116,7 @@ namespace VerseDeckLink
             sb.AppendLine("Star Citizen has these actions but gives them no keys, so the deck cannot press them yet.");
             sb.AppendLine("This adds the keys below to your keybinds (actionmaps.xml). Nothing else is changed and the old file is backed up first. The game must be closed.");
             sb.AppendLine();
-            foreach (BindSetup.Item it in plan) sb.AppendLine("    " + it.Key.Label + "  =  " + it.Combo.ToUpperInvariant());
+            foreach (BindSetup.Item it in plan) sb.AppendLine("    " + it.Key.Label + "  =  " + BindSetup.Display(it.Combo));
             sb.AppendLine();
             sb.Append("Add these keys now?");
             if (MessageBox.Show(sb.ToString(), App.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
@@ -2015,6 +2126,32 @@ namespace VerseDeckLink
             App.Deck.Reload();
             App.Server.BroadcastDeck();
             MessageBox.Show(report, App.Name, MessageBoxButtons.OK, BindSetup.LastOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+
+        private void CheckSticks()
+        {
+            App.Game.Refresh();
+            string err;
+            Sticks.Report rep = Sticks.Check(App.Game.Running, out err);
+            if (rep == null) { MessageBox.Show(err, App.Name); return; }
+            string text = rep.Text();
+            if (!rep.NeedsFix)
+            {
+                MessageBox.Show(text, App.Name, MessageBoxButtons.OK, rep.Problems.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                return;
+            }
+            if (App.Game.Running)
+            {
+                MessageBox.Show(text + "\n\nClose Star Citizen to fix this" + (App.Config.AutoFixSticks ? " (it will be fixed automatically when the game exits)." : ", then use Check sticks again."), App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (MessageBox.Show(text + "\n\nFix it now?\n" + string.Join("\n", rep.Fixes.ToArray()) + "\n\nThe old keybind file is backed up first.", App.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            bool ok;
+            string result = Sticks.Repair(out ok);
+            App.Binds.Reload();
+            App.Deck.Reload();
+            App.Server.BroadcastDeck();
+            MessageBox.Show(result, App.Name, MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
         private void RefreshMenu()
@@ -2035,6 +2172,8 @@ namespace VerseDeckLink
             status3.Text = (App.Tail.Found ? ("Log: " + App.Tail.CurrentPath) : "Log: Game.log not found");
             string ts = TelemetryLink.State;
             status4.Text = ts == "live" ? "Telemetry: live from the game" : ts == "unavailable" ? "Telemetry: the game is not serving it" : ts == "connecting" ? "Telemetry: connecting" : "Telemetry: off (game not running)";
+            status5.Text = Sticks.Status;
+            autoFix.Checked = App.Config.AutoFixSticks;
             testMode.Checked = App.Config.TestMode;
             recordItem.Checked = Recorder.Running;
             recordItem.Text = Recorder.Running ? ("Recording session: " + Recorder.Frames + " frames (click to stop)") : "Record session (Scroll Lock = capture burst)";
@@ -2183,6 +2322,7 @@ namespace VerseDeckLink
                         App.Server.BroadcastDeck();
                     }
                     App.Input.ReleaseStale();
+                    Sticks.Poll();
                 }
             }
             catch (Exception ex)

@@ -125,7 +125,7 @@
   }
 
   var DECK = {
-    version: 6,
+    version: 7,
     // A view is one tab. `groups` are its slots: the block each one starts with (a slot can be
     // changed from the widget). `pinned` blocks are always shown and cannot be swapped out.
     views: [
@@ -274,8 +274,9 @@
         need('mfd.diag', 'Diagnostics', 'medical', 'v_mfd_select_view_diagnostics_short', 'vehicle_mfd', 'rctrl+insert'),
         need('mfd.power', 'Resource Net', 'system', 'v_mfd_select_view_resource_network_short', 'vehicle_mfd', 'rctrl+home'),
         // Star Citizen does not allow a keyboard bind for Repair All (its keyboard slot is empty in the
-        // game's defaults and the game drops any kb1_ rebind), so key setup leaves it alone.
-        k('mfd.repair', 'Repair All', 'wrench', 'v_mfd_quick_action_repair_all', '', { tone: 'warn', nokb: true })
+        // game's defaults and the game drops any kb1_ rebind). It does take a joystick button, so key setup
+        // binds it to a vJoy button and the tray app presses that.
+        k('mfd.repair', 'Repair All', 'wrench', 'v_mfd_quick_action_repair_all', '', { tone: 'warn', nokb: true, map: 'vehicle_mfd' })
       ] },
       { id: 'gnd', icon: 'rover', kind: 'ship', label: 'Ground', note: 'Wheels and tracks', keys: [
         k('gnd.ready', 'Engine On', 'power', 'v_flightready', 'ralt+r', { tone: 'go' }),

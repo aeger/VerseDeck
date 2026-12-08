@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "views": [
     {
       "id": "flight",
@@ -1187,7 +1187,8 @@
           "keys": "",
           "mode": "tap",
           "tone": "warn",
-          "nokb": true
+          "nokb": true,
+          "map": "vehicle_mfd"
         }
       ]
     },

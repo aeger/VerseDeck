@@ -186,6 +186,8 @@
           replayBuf = null;
           break;
         case 'lines': if (active === 'companion' && msg.lines) ingest(msg.lines); break;
+        // The tray app's stick guard (sticks renumbered, binds fixed, a stick unplugged).
+        case 'alert': VD.ui.toast(String(msg.title || ''), String(msg.text || ''), msg.tone === 'go' ? 'go' : 'warn', 12000); break;
       }
       dirty = true;
     }
@@ -369,7 +371,7 @@
       VD.ui.keyResult(key.id, ok, ERRORS[err] || err);
       if (!ok && err === 'unbound' && Date.now() - hintedUnbound > 6000) {
         hintedUnbound = Date.now();
-        if (key.suggest) VD.ui.toast(key.label + ' has no key yet', 'Close the game, then tray icon > Set up missing keys', 'warn');
+        if (key.suggest || key.nokb) VD.ui.toast(key.label + ' has no key yet', 'Close the game, then tray icon > Set up missing keys', 'warn');
         else VD.ui.toast(key.label + ' is not bound', 'Bind it in the game keybindings', 'warn');
       }
     });

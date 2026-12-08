@@ -200,8 +200,10 @@ IFCS, Config, Diagnostics, Resource Net) jump straight to that view.
 - Look Behind, Freelook and Free Camera are marked **TAP**: one tap holds the key down (the key lights green and
   says **HELD**), the next tap lets it go. The tray app lets go of them by itself after 15 minutes or when the
   widget disconnects.
-- **Repair All** cannot work from the deck: Star Citizen does not allow a keyboard key for it and drops any it
-  is given, so the key setup leaves it alone. It needs a joystick or HOTAS button bound in game.
+- **Repair All** can't take a keyboard key (Star Citizen drops any it is given), but it does take a joystick
+  button. If the vJoy virtual joystick driver is installed, the
+  key setup binds Repair All to a vJoy button and the tray app presses that button. Without vJoy, bind it to a
+  button on your HOTAS in game.
 - Presses only go to Star Citizen. If the game is not the focused window the tray app brings it forward
   first, and if the game is not running nothing is sent.
 
@@ -246,6 +248,26 @@ keys to your `actionmaps.xml`. It shows the full list before it changes anything
 
 You can also bind any of these yourself in the game's keybinding screen; the deck picks up whatever you
 choose.
+
+### Stick guard
+
+Star Citizen numbers joysticks js1, js2 ... in the order Windows lists them, and that order can change when
+a device is plugged in, swapped or updated. The binds stay under the old numbers, so a stick suddenly does
+nothing. Loading a saved control profile in game can also wipe binds. Verse Deck Link watches for both:
+
+- It keeps a record of every joystick bind per device, by the device's name rather than its number
+  (`%APPDATA%\VerseDeckLink\sticks\LIVE.json`, one file per game folder). The first record is taken the
+  first time it runs; after each session where nothing is wrong it is refreshed, so binds you change in game
+  are kept.
+- When the game starts it reads the order the game picked (from `Game.log`) and warns on the deck and in a
+  tray balloon if a stick's binds are under another number, or if a stick is missing.
+- It checks that Windows can see each stick.
+- When the game exits, it moves the binds to the right number, puts back binds that were wiped, puts back
+  per-stick settings such as inverted axes, and re-adds the deck's own keys. The old file is backed up first.
+  Start the game again afterwards. Untick **Fix stick binds automatically when the game exits** in the tray
+  menu to do this by hand with **Check sticks...** instead.
+- After rebinding a lot on purpose, use **Save current stick binds as the good set** so a big change isn't
+  taken for a wipe.
 
 ### Recording a session
 
@@ -309,6 +331,7 @@ state such as gear down or shields up is not logged either, so deck keys do not 
 | A key does nothing in game | The key shows the bind it sends. If it says UNBOUND, bind the action in game or set `keys` in `deck.json`. |
 | Keys say SET UP | Close the game and run **Set up missing keys in Star Citizen...** from the tray menu. |
 | Set-up keys stopped working after a patch or a keybind reset | The game replaced your keybinds. Run the key setup again. |
+| A stick stopped working | Close the game. The stick guard fixes the binds when the game exits; or use **Check sticks...** in the tray menu. |
 | The block I picked is gone after a restart | Run Verse Deck Link; it is what stores the layout. |
 | Keys reach the wrong window | Leave **Test mode** unticked in the tray menu. |
 | Text is too small | Set **Text Size** to Large or Extra large in the widget settings. |
@@ -319,7 +342,9 @@ state such as gear down or shields up is not logged either, so deck keys do not 
 - The widget makes no internet requests. Its only connection is to the tray app on the same PC.
 - Verse Deck Link reads `Game.log` and `actionmaps.xml`, and sends ordinary keyboard and mouse input, the
   same way a macro keyboard does. It does not read or change game memory.
-- The only game file it ever writes is `actionmaps.xml`, and only when you run the key setup.
+- The only game file it ever writes is `actionmaps.xml`: when you run the key setup, and when the stick guard
+  fixes joystick binds after the game exits (it can be turned off). Each time it saves a backup first.
+- It can press buttons on a vJoy virtual joystick, for the few actions the game won't bind to a key.
 - It also reads Star Citizen's own telemetry stream, which the game serves on this PC only
   (`127.0.0.1:2942`), and sends the parts the deck shows to the widget.
 - Session recording only happens when you turn it on. It reads the screen like any screen recorder, keeps
