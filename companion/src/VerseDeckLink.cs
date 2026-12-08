@@ -34,13 +34,13 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Verse Deck Link")]
 [assembly: AssemblyProduct("Verse Deck Link")]
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.1.1.0")]
 
 namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.1.0";
+        public const string Version = "2.1.1";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -1727,6 +1727,10 @@ namespace VerseDeckLink
         public static string Folder;
         static int frames, dropped;
         static StreamWriter events;
+        static StreamWriter tel;
+        static string telLast = "";
+        static DateTime telWritten = DateTime.MinValue;
+        static readonly object telGate = new object();
         static string logPath;
         static long logPos;
         static DateTime logCreated;
@@ -1747,13 +1751,17 @@ namespace VerseDeckLink
                 frames = 0; dropped = 0;
                 events = new StreamWriter(Path.Combine(Folder, "events.txt"), true, new UTF8Encoding(false));
                 events.AutoFlush = true;
+                tel = new StreamWriter(Path.Combine(Folder, "telemetry.jsonl"), true, new UTF8Encoding(false));
+                tel.AutoFlush = true;
+                telLast = ""; telWritten = DateTime.MinValue;
                 logCopy = new FileStream(Path.Combine(Folder, "game.log"), FileMode.Append, FileAccess.Write, FileShare.Read);
                 logPath = null; logPos = 0; backlogDone = !File.Exists(Path.Combine(App.Config.GameFolder, "Game.log"));
                 File.WriteAllText(Path.Combine(Folder, "session.txt"),
                     "Verse Deck Link " + App.Version + " session recording\r\n" +
                     "Started: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " (this PC's local time)\r\n" +
                     "Game folder: " + App.Config.GameFolder + "\r\n" +
-                    "Frames: frames\\HHmmss_fff_<tag>.jpg  (auto = every 2 s, mark = Scroll Lock burst, others = log event)\r\n");
+                    "Frames: frames\\HHmmss_fff_<tag>.jpg  (auto = every 2 s, mark = Scroll Lock burst, others = log event)\r\n" +
+                    "Game state: telemetry.jsonl, one line per change (at most 2 a second, and every 10 s): {\"time\":\"HH:mm:ss.fff\",\"data\":{me, ship, weapons}}\r\n");
                 queue = new BlockingCollection<KeyValuePair<Bitmap, string>>(6);
                 running = true;
                 writer = new Thread(WriteLoop) { IsBackground = true, Name = "recorder-writer" };
@@ -1780,6 +1788,7 @@ namespace VerseDeckLink
             if (writer != null) writer.Join(10000);
             try { PollLog(); } catch { }
             try { if (events != null) events.Dispose(); } catch { }
+            lock (telGate) { try { if (tel != null) tel.Dispose(); } catch { } tel = null; }
             try { if (logCopy != null) logCopy.Dispose(); } catch { }
             try
             {
@@ -1854,6 +1863,25 @@ namespace VerseDeckLink
                 Thread.Sleep(30);
             }
         }
+
+        /// <summary>The deck's telemetry summary, saved next to the frames so each frame can be matched to the game state.</summary>
+        public static void Telemetry(string json)
+        {
+            if (!running) return;
+            DateTime now = DateTime.Now;
+            lock (telGate)
+            {
+                if (tel == null) return;
+                double since = (now - telWritten).TotalMilliseconds;
+                if (json == telLast && since < 10000) return;
+                if (since < 500) return;
+                telLast = json;
+                telWritten = now;
+                try { tel.WriteLine("{\"time\":\"" + now.ToString("HH:mm:ss.fff") + "\",\"data\":" + json + "}"); } catch { }
+            }
+        }
+
+        public static void Event(string tag, string text) { if (running) Note(tag, text); }
 
         static void Note(string tag, string text)
         {

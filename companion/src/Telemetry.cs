@@ -41,6 +41,7 @@ namespace VerseDeckLink
             if (State == s) return;
             State = s;
             App.Log("telemetry: " + s);
+            Recorder.Event("tel", "telemetry " + s);
             if (s != "live") { lock (gate) { last = null; lastJson = ""; } }
             if (App.Server != null) App.Server.Broadcast(Message());
         }
@@ -95,6 +96,7 @@ namespace VerseDeckLink
         static void Publish(Dictionary<string, object> data)
         {
             string json = App.Json().Serialize(data);
+            Recorder.Telemetry(json);
             DateTime now = DateTime.UtcNow;
             lock (gate)
             {

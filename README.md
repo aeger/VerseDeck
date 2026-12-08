@@ -280,6 +280,8 @@ nothing. Loading a saved control profile in game can also wipe binds. Verse Deck
   bind on it), for things that change quickly such as switching SCM to NAV;
 - `game.log`, a copy of the whole log as it grows, and `events.txt`, which lists the log events and Scroll Lock
   presses next to the frames they caused.
+- `telemetry.jsonl`, the game's live state (wallet, location, ship, mining or salvage mode, power and flight
+  settings) with a timestamp, saved when it changes, so each frame can be matched to what the game reported.
 
 An hour takes roughly 2 GB. Recording stops by itself when the disk has less than 5 GB free. Click the menu item
 again to stop. `VerseDeckLink.exe --record` starts with recording on.
