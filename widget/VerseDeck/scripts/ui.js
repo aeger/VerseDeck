@@ -6,7 +6,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var cache = {};
   var deck = null;          // normalised: { views: [...], groups: { id: group } }
-  var viewId = '';          // a view id, or 'data' for the telemetry panels
+  var viewId = 'home';      // a view id, 'data' for the telemetry panels, or 'home' for the start page
   var lastDeckView = {};    // context -> the view last used for it
   var screens = [];         // the current view's blocks, split into as many screens as the slot needs
   var screenIdx = 0;
@@ -178,7 +178,7 @@
   }
 
   function currentView() {
-    if (!deck || viewId === 'data') return null;
+    if (!deck || viewId === 'data' || viewId === 'home') return null;
     for (var i = 0; i < deck.views.length; i++) if (deck.views[i].id === viewId) return deck.views[i];
     return deck.views[0] || null;
   }
@@ -194,7 +194,7 @@
 
   function keyEls(id) {
     var out = [];
-    var list = $('groups').querySelectorAll('[data-key]');
+    var list = document.querySelectorAll('[data-key]');
     for (var i = 0; i < list.length; i++) if (list[i].getAttribute('data-key') === id) out.push(list[i]);
     return out;
   }
@@ -788,12 +788,14 @@
         (id === hereView ? '<span class="here">Here</span>' : '') + icon(ic) +
         '<span class="lg">' + esc(label) + '</span><span class="sm">' + esc(short) + '</span></div>';
     };
-    var tabs = '';
+    var tabs = tab('home', 'Home', 'HOME', 'home', ' vt-home');
     for (var i = 0; i < deck.views.length; i++) {
       var v = deck.views[i];
       tabs += tab(v.id, v.label, v.short, (VD.icons[v.icon] && v.icon) || VIEW_ICON[v.id] || CTX_ICON[v.context] || 'hud', '');
     }
     tabs += tab('data', 'Data', 'DATA', 'system', ' vt-data');
+    tabs += '<div class="vtab vt-cbt' + (VD.screens && VD.screens.combatOn() ? ' on' : '') + '" data-combat="1">' + icon('combat') +
+      '<span class="lg">Combat</span><span class="sm">CBT</span></div>';
     // The Drawn / Grid switch: both choices shown, the one in use lit.
     tabs += '<div class="vtab vt-mode' + (gridMode ? ' cmp' : '') + '" data-mode="1">' +
       '<span class="mo mo-d">' + MODE_DRAWN + '<span>Drawn</span></span>' +
@@ -817,8 +819,9 @@
     if (!deck) return;
     var app = $('app');
     app.classList.toggle('view-data', viewId === 'data');
+    app.classList.toggle('view-home', viewId === 'home');
     renderTabs();
-    if (viewId === 'data') {
+    if (viewId === 'data' || viewId === 'home') {
       screens = [];
       pickSlot = -1;
       html('pager', '');
@@ -870,7 +873,7 @@
 
   function setView(id, byUser) {
     if (!deck) return;
-    if (id !== 'data') {
+    if (id !== 'data' && id !== 'home') {
       var ok = false;
       for (var i = 0; i < deck.views.length; i++) if (deck.views[i].id === id) { ok = true; lastDeckView[deck.views[i].context] = id; }
       if (!ok) id = deck.views.length ? deck.views[0].id : 'data';
@@ -982,7 +985,9 @@
         st['pwr.shd'] = st['shd.pwr'] = !!sh.power.shields;
       }
       if ('lights' in sh) st['sys.lights'] = st['gnd.lights'] = !!sh.lights;
+      // LIVE sends no master mode message; annunciator field 6 carries it (1 NAV, 2 SCM), checked against the HUD.
       if (sh.mode) st['flt.mode'] = sh.mode === 'navigation';
+      else if (sh.a6 === 1 || sh.a6 === 2) st['flt.mode'] = sh.a6 === 1;
       if (sh.qt && sh.qt.state) st['flt.qt'] = sh.qt.state === 'traveling' || sh.qt.state === 'aligning';
       if (sh.locks) { st['sys.dlock'] = sh.locks === 'locked'; st['sys.dunlock'] = sh.locks === 'unlocked'; }
       if (sh.doors) { st['sys.dopen'] = sh.doors === 'opened'; st['sys.dclose'] = sh.doors === 'closed'; }
@@ -1021,7 +1026,44 @@
   }
 
   function wireDeck() {
-    var box = $('groups');
+    wireKeys($('groups'));
+    if ($('home')) wireKeys($('home'));
+    if ($('combat')) wireKeys($('combat'));
+    $('vtabs').addEventListener('pointerdown', function (e) {
+      var el = e.target.closest ? e.target.closest('.vtab') : null;
+      if (!el) return;
+      e.preventDefault();
+      if (el.hasAttribute('data-mode')) { toggleCompact(); return; }
+      if (el.hasAttribute('data-combat')) { if (VD.screens) VD.screens.toggleCombat(); return; }
+      setView(el.getAttribute('data-view'), true);
+    });
+    $('pager').addEventListener('pointerdown', function (e) {
+      var el = e.target.closest ? e.target.closest('.pg') : null;
+      if (!el) return;
+      e.preventDefault();
+      screenIdx = Number(el.getAttribute('data-screen')) || 0;
+      userPickedAt = Date.now();
+      pickSlot = -1;
+      cache.groups = null; cache.pager = null;
+      renderDeck();
+    });
+    var picker = $('picker');
+    if (picker) {
+      picker.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        var el = e.target.closest ? e.target.closest('.pk') : null;
+        if (el && el.getAttribute('data-block') === '@close') { closePicker(); return; }
+        if (el) { choose(el.getAttribute('data-block')); return; }
+        if (e.target.closest && e.target.closest('.pkx')) closePicker();
+      });
+      picker.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(function () { relayout(false); }).observe($('main'));
+    window.addEventListener('resize', function () { relayout(false); });
+  }
+
+  /** Touch handling for every element with data-key inside `box`: press, hold, latch and release. */
+  function wireKeys(box) {
     box.addEventListener('pointerdown', function (e) {
       var sp = e.target.closest ? e.target.closest('.slotpick') : null;
       if (sp) {
@@ -1056,36 +1098,6 @@
     box.addEventListener('pointercancel', function (e) { up(e, true); });
     box.addEventListener('lostpointercapture', function (e) { up(e, true); });
     box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    $('vtabs').addEventListener('pointerdown', function (e) {
-      var el = e.target.closest ? e.target.closest('.vtab') : null;
-      if (!el) return;
-      e.preventDefault();
-      if (el.hasAttribute('data-mode')) { toggleCompact(); return; }
-      setView(el.getAttribute('data-view'), true);
-    });
-    $('pager').addEventListener('pointerdown', function (e) {
-      var el = e.target.closest ? e.target.closest('.pg') : null;
-      if (!el) return;
-      e.preventDefault();
-      screenIdx = Number(el.getAttribute('data-screen')) || 0;
-      userPickedAt = Date.now();
-      pickSlot = -1;
-      cache.groups = null; cache.pager = null;
-      renderDeck();
-    });
-    var picker = $('picker');
-    if (picker) {
-      picker.addEventListener('pointerdown', function (e) {
-        e.preventDefault();
-        var el = e.target.closest ? e.target.closest('.pk') : null;
-        if (el && el.getAttribute('data-block') === '@close') { closePicker(); return; }
-        if (el) { choose(el.getAttribute('data-block')); return; }
-        if (e.target.closest && e.target.closest('.pkx')) closePicker();
-      });
-      picker.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    }
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(function () { relayout(false); }).observe($('main'));
-    window.addEventListener('resize', function () { relayout(false); });
   }
 
   function keyResult(id, ok, message) {
@@ -1316,7 +1328,7 @@
       else if (viewId === 'data') setView(viewFor(ctx) || viewFor('ship'), false);
     }
     if (deck && deckShown && has) {
-      var free = viewId !== 'data' && pickSlot < 0 && now - userPickedAt > 4000;
+      var free = viewId !== 'data' && viewId !== 'home' && pickSlot < 0 && now - userPickedAt > 4000;
       if (lastCtx === null) {
         if (free) setView(viewFor(ctx) || viewId, false);
       } else if (ctx !== lastCtx && env.settings.autoPage && free) {
@@ -1555,6 +1567,7 @@
     var accent = env.settings.shipTheme && S.ship.color ? S.ship.color : env.settings.accent;
     if (cache.accent !== accent) { cache.accent = accent; document.documentElement.style.setProperty('--accent', accent); }
     VD.fx.set({ color: accent, seed: S.ship.cls || S.ship.name || 'standby', dim: !has || ses.ended, warp: qs === 'plotted' && live, motion: env.settings.motion });
+    if (VD.screens) VD.screens.render(S, env, { now: now, has: has, live: live, end: end, net: net, fpsOk: fpsOk, seatTxt: seatTxt, chips: chips });
     relayout(false);
   }
 
@@ -1568,7 +1581,7 @@
     },
     setDeck: function (d) {
       deck = normalise(d);
-      var ok = viewId === 'data';
+      var ok = viewId === 'data' || viewId === 'home';
       for (var i = 0; i < deck.views.length; i++) if (deck.views[i].id === viewId) ok = true;
       if (!ok) viewId = deck.views.length ? deck.views[0].id : 'data';
       lastDeckView = {};
@@ -1584,6 +1597,13 @@
     fx: fx,
     toast: toast,
     keyResult: keyResult,
-    dropLatches: dropLatches
+    dropLatches: dropLatches,
+    /** For screens.js (the home page and the combat screen). */
+    view: function () { return viewId; },
+    here: function () { return hereView; },
+    views: function () { return deck ? deck.views : []; },
+    tabs: function () { cache.vtabs = null; renderTabs(); },
+    closePicker: closePicker,
+    h: { esc: esc, icon: icon, keyHtml: keyHtml, findKey: findKey, compact: compact, dur: dur, pad2: pad2, num: num, SEP: SEP }
   };
 })(globalThis.VD = globalThis.VD || {});

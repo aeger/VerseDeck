@@ -4,7 +4,7 @@
 
   var DEFAULTS = {
     logFolder: 'C:/Program Files/Roberts Space Industries/StarCitizen/LIVE',
-    dataSource: 'auto', showDeck: true, autoPage: true, showBinds: true, showPickers: true, textScale: 'normal', shipTheme: true, motion: 'full',
+    dataSource: 'auto', showDeck: true, autoPage: true, showBinds: true, showPickers: true, textScale: 'normal', shipTheme: true, combatAuto: true, motion: 'full',
     gpuTempSensor: '', gpuLoadSensor: '', cpuTempSensor: '', cpuLoadSensor: '',
     textColor: '#e8f4ff', accentColor: '#35d6ff', backgroundColor: '#04070d', transparency: 0
   };
@@ -16,7 +16,7 @@
   var asm = VD.parser.createAssembler();
   var settings = {};
   var env = {
-    settings: { showDeck: true, autoPage: true, showBinds: true, showPickers: true, shipTheme: true, motion: 'full', accent: DEFAULTS.accentColor },
+    settings: { showDeck: true, autoPage: true, showBinds: true, showPickers: true, shipTheme: true, combatAuto: true, motion: 'full', accent: DEFAULTS.accentColor },
     link: { state: 'off', demo: false },
     log: { state: 'idle', live: false, hint: '', source: '' },
     game: { running: false, focused: false },
@@ -280,6 +280,7 @@
     env.settings.showPickers = bool(settings.showPickers);
     root.setProperty('--ts', String(TEXT_SCALE[settings.textScale] || 1));
     env.settings.shipTheme = bool(settings.shipTheme);
+    env.settings.combatAuto = bool(settings.combatAuto);
     env.settings.motion = settings.motion === 'off' || settings.motion === 'calm' ? settings.motion : 'full';
     env.settings.accent = String(settings.accentColor);
     if (insideIcue) {

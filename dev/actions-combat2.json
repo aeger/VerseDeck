@@ -1,0 +1,11 @@
+[
+ {"eval":"window.__t=function(w,mv,hp){return {state:'live',data:{me:{move:mv,seat:'Pilot',uec:625175,hp:hp},ship:mv==='seated'?{cls:'RSI_Meteor',type:'spaceship',a6:1,speed:900,h2:0.5,boost:1,warn:w}:null,weapons:mv==='seated'?{guns:6,ready:6,decoy:40,noise:3}:null}}};VD.main.setTel(__t({},'seated',100))"},
+ {"wait":700},
+ {"shot":"dev/shots/flight-tabs.png"},
+ {"eval":"VD.main.setTel(__t({misl:'majorflashing'},'seated',100))"},
+ {"wait":500},
+ {"eval":"VD.main.setTel(__t({},'onfoot',0))"},
+ {"wait":900},
+ {"shot":"dev/shots/combat-lost.png"},
+ {"eval":"document.getElementById('app').className"}
+]

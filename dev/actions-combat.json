@@ -1,0 +1,17 @@
+[
+ {"eval":"window.__t=function(w,d,n){return {state:'live',data:{me:{move:'seated',seat:'Pilot',uec:625175,hp:86},ship:{cls:'RSI_Meteor',make:'RSI',type:'spaceship',a6:2,power:{plant:true,engines:true,weapons:true,shields:true},speed:143,h2:0.82,boost:0.64,warn:w,ifcs:{coupled:true}},weapons:{guns:6,ready:6,powered:6,decoy:d,noise:n,gimbalsLocked:false}}}};VD.main.setTel(__t({wpn:'minoron'},48,5))"},
+ {"wait":600},
+ {"eval":"VD.main.setTel(__t({radr:'majoron',misl:'majoron'},48,5))"},
+ {"wait":900},
+ {"shot":"dev/shots/combat-lock.png"},
+ {"eval":"VD.main.setTel(__t({radr:'majoron',hit:'majorflashing'},48,5))"},
+ {"wait":400},
+ {"eval":"VD.main.setTel(__t({radr:'majoron',misl:'majorflashing',shld:'majoron'},46,4))"},
+ {"wait":900},
+ {"shot":"dev/shots/combat-launch.png"},
+ {"tapSel":"[data-cbt='exit']"},
+ {"wait":500},
+ {"tapSel":".vtab[data-view='flight']"},
+ {"wait":700},
+ {"shot":"dev/shots/deck-alert.png"}
+]

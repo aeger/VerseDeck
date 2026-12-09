@@ -1,0 +1,6 @@
+[
+ {"shot":"dev/shots/home-small.png"},
+ {"eval":"VD.main.setTel({state:'live',data:{me:{move:'seated',hp:70},ship:{cls:'RSI_Meteor',a6:2,speed:120,h2:0.4,boost:0.5,warn:{misl:'majorflashing'}},weapons:{guns:6,ready:5,decoy:6,noise:0}}})"},
+ {"wait":800},
+ {"shot":"dev/shots/combat-small.png"}
+]

@@ -92,7 +92,46 @@ the tray app finds the folder by itself.
 
 ## The screen
 
-- **Tabs (top left):** Flight, Industry, Ground, On Foot and Data, each with its own icon. Each of the first
+### Home
+
+The deck opens on **Home**, a full-screen page of the things you check at a glance, sized to read from across
+the desk:
+
+- your ship and seat, SCM or NAV (from the game, not guessed), and which of power, engines, weapons and shields
+  are on
+- your health as a ring
+- speed, hydrogen, boost and quantum fuel
+- decoys and noise left (amber when low, red when empty), and how many guns are ready
+- where you are, the zone, a locked quantum route and the current objective
+- the cockpit warning lamps (PWR, WPN, THR, SHLD, COOL, RADR, PROX, HIT, MISL), lit the way the game lights them
+
+Under them is a big tile for each tab: Flight, Industry, Ground, On Foot, Data and Combat. Tap one to go there,
+and tap **Home** at the left of the tabs to come back. The deck does not leave Home by itself; Auto Switch only
+changes tabs once you are on one. The ship readings need the game's telemetry (see Live state from the game).
+
+### Combat
+
+The Combat screen is for a fight. It opens by itself the moment something locks on to you or you take a hit,
+and you can open it any time from its tab or the Home tile.
+
+- **Lock on:** the screen turns amber. **Missile inbound** (a missile is in the air): it pulses red and the two
+  big **Decoy** and **Noise** buttons pulse too, with how many you have left in large numbers.
+- **Hits** flash the edges of the screen, on every page, and are counted while the Combat screen is open.
+  **Shields down** shows when the shield lamp lights.
+- Beside them: guns ready, health, SCM / NAV, speed, boost and hydrogen, and keys for Attacker, Next Hostile,
+  Lock Reticle, Missile Mode, Arm More, Gimbals, Shields Max, Weapons Max and Eject (hold).
+- When it opened by itself, it closes after 30 seconds with no warnings, or when your ship is lost, and shows a
+  short summary (hits taken, decoys and noise used). Opened by hand, it stays until you tap **Exit**.
+- A lock or a launch also lights the edge of every other page amber or red, so you see it even with Combat
+  closed.
+
+The game's telemetry gives the lock, launch, hit and shield warnings, the countermeasure counts and the gun
+states. It does not send hull or shield levels, your target, or where a missile is coming from. Turn off
+**Combat Screen On Missile Lock** in the widget settings to open it only by hand.
+
+### The deck
+
+- **Tabs (top left):** Home, then Flight, Industry, Ground, On Foot, Data and Combat, each with its own icon. Each of the first
   four is a layout of its own. A green HERE mark sits on the tab that suits where the game says you are (in a
   ship seat, in a ground vehicle or on foot), so you can see it even after opening another tab by hand. With **Auto Switch Ship / On Foot** on, the deck changes by itself when you take a seat or leave it,
   and picks Ground when the vehicle is a ground vehicle or hover bike.
@@ -188,6 +227,7 @@ IFCS, Config, Diagnostics, Resource Net) jump straight to that view.
 | Block Selectors | On | The bar on each slot that changes its block. Off locks the layout. |
 | Text Size | Normal | Large and Extra large scale all text up by 12% and 24%. |
 | Ship Maker Colors | On | The accent colour follows the manufacturer of your ship. |
+| Combat Screen On Missile Lock | On | Opens the Combat screen by itself on a missile lock or a hit. |
 | Animation | Full | Calm lowers the frame rate, Off draws a still starfield. |
 | Rig Sensors | iCUE defaults | Which sensors feed the GPU and CPU readings. |
 | Text, Accent, Background, Transparency | | Standard personalization. |
@@ -229,7 +269,8 @@ server.game.telemetry.enabled = 1
 server.game.telemetry.debug.displayinfo = 1
 ```
 
-CIG is still adding to it, so some states only arrive on PTU for now (SCM / NAV, quantum, lights, doors). Keys
+CIG is still adding to it, so some states only arrive on PTU for now (quantum, lights, doors). On LIVE the deck
+reads SCM / NAV from the cockpit warning panel data instead. Keys
 the game does not report keep working as before. The tray menu shows whether telemetry is live.
 
 ### Keys the game ships without

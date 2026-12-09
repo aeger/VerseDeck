@@ -16,6 +16,7 @@
   <meta name="x-icue-property" content="showPickers" data-label="tr('Block Selectors')" data-type="switch" data-default="true" />
   <meta name="x-icue-property" content="textScale" data-label="tr('Text Size')" data-type="combobox" data-default="'normal'" data-values="[{'key':'normal','value':tr('Normal')},{'key':'large','value':tr('Large')},{'key':'xlarge','value':tr('Extra large')}]" />
   <meta name="x-icue-property" content="shipTheme" data-label="tr('Ship Maker Colors')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="combatAuto" data-label="tr('Combat Screen On Missile Lock')" data-type="switch" data-default="true" />
   <meta name="x-icue-property" content="motion" data-label="tr('Animation')" data-type="combobox" data-default="'full'" data-values="[{'key':'full','value':tr('Full')},{'key':'calm','value':tr('Calm')},{'key':'off','value':tr('Off')}]" />
 
   <meta name="x-icue-property" content="gpuTempSensor" data-label="tr('GPU Temperature')" data-type="sensors-combobox" data-default="plugins.Sensorsdataprovider.getDefaultSensorIdBlock('temperature', 'gpu-temp')" />
@@ -32,7 +33,7 @@
   [
     {
       "title": "tr('Verse Deck')",
-      "properties": ["logFolder", "dataSource", "showDeck", "autoPage", "showBinds", "showPickers", "textScale", "shipTheme", "motion"],
+      "properties": ["logFolder", "dataSource", "showDeck", "autoPage", "showBinds", "showPickers", "textScale", "shipTheme", "combatAuto", "motion"],
       "info": "tr('Reads Game.log from this folder. The control deck needs the Verse Deck Link companion app.')"
     },
     {
@@ -188,6 +189,26 @@
       </footer>
 
     </div>
+
+    <!-- Home: the start page, big vitals and a tile for every view. -->
+    <section class="home" id="home">
+      <div class="hm-top" id="hm-top"></div>
+      <div class="hm-vit" id="hm-vit"></div>
+      <nav class="hm-nav" id="hm-nav"></nav>
+    </section>
+
+    <!-- Combat: opens itself on a missile lock or a hit, or from its tab. -->
+    <section class="combat" id="combat" data-state="clear">
+      <div class="cb-flash"></div>
+      <div class="cb-head" id="cb-head"></div>
+      <div class="cb-alert" id="cb-alert"></div>
+      <div class="cb-cmw" id="cb-cmw"></div>
+      <div class="cb-side">
+        <div class="cb-stats" id="cb-stats"></div>
+        <div class="cb-acts" id="cb-acts"></div>
+      </div>
+    </section>
+    <div class="hitflash"></div>
     <div class="toast" id="toast"><div class="toast-t" id="toast-t"></div><div class="toast-s" id="toast-s"></div></div>
     <div class="probe" id="probe"></div>
   </div>
@@ -200,6 +221,7 @@
   <script src="scripts/fx.js"></script>
   <script src="scripts/art.js"></script>
   <script src="scripts/ui.js"></script>
+  <script src="scripts/screens.js"></script>
   <script src="scripts/link.js"></script>
   <script src="scripts/main.js"></script>
   <script>
