@@ -27,7 +27,9 @@ namespace VerseDeckLink
         const string Api = "https://api.uexcorp.space/2.0/";
         static readonly TimeSpan PricesEvery = TimeSpan.FromMinutes(30), StaticEvery = TimeSpan.FromHours(12), RoutesEvery = TimeSpan.FromMinutes(30);
 
-        class Term { public int Id; public string Name, Nick, Station, City, Outpost, Display, Code, Planet, Moon, System, Type; public bool Live; }
+        class Term { public int Id; public string Name, Nick, Station, City, Outpost, Display, Code, Planet, Moon, System, Orbit, Type; public bool Live; public int Box; }
+        /// <summary>A place you can trade at: one or more commodity terminals under one station, city or outpost name.</summary>
+        class Place { public string Key, Name, Sys, Body, Sub, Kind; public int Box; public List<int> Terms = new List<int>(); }
         class Price { public int C, T; public string CName; public double Buy, Sell, ScuBuy; public long Modified; }
         class Veh { public string Name, Full, Company; public int Scu; }
         class RouteRow { public int C, From, To; public string CName; public double PFrom, PTo; public double Gm; }
@@ -47,6 +49,15 @@ namespace VerseDeckLink
         static string ship = "";
         static List<Lot> hold = new List<Lot>();
         static Dictionary<string, int> guids = new Dictionary<string, int>();
+        // Choices made on the deck's Trade screen: a ship ('' = the one you fly), where from ('' = here, '*' = anywhere)
+        // and where to ('' = anywhere). Places are Place.Key values.
+        static string pickShip = "", pickFrom = "", pickTo = "", pickReach = "";   // reach: '' = same system, 'all' = across systems
+
+        static Dictionary<string, Place> places = new Dictionary<string, Place>();
+        static Dictionary<int, Place> placeOf = new Dictionary<int, Place>();
+        static Dictionary<string, object> catalog;
+        static long catalogVer, catalogSent = -1;
+        static readonly AutoResetEvent wake = new AutoResetEvent(false);
 
         static string lastSent = "";
         static string lastInputs = "";
@@ -73,7 +84,7 @@ namespace VerseDeckLink
             while (true)
             {
                 try { Tick(true); } catch (Exception e) { App.Log("trade: " + e.Message); }
-                Thread.Sleep(2000);
+                wake.WaitOne(2000);
             }
         }
 
@@ -83,6 +94,12 @@ namespace VerseDeckLink
             bool want = App.Game == null || App.Game.Running || prices.Count == 0;
             if (want) Refresh();
             ReadTelemetry();
+            if (broadcast && App.Server != null)
+            {
+                Dictionary<string, object> cat = null;
+                lock (gate) if (catalogSent != catalogVer) { catalogSent = catalogVer; cat = Catalog(); }
+                if (cat != null) App.Server.Broadcast(cat);
+            }
             string inputs;
             lock (gate) inputs = locKey + "|" + ship + "|" + HoldKey() + "|" + Wallet() / 10000 + "|" + pricesAt.Ticks + "|" + staticAt.Ticks;
             if (!dirty && inputs == lastInputs) return;
@@ -101,7 +118,42 @@ namespace VerseDeckLink
             lock (gate) return current ?? new Dictionary<string, object> { { "t", "trade" }, { "state", "loading" } };
         }
 
-        /// <summary>From the widget: {t:'trade', op:'clear'} empties the hold.</summary>
+        /// <summary>The ships with a cargo hold and the places with a commodity terminal, for the Trade screen's pickers.</summary>
+        public static Dictionary<string, object> Catalog()
+        {
+            lock (gate)
+            {
+                if (catalog != null) return catalog;
+                List<object> sl = new List<object>();
+                List<Veh> vs = new List<Veh>(vehicles);
+                vs.Sort((a, b) => string.Compare(a.Full, b.Full, StringComparison.OrdinalIgnoreCase));
+                foreach (Veh v in vs) if (v.Scu > 0) sl.Add(new Dictionary<string, object> { { "n", v.Full }, { "s", v.Scu }, { "co", ShortCompany(v.Company) } });
+                List<Place> ps = new List<Place>(places.Values);
+                ps.Sort((a, b) => string.Compare(a.Sys + "|" + a.Body + "|" + a.Name, b.Sys + "|" + b.Body + "|" + b.Name, StringComparison.OrdinalIgnoreCase));
+                List<object> pl = new List<object>();
+                foreach (Place p in ps)
+                    pl.Add(new Dictionary<string, object> { { "k", p.Key }, { "n", p.Name }, { "sys", p.Sys }, { "body", p.Body }, { "sub", p.Sub }, { "kind", p.Kind }, { "box", p.Box } });
+                catalog = new Dictionary<string, object> { { "t", "tradecat" }, { "ships", sl }, { "places", pl } };
+                return catalog;
+            }
+        }
+
+        static string ShortCompany(string c)
+        {
+            if (string.IsNullOrEmpty(c)) return "Other";
+            Dictionary<string, string> known = new Dictionary<string, string> {
+                { "Musashi Industrial and Starflight Concern", "MISC" }, { "Roberts Space", "RSI" }, { "Roberts Space Industries", "RSI" },
+                { "Esperia Incorporation", "Esperia" }, { "Gatac Manufacture", "Gatac" }, { "Tumbril Land Systems", "Tumbril" },
+                { "Argo Astronautics", "Argo" }, { "Aegis Dynamics", "Aegis" }, { "Origin Jumpworks", "Origin" }, { "Consolidated Outland", "C.O." } };
+            string k;
+            if (known.TryGetValue(c, out k)) return k;
+            string[] cut = { " Interplanetary", " Spacecraft", " Space Engineering", " Aerospace", " Space Systems", " Corporation", " Group", " Industries", " Industrial", " Inc." };
+            foreach (string x in cut) if (c.EndsWith(x, StringComparison.Ordinal) && c.Length > x.Length + 2) return c.Substring(0, c.Length - x.Length);
+            return c;
+        }
+
+        /// <summary>From the widget: {op:'clear'} empties the hold; {op:'set', ship, from, to} changes the Trade screen's choices
+        /// (only the keys sent); {op:'swap'} swaps from and to.</summary>
         public static void Command(Dictionary<string, object> m)
         {
             string op = m.ContainsKey("op") ? Convert.ToString(m["op"]) : "";
@@ -109,9 +161,32 @@ namespace VerseDeckLink
             {
                 lock (gate) hold.Clear();
                 App.Log("trade: hold cleared from the deck");
-                SaveState();
-                dirty = true;
             }
+            else if (op == "set")
+            {
+                lock (gate)
+                {
+                    if (m.ContainsKey("ship")) pickShip = Convert.ToString(m["ship"]) ?? "";
+                    if (m.ContainsKey("from")) pickFrom = Convert.ToString(m["from"]) ?? "";
+                    if (m.ContainsKey("to")) pickTo = Convert.ToString(m["to"]) ?? "";
+                    if (m.ContainsKey("reach")) pickReach = Convert.ToString(m["reach"]) == "all" ? "all" : "";
+                    if (pickTo == "*") pickTo = "";
+                }
+            }
+            else if (op == "swap")
+            {
+                lock (gate)
+                {
+                    string from = pickFrom;
+                    if (from == "") { Place h = HerePlace(); from = h != null ? h.Key : ""; }
+                    pickFrom = pickTo == "" ? "*" : pickTo;
+                    pickTo = from == "*" ? "" : from;
+                }
+            }
+            else return;
+            SaveState();
+            dirty = true;
+            wake.Set();
         }
 
         // ------------------------------------------------------------------ Game.log
@@ -246,84 +321,231 @@ namespace VerseDeckLink
         {
             Dictionary<string, object> o = new Dictionary<string, object>();
             o["t"] = "trade";
-            List<Term> here; Veh v; List<Lot> lots;
+            Place here, from, to; Veh auto, v; List<Lot> lots; List<Term> hereTerms; string pShip, pFrom, pTo; bool wide;
             lock (gate)
             {
+                o["pick"] = new Dictionary<string, object> { { "ship", pickShip }, { "from", pickFrom }, { "to", pickTo }, { "reach", pickReach } };
                 if (prices.Count == 0 || terms.Count == 0) { o["state"] = "nodata"; o["note"] = "Waiting for UEX prices"; return o; }
-                here = TermsAt(locKey);
-                v = Vehicle(ship);
+                pShip = pickShip; pFrom = pickFrom; pTo = pickTo; wide = pickReach == "all";
+                hereTerms = TermsAt(locKey);
+                here = HerePlace();
+                auto = Vehicle(ship);
+                v = pShip.Length > 0 ? VehicleFull(pShip) : null;
+                if (v == null) v = auto;
+                from = pFrom == "" ? here : pFrom == "*" ? null : Find(pFrom);
+                to = pTo == "" ? null : Find(pTo);
                 lots = new List<Lot>(hold);
-                o["loc"] = locName;
+                o["loc"] = here != null ? here.Name : locName;
                 o["locAt"] = locAt;
                 o["pricesAge"] = (int)(DateTime.UtcNow - pricesAt).TotalMinutes;
             }
             long wallet = Wallet();
             if (wallet >= 0) o["uec"] = wallet;
             if (v != null) { o["ship"] = v.Full; o["scu"] = v.Scu; }
+            o["shipAuto"] = v == null || v == auto && (pShip.Length == 0 || VehicleFull(pShip) == null);
+            if (auto != null) o["detected"] = auto.Full;
+            if (here != null) o["here"] = PlaceInfo(here);
+            if (from != null) o["from"] = PlaceInfo(from);
+            if (to != null) o["to"] = PlaceInfo(to);
+
             double used = 0;
             foreach (Lot l in lots) used += l.Scu;
-
             if (lots.Count > 0)
             {
-                o["state"] = "sell";
                 List<object> hl = new List<object>();
-                foreach (Lot l in lots) hl.Add(SellOptions(l, here));
+                foreach (Lot l in lots) hl.Add(SellOptions(l, hereTerms));
                 o["hold"] = hl;
                 o["used"] = Math.Round(used, 2);
-                return o;
             }
-            if (here.Count == 0) { o["state"] = "noloc"; o["note"] = locKey.Length > 0 ? "No trade terminal known at " + locName : "Location unknown: open the station inventory or plot a route"; return o; }
-            if (v == null) { o["state"] = "noship"; o["note"] = "Sit in your cargo ship once so the deck knows its hold"; return o; }
-            o["state"] = "buy";
-            o["routes"] = BestRoutes(here, v.Scu, wallet);
+
+            // Markets: what the chosen places buy and sell, each priced against the other end (or anywhere).
+            if (from != null) o["mFrom"] = Market(from, to, wide);
+            if (to != null) o["mTo"] = Market(to, from, wide);
+
+            bool noFrom = pFrom == "" && here == null;
+            if (v != null && !noFrom)
+            {
+                List<Dictionary<string, object>> runs = Runs(from, to, v.Scu, wallet, wide);
+                List<object> rl = new List<object>(runs);
+                o["runs"] = rl;
+                // The deck's small Trade block: one line per commodity, best three.
+                List<object> top = new List<object>();
+                HashSet<string> seen = new HashSet<string>();
+                foreach (Dictionary<string, object> d in runs) { if (!seen.Add((string)d["c"])) continue; top.Add(d); if (top.Count == 3) break; }
+                o["routes"] = top;
+            }
+
+            if (lots.Count > 0) o["state"] = "sell";
+            else if (noFrom) { o["state"] = "noloc"; o["note"] = locKey.Length > 0 ? "No trade terminal known at " + locName : "Location unknown: open the station inventory, plot a route, or pick a start"; }
+            else if (v == null) { o["state"] = "noship"; o["note"] = "Pick your ship, or sit in it once so the deck knows its hold"; }
+            else o["state"] = "buy";
             return o;
         }
 
-        static List<object> BestRoutes(List<Term> here, int hold, long wallet)
+        static Dictionary<string, object> PlaceInfo(Place p)
         {
-            List<Dictionary<string, object>> all = new List<Dictionary<string, object>>();
-            HashSet<string> seen = new HashSet<string>();
-            foreach (Term t in here)
+            return new Dictionary<string, object> { { "k", p.Key }, { "n", p.Name }, { "sub", p.Sub }, { "body", p.Body }, { "sys", p.Sys }, { "box", p.Box } };
+        }
+
+        static Place Find(string key) { Place p; return places.TryGetValue(key, out p) ? p : null; }
+
+        /// <summary>The place you are at, from the last location in Game.log. Call under the gate.</summary>
+        static Place HerePlace()
+        {
+            foreach (Term t in TermsAt(locKey)) { Place p; if (placeOf.TryGetValue(t.Id, out p)) return p; }
+            return null;
+        }
+
+        static Veh VehicleFull(string full)
+        {
+            if (string.IsNullOrEmpty(full)) return null;
+            List<Veh> vs; lock (gate) vs = vehicles;
+            foreach (Veh v in vs) if (v.Full == full) return v;
+            return null;
+        }
+
+        static double Hours(long modified) { return modified > 0 ? (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - modified) / 3600.0 : -1; }
+
+        /// <summary>The best cargo runs: buy at a terminal in `from` (null = anywhere), sell at one in `to` (null = anywhere).
+        /// Worked out from UEX prices; a full hold, capped by the stock UEX last saw and by the wallet. Best per commodity
+        /// and pair of places, at most two per commodity, twelve in all.</summary>
+        static List<Dictionary<string, object>> Runs(Place from, Place to, int hold, long wallet, bool wide)
+        {
+            List<Price> ps; Dictionary<int, Term> ts; Dictionary<int, Place> po;
+            lock (gate) { ps = prices; ts = terms; po = placeOf; }
+            Dictionary<int, List<Price>> buys = new Dictionary<int, List<Price>>(), sells = new Dictionary<int, List<Price>>();
+            foreach (Price p in ps)
             {
-                foreach (RouteRow r in RoutesFrom(t.Id))
+                Place pl;
+                if (!po.TryGetValue(p.T, out pl)) continue;
+                if (p.Buy > 0 && (from == null || pl == from)) { List<Price> l; if (!buys.TryGetValue(p.C, out l)) buys[p.C] = l = new List<Price>(); l.Add(p); }
+                if (p.Sell > 0 && (to == null || pl == to)) { List<Price> l; if (!sells.TryGetValue(p.C, out l)) sells[p.C] = l = new List<Price>(); l.Add(p); }
+            }
+            Dictionary<string, KeyValuePair<double, Price[]>> best = new Dictionary<string, KeyValuePair<double, Price[]>>();
+            Dictionary<string, double> scus = new Dictionary<string, double>();
+            foreach (KeyValuePair<int, List<Price>> kv in buys)
+            {
+                List<Price> sl;
+                if (!sells.TryGetValue(kv.Key, out sl)) continue;
+                foreach (Price b in kv.Value)
                 {
-                    if (r.PFrom <= 0 || r.PTo <= r.PFrom) continue;
-                    Term dest;
-                    lock (gate) { if (!terms.TryGetValue(r.To, out dest) || !dest.Live) continue; }
-                    string k = r.C + ">" + r.To;
-                    if (!seen.Add(k)) continue;
-                    Price src = PriceAt(r.C, r.From);
                     double scu = hold;
-                    if (src != null && src.ScuBuy > 0) scu = Math.Min(scu, src.ScuBuy);
-                    if (wallet > 0) scu = Math.Min(scu, Math.Floor(wallet / r.PFrom));
+                    if (b.ScuBuy > 0) scu = Math.Min(scu, b.ScuBuy);
+                    if (wallet > 0) scu = Math.Min(scu, Math.Floor(wallet / b.Buy));
                     scu = Math.Floor(scu);
                     if (scu < 1) continue;
-                    double profit = scu * (r.PTo - r.PFrom);
-                    Dictionary<string, object> d = new Dictionary<string, object>();
-                    d["c"] = r.CName;
-                    d["to"] = PlaceName(dest);
-                    d["toSub"] = Where(dest);
-                    d["buy"] = Math.Round(r.PFrom);
-                    d["sell"] = Math.Round(r.PTo);
-                    d["scu"] = scu;
-                    d["cost"] = Math.Round(scu * r.PFrom);
-                    d["profit"] = Math.Round(profit);
-                    d["gm"] = Math.Round(r.Gm);
-                    if (src != null && src.Modified > 0) d["age"] = (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - src.Modified) / 3600;
-                    all.Add(d);
+                    Place bp = po[b.T];
+                    foreach (Price s in sl)
+                    {
+                        if (s.Sell <= b.Buy) continue;
+                        Place sp = po[s.T];
+                        if (sp == bp) continue;
+                        // Unless asked for every system, stay in one (the picked end's, or the same at both ends).
+                        if (!wide && (from == null || to == null) && sp.Sys != bp.Sys) continue;
+                        double profit = scu * (s.Sell - b.Buy);
+                        string k = b.C + ">" + bp.Key + ">" + sp.Key;
+                        KeyValuePair<double, Price[]> cur;
+                        if (best.TryGetValue(k, out cur) && cur.Key >= profit) continue;
+                        best[k] = new KeyValuePair<double, Price[]>(profit, new[] { b, s });
+                        scus[k] = scu;
+                    }
                 }
             }
-            all.Sort((a, b) => Convert.ToDouble(b["profit"]).CompareTo(Convert.ToDouble(a["profit"])));
-            List<object> top = new List<object>();
-            HashSet<string> commodities = new HashSet<string>();
-            foreach (Dictionary<string, object> d in all)
+            List<KeyValuePair<string, KeyValuePair<double, Price[]>>> all = new List<KeyValuePair<string, KeyValuePair<double, Price[]>>>(best);
+            all.Sort((a, b) => b.Value.Key.CompareTo(a.Value.Key));
+            List<Dictionary<string, object>> outl = new List<Dictionary<string, object>>();
+            Dictionary<int, int> perC = new Dictionary<int, int>();
+            foreach (KeyValuePair<string, KeyValuePair<double, Price[]>> e in all)
             {
-                // One line per commodity, so the three choices differ.
-                if (!commodities.Add((string)d["c"])) continue;
-                top.Add(d);
-                if (top.Count == 3) break;
+                Price b = e.Value.Value[0], s = e.Value.Value[1];
+                int n; perC.TryGetValue(b.C, out n);
+                if (n >= 2) continue;
+                perC[b.C] = n + 1;
+                Place bp = po[b.T], sp = po[s.T];
+                double scu = scus[e.Key];
+                Dictionary<string, object> d = new Dictionary<string, object>();
+                d["c"] = b.CName;
+                d["from"] = bp.Name; d["fromSub"] = bp.Sub + (bp.Sys != sp.Sys ? ", " + bp.Sys : "");
+                d["to"] = sp.Name; d["toSub"] = sp.Sub + (bp.Sys != sp.Sys ? ", " + sp.Sys : "");
+                d["fk"] = bp.Key; d["tk"] = sp.Key;
+                d["buy"] = Math.Round(b.Buy); d["sell"] = Math.Round(s.Sell);
+                d["scu"] = scu; d["cost"] = Math.Round(scu * b.Buy); d["profit"] = Math.Round(e.Value.Key);
+                d["margin"] = Math.Round(s.Sell - b.Buy);
+                if (b.ScuBuy > 0) d["stock"] = Math.Round(b.ScuBuy);
+                d["box"] = Math.Min(bp.Box > 0 ? bp.Box : 99, sp.Box > 0 ? sp.Box : 99);
+                double age = Math.Max(Hours(b.Modified), Hours(s.Modified));
+                if (age >= 0) d["age"] = (int)age;
+                if (bp.Sys != sp.Sys) d["jump"] = true;
+                double gm = Distance(b.T, s.T);
+                if (gm >= 0) d["gm"] = Math.Round(gm);
+                outl.Add(d);
+                if (outl.Count == 12) break;
             }
-            return top;
+            // Equal profits (the same price at two places): the nearer one first.
+            Comparison<Dictionary<string, object>> cmp = (x, y) =>
+            {
+                int c = Convert.ToDouble(y["profit"]).CompareTo(Convert.ToDouble(x["profit"]));
+                if (c != 0) return c;
+                double gx = x.ContainsKey("gm") ? Convert.ToDouble(x["gm"]) : 1e9, gy = y.ContainsKey("gm") ? Convert.ToDouble(y["gm"]) : 1e9;
+                return gx.CompareTo(gy);
+            };
+            for (int i = 1; i < outl.Count; i++)
+                for (int j = i; j > 0 && cmp(outl[j - 1], outl[j]) > 0; j--) { Dictionary<string, object> t = outl[j]; outl[j] = outl[j - 1]; outl[j - 1] = t; }
+            return outl;
+        }
+
+        /// <summary>What a place buys and sells. Each commodity it sells is priced against the best place to sell it
+        /// (in `other` when one is picked); each it buys against the cheapest place to get it.</summary>
+        static Dictionary<string, object> Market(Place at, Place other, bool wide)
+        {
+            List<Price> ps; Dictionary<int, Place> po;
+            lock (gate) { ps = prices; po = placeOf; }
+            Dictionary<int, Price> buyHere = new Dictionary<int, Price>(), sellHere = new Dictionary<int, Price>();
+            Dictionary<int, Price> bestSell = new Dictionary<int, Price>(), bestBuy = new Dictionary<int, Price>();
+            foreach (Price p in ps)
+            {
+                Place pl;
+                if (!po.TryGetValue(p.T, out pl)) continue;
+                Price cur;
+                if (pl == at)
+                {
+                    if (p.Buy > 0 && (!buyHere.TryGetValue(p.C, out cur) || p.Buy < cur.Buy)) buyHere[p.C] = p;
+                    if (p.Sell > 0 && (!sellHere.TryGetValue(p.C, out cur) || p.Sell > cur.Sell)) sellHere[p.C] = p;
+                    continue;
+                }
+                if (other != null && pl != other) continue;
+                if (other == null && !wide && pl.Sys != at.Sys) continue;
+                if (p.Sell > 0 && (!bestSell.TryGetValue(p.C, out cur) || p.Sell > cur.Sell)) bestSell[p.C] = p;
+                if (p.Buy > 0 && (!bestBuy.TryGetValue(p.C, out cur) || p.Buy < cur.Buy)) bestBuy[p.C] = p;
+            }
+            List<Dictionary<string, object>> buy = new List<Dictionary<string, object>>(), sell = new List<Dictionary<string, object>>();
+            foreach (Price p in buyHere.Values)
+            {
+                Dictionary<string, object> d = new Dictionary<string, object> { { "c", p.CName }, { "price", Math.Round(p.Buy) } };
+                if (p.ScuBuy > 0) d["stock"] = Math.Round(p.ScuBuy);
+                double age = Hours(p.Modified); if (age >= 0) d["age"] = (int)age;
+                Price s;
+                if (bestSell.TryGetValue(p.C, out s)) { d["best"] = po[s.T].Name; d["bk"] = po[s.T].Key; d["bp"] = Math.Round(s.Sell); d["margin"] = Math.Round(s.Sell - p.Buy); }
+                buy.Add(d);
+            }
+            foreach (Price p in sellHere.Values)
+            {
+                Dictionary<string, object> d = new Dictionary<string, object> { { "c", p.CName }, { "price", Math.Round(p.Sell) } };
+                double age = Hours(p.Modified); if (age >= 0) d["age"] = (int)age;
+                Price b;
+                if (bestBuy.TryGetValue(p.C, out b)) { d["best"] = po[b.T].Name; d["bk"] = po[b.T].Key; d["bp"] = Math.Round(b.Buy); d["margin"] = Math.Round(p.Sell - b.Buy); }
+                sell.Add(d);
+            }
+            Comparison<Dictionary<string, object>> byMargin = (a, b) =>
+            {
+                double ma = a.ContainsKey("margin") ? Convert.ToDouble(a["margin"]) : -1e12, mb = b.ContainsKey("margin") ? Convert.ToDouble(b["margin"]) : -1e12;
+                int c = mb.CompareTo(ma);
+                return c != 0 ? c : Convert.ToDouble(b["price"]).CompareTo(Convert.ToDouble(a["price"]));
+            };
+            buy.Sort(byMargin); sell.Sort(byMargin);
+            if (buy.Count > 24) buy.RemoveRange(24, buy.Count - 24);
+            if (sell.Count > 24) sell.RemoveRange(24, sell.Count - 24);
+            return new Dictionary<string, object> { { "k", at.Key }, { "n", at.Name }, { "buy", new List<object>(buy) }, { "sell", new List<object>(sell) } };
         }
 
         static Dictionary<string, object> SellOptions(Lot l, List<Term> here)
@@ -604,11 +826,53 @@ namespace VerseDeckLink
                     {
                         Id = I(e, "id"), Name = S(e, "name"), Nick = S(e, "nickname"), Station = S(e, "space_station_name"), City = S(e, "city_name"),
                         Outpost = S(e, "outpost_name"), Display = S(e, "displayname"), Code = S(e, "code"), Planet = S(e, "planet_name"), Moon = S(e, "moon_name"),
-                        System = S(e, "star_system_name"), Type = S(e, "type"), Live = I(e, "is_available_live") == 1
+                        System = S(e, "star_system_name"), Orbit = S(e, "orbit_name"), Type = S(e, "type"), Live = I(e, "is_available_live") == 1,
+                        Box = I(e, "max_container_size")
                     };
                     d[t.Id] = t;
                 }
             terms = d;
+            BuildPlaces();
+        }
+
+        static readonly Regex LagRx = new Regex(@"Lagrange Point (\d)");
+
+        /// <summary>Groups the live commodity terminals into places (station, city, outpost). Call under the gate.</summary>
+        static void BuildPlaces()
+        {
+            Dictionary<string, Place> ps = new Dictionary<string, Place>();
+            Dictionary<int, Place> po = new Dictionary<int, Place>();
+            foreach (Term t in terms.Values)
+            {
+                if (!t.Live || (t.Type != "commodity" && t.Type != "commodity_raw")) continue;
+                string name = PlaceName(t);
+                string key = Norm(name);
+                if (key.Length == 0) continue;
+                Place p;
+                if (!ps.TryGetValue(key, out p))
+                {
+                    bool isGate = name.IndexOf("Gateway", StringComparison.Ordinal) >= 0;
+                    string body = !string.IsNullOrEmpty(t.Planet) ? t.Planet : isGate ? "Gateways" : "Deep space";
+                    string sub;
+                    Match lm = LagRx.Match(t.Orbit ?? "");
+                    if (!string.IsNullOrEmpty(t.Moon)) sub = t.Moon + ", " + t.Planet;
+                    else if (lm.Success) sub = (lm.Index > 0 ? t.Orbit.Substring(0, lm.Index).Trim() + " " : "") + "L" + lm.Groups[1].Value;
+                    else if (isGate) sub = "Jump gateway";
+                    else if (!string.IsNullOrEmpty(t.Station) && !string.IsNullOrEmpty(t.Planet)) sub = t.Planet + " orbit";
+                    else if (!string.IsNullOrEmpty(t.Planet)) sub = t.Planet;
+                    else sub = !string.IsNullOrEmpty(t.Orbit) ? t.Orbit : t.System ?? "";
+                    string kind = !string.IsNullOrEmpty(t.Station) ? "station" : !string.IsNullOrEmpty(t.City) ? "city" : "outpost";
+                    p = new Place { Key = key, Name = name, Sys = t.System ?? "", Body = body, Sub = sub, Kind = kind };
+                    ps[key] = p;
+                }
+                p.Terms.Add(t.Id);
+                if (t.Box > p.Box) p.Box = t.Box;
+                po[t.Id] = p;
+            }
+            places = ps;
+            placeOf = po;
+            catalog = null;
+            catalogVer++;
         }
 
         static void ParseVehicles(string json)
@@ -617,6 +881,8 @@ namespace VerseDeckLink
             using (JsonDocument doc = JsonDocument.Parse(json))
                 foreach (JsonElement e in Data(doc)) l.Add(new Veh { Name = S(e, "name"), Full = S(e, "name_full"), Company = S(e, "company_name"), Scu = (int)N(e, "scu") });
             vehicles = l;
+            catalog = null;
+            catalogVer++;
         }
 
         static void ParsePrices(string json)
@@ -632,7 +898,12 @@ namespace VerseDeckLink
             prices = l;
         }
 
-        static string S(JsonElement e, string k) { JsonElement v; return e.TryGetProperty(k, out v) && v.ValueKind == JsonValueKind.String ? v.GetString() : ""; }
+        static string S(JsonElement e, string k)
+        {
+            JsonElement v;
+            string s = e.TryGetProperty(k, out v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+            return s.IndexOf('&') >= 0 ? System.Net.WebUtility.HtmlDecode(s) : s;   // UEX escapes some names (Grey&apos;s Market)
+        }
         static double N(JsonElement e, string k)
         {
             JsonElement v;
@@ -654,6 +925,7 @@ namespace VerseDeckLink
                 lock (gate)
                 {
                     locKey = Str(d, "loc"); locAt = Str(d, "locAt"); lastTs = Str(d, "lastTs"); ship = Str(d, "ship");
+                    pickShip = Str(d, "pickShip"); pickFrom = Str(d, "pickFrom"); pickTo = Str(d, "pickTo"); pickReach = Str(d, "pickReach");
                     locName = Pretty(locKey);
                     hold.Clear();
                     if (d.ContainsKey("hold") && d["hold"] is System.Collections.ArrayList)
@@ -680,6 +952,7 @@ namespace VerseDeckLink
                 lock (gate)
                 {
                     d["loc"] = locKey; d["locAt"] = locAt; d["lastTs"] = lastTs; d["ship"] = ship;
+                    d["pickShip"] = pickShip; d["pickFrom"] = pickFrom; d["pickTo"] = pickTo; d["pickReach"] = pickReach;
                     List<object> h = new List<object>();
                     foreach (Lot l in hold)
                         h.Add(new Dictionary<string, object> { { "c", l.C }, { "name", l.Name }, { "guid", l.Guid }, { "scu", l.Scu }, { "paid", l.Paid }, { "from", l.From ?? "" }, { "at", l.At ?? "" } });
@@ -699,12 +972,12 @@ namespace VerseDeckLink
         // ------------------------------------------------------------------ one-shot check
 
         /// <summary>--trade-check [Game.log]: feed a log through, print the hold and the deck message. Writes nothing.</summary>
-        public static string Check(string log, string shipCls, long wallet)
+        public static string Check(string log, string shipCls, long wallet, string from, string to, string pick)
         {
             Persist = false;
             LoadCache();
             Refresh();
-            lock (gate) { hold.Clear(); lastTs = ""; locKey = ""; locAt = ""; ship = shipCls ?? ""; }
+            lock (gate) { hold.Clear(); lastTs = ""; locKey = ""; locAt = ""; ship = shipCls ?? ""; pickShip = ""; pickFrom = ""; pickTo = ""; }
             walletCache = wallet;
             if (!string.IsNullOrEmpty(log))
             {
@@ -713,6 +986,7 @@ namespace VerseDeckLink
                 using (StreamReader r = new StreamReader(fs)) { string l; while ((l = r.ReadLine()) != null) lines.Add(l); }
                 OnLines(lines);
             }
+            lock (gate) { pickFrom = from ?? ""; pickTo = to ?? ""; pickShip = pick ?? ""; }
             Dictionary<string, object> m = Compute();
             return App.Json().Serialize(m);
         }

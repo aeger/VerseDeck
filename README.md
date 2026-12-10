@@ -105,7 +105,7 @@ the desk:
 - where you are, the zone, a locked quantum route and the current objective
 - the cockpit warning lamps (PWR, WPN, THR, SHLD, COOL, RADR, PROX, HIT, MISL), lit the way the game lights them
 
-Under them is a big tile for each tab: Flight, Industry, Ground, On Foot, Data and Combat. Tap one to go there,
+Under them is a big tile for each tab: Flight, Industry, Ground, On Foot, Data, Trade and Combat. Tap one to go there,
 and tap **Home** at the left of the tabs to come back. The deck does not leave Home by itself; Auto Switch only
 changes tabs once you are on one. The ship readings need the game's telemetry (see Live state from the game).
 
@@ -114,8 +114,9 @@ changes tabs once you are on one. The ship readings need the game's telemetry (s
 The Combat screen is for a fight. It opens by itself the moment something locks on to you or you take a hit,
 and you can open it any time from its tab or the Home tile.
 
-- **Lock on:** the screen turns amber. **Missile inbound** (a missile is in the air): it pulses red and the two
-  big **Decoy** and **Noise** buttons pulse too, with how many you have left in large numbers.
+- **Lock on:** the screen turns amber. **Missile inbound** (a missile is in the air): it pulses red and the
+  **Decoy** and **Noise** buttons (stacked in one column) pulse too, with how many you have left in large numbers.
+- The left panel says what is happening and shows the cockpit warning lamps large, three by three.
 - **Hits** flash the edges of the screen, on every page, and are counted while the Combat screen is open.
   **Shields down** shows when the shield lamp lights.
 - Beside them: guns ready, health, SCM / NAV, speed, boost and hydrogen, and keys for Attacker, Next Hostile,
@@ -294,16 +295,37 @@ choose.
 
 ### Trade
 
-Pick **Trade** into any slot. Verse Deck Link works it out from three things:
+**Trade** has its own full page (the Trade tab, or the Trade tile on Home), and there is also a small Trade
+block you can pick into any slot. Both are worked out by Verse Deck Link.
+
+Across the top of the page:
+
+- **Ship:** Auto uses the ship you fly (or last flew with a cargo hold). Tap it to pick any cargo ship instead,
+  by maker; its hold size sets how much a run carries.
+- **From:** Here (where Game.log says you are), Anywhere, or a place picked by system, planet and station,
+  city or outpost.
+- **To:** Anywhere (the best place to sell), or a place picked the same way.
+- **Swap** swaps From and To. **Reach** keeps runs inside one system, or lets them cross jump points.
+
+Below that:
+
+- **Best runs** for that choice, up to twelve (at most two per commodity): commodity, stock, both ends with
+  where they are, distance, buy and sell price per SCU, how many SCU and what it costs, and the profit. Tap a
+  run to lock both ends to it and see everything else worth carrying on that lane.
+- **Markets** for the places picked: what From sells (and the best place in reach to sell each one), what it
+  buys (and the cheapest place to get each one), and the same for To. Tap a row to jump to that other place.
+- **Hold**, after you buy cargo: what you carry and the best places to sell it, with Clear hold.
+
+The data comes from:
 
 - **Prices** from [UEX](https://uexcorp.space), the community price site (no account needed). Prices refresh
   every 30 minutes while the game runs and are kept on disk, so the block still works offline with the last copy.
 - **Where you are**, from `Game.log`: the station or town you open an inventory at, or the start point of a
-  plotted route. Until one of those happens the block asks where you are.
+  plotted route. Until one of those happens, From: Here asks where you are (pick a start instead).
 - **Your wallet and ship** from the game's telemetry. The deck remembers the last ship with a cargo hold, since
   you trade on foot at the terminal.
 
-With an empty hold it shows the three best runs from here (one per commodity): profit, how many SCU (the
+The small block follows the page's choices. With an empty hold it shows the three best runs (one per commodity): profit, how many SCU (the
 smallest of your hold, the terminal's stock and what you can afford), buy and sell price and distance. After a
 commodity purchase it switches to the hold: what you bought and paid, and the three best places to sell it.
 Selling takes it off again. A red or yellow tag shows a price UEX hasn't seen updated for days.

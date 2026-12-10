@@ -1,0 +1,8 @@
+[
+ {"tapSel":".hm-tile[data-go='trade']"},
+ {"wait":700},
+ {"shot":"dev/shots/trade-small.png"},
+ {"tapSel":".td-sel[data-tp='from']"},
+ {"wait":500},
+ {"shot":"dev/shots/trade-small-pick.png"}
+]

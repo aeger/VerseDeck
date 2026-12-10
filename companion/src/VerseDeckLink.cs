@@ -40,7 +40,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.2.0";
+        public const string Version = "2.3.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -94,7 +94,7 @@ namespace VerseDeckLink
             bool record = false;
             string sticks = null;
             string data = null;
-            string tradeLog = null, tradeShip = null;
+            string tradeLog = null, tradeShip = null, tradeFrom = "", tradeTo = "", tradePick = "";
             long tradeUec = -1;
             bool tradeCheck = false;
             for (int i = 0; i < args.Length; i++)
@@ -110,6 +110,9 @@ namespace VerseDeckLink
                 else if (args[i] == "--trade-check") { tradeCheck = true; if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) tradeLog = args[++i]; }
                 else if (args[i] == "--ship" && i + 1 < args.Length) tradeShip = args[++i];
                 else if (args[i] == "--uec" && i + 1 < args.Length) long.TryParse(args[++i], out tradeUec);
+                else if (args[i] == "--from" && i + 1 < args.Length) tradeFrom = args[++i];
+                else if (args[i] == "--to" && i + 1 < args.Length) tradeTo = args[++i];
+                else if (args[i] == "--pick-ship" && i + 1 < args.Length) tradePick = args[++i];
             }
             DataDir = data ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VerseDeckLink");
             Directory.CreateDirectory(DataDir);
@@ -134,7 +137,8 @@ namespace VerseDeckLink
             {
                 // One-shot: run a Game.log through the trade reader and print what the Trade block would show.
                 Config = Config.Load();
-                Console.WriteLine(Trade.Check(tradeLog, tradeShip, tradeUec));
+                Console.WriteLine(Trade.Check(tradeLog, tradeShip, tradeUec, tradeFrom, tradeTo, tradePick));
+                if (Array.IndexOf(args, "--cat") >= 0) Console.WriteLine(Json().Serialize(Trade.Catalog()));
                 return 0;
             }
 
@@ -1627,7 +1631,7 @@ namespace VerseDeckLink
 
         private Dictionary<string, object> Hello()
         {
-            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message(), "trade", Trade.Message());
+            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message(), "trade", Trade.Message(), "tradecat", Trade.Catalog());
         }
 
         private void Send(Client c, object message)

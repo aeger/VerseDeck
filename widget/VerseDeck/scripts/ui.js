@@ -6,7 +6,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var cache = {};
   var deck = null;          // normalised: { views: [...], groups: { id: group } }
-  var viewId = 'home';      // a view id, 'data' for the telemetry panels, or 'home' for the start page
+  var viewId = 'home';      // a view id, 'data' for the telemetry panels, 'home' for the start page or 'trade' for the trade screen
+  function fullPage(id) { return id === 'data' || id === 'home' || id === 'trade'; }
   var lastDeckView = {};    // context -> the view last used for it
   var screens = [];         // the current view's blocks, split into as many screens as the slot needs
   var screenIdx = 0;
@@ -178,7 +179,7 @@
   }
 
   function currentView() {
-    if (!deck || viewId === 'data' || viewId === 'home') return null;
+    if (!deck || fullPage(viewId)) return null;
     for (var i = 0; i < deck.views.length; i++) if (deck.views[i].id === viewId) return deck.views[i];
     return deck.views[0] || null;
   }
@@ -794,6 +795,7 @@
       tabs += tab(v.id, v.label, v.short, (VD.icons[v.icon] && v.icon) || VIEW_ICON[v.id] || CTX_ICON[v.context] || 'hud', '');
     }
     tabs += tab('data', 'Data', 'DATA', 'system', ' vt-data');
+    tabs += tab('trade', 'Trade', 'TRD', 'trade', ' vt-trade');
     tabs += '<div class="vtab vt-cbt' + (VD.screens && VD.screens.combatOn() ? ' on' : '') + '" data-combat="1">' + icon('combat') +
       '<span class="lg">Combat</span><span class="sm">CBT</span></div>';
     // The Drawn / Grid switch: both choices shown, the one in use lit.
@@ -820,8 +822,9 @@
     var app = $('app');
     app.classList.toggle('view-data', viewId === 'data');
     app.classList.toggle('view-home', viewId === 'home');
+    app.classList.toggle('view-trade', viewId === 'trade');
     renderTabs();
-    if (viewId === 'data' || viewId === 'home') {
+    if (fullPage(viewId)) {
       screens = [];
       pickSlot = -1;
       html('pager', '');
@@ -873,7 +876,7 @@
 
   function setView(id, byUser) {
     if (!deck) return;
-    if (id !== 'data' && id !== 'home') {
+    if (!fullPage(id)) {
       var ok = false;
       for (var i = 0; i < deck.views.length; i++) if (deck.views[i].id === id) { ok = true; lastDeckView[deck.views[i].context] = id; }
       if (!ok) id = deck.views.length ? deck.views[0].id : 'data';
@@ -1328,7 +1331,7 @@
       else if (viewId === 'data') setView(viewFor(ctx) || viewFor('ship'), false);
     }
     if (deck && deckShown && has) {
-      var free = viewId !== 'data' && viewId !== 'home' && pickSlot < 0 && now - userPickedAt > 4000;
+      var free = !fullPage(viewId) && pickSlot < 0 && now - userPickedAt > 4000;
       if (lastCtx === null) {
         if (free) setView(viewFor(ctx) || viewId, false);
       } else if (ctx !== lastCtx && env.settings.autoPage && free) {
@@ -1581,7 +1584,7 @@
     },
     setDeck: function (d) {
       deck = normalise(d);
-      var ok = viewId === 'data' || viewId === 'home';
+      var ok = fullPage(viewId);
       for (var i = 0; i < deck.views.length; i++) if (deck.views[i].id === viewId) ok = true;
       if (!ok) viewId = deck.views.length ? deck.views[0].id : 'data';
       lastDeckView = {};
@@ -1604,6 +1607,8 @@
     views: function () { return deck ? deck.views : []; },
     tabs: function () { cache.vtabs = null; renderTabs(); },
     closePicker: closePicker,
+    /** Sends a Trade screen choice to Verse Deck Link. */
+    trade: function (m) { onTrade(m); },
     h: { esc: esc, icon: icon, keyHtml: keyHtml, findKey: findKey, compact: compact, dur: dur, pad2: pad2, num: num, SEP: SEP }
   };
 })(globalThis.VD = globalThis.VD || {});

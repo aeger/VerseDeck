@@ -197,6 +197,7 @@
       out += tile('data-go="' + h.esc(v.id) + '"', (VD.icons[v.icon] && v.icon) || VIEW_ICON[v.id] || 'hud', v.label, SUB[v.id] || '', v.id === here ? 'here' : '');
     }
     out += tile('data-go="data"', 'system', 'Data', 'Nav, contracts, rig', 'data');
+    out += tile('data-go="trade"', 'trade', 'Trade', 'Cargo runs and prices', 'trd');
     out += tile('data-go="@combat"', 'combat', 'Combat', 'Missiles, decoys, hits', 'cbt');
     return out;
   }
@@ -289,6 +290,7 @@
     track(s, env, x.now);
     if (VD.ui.view() === 'home' || cb.on) renderHome(S, env, s, x);
     if (cb.on) renderCombat(S, env, s, x);
+    else if (VD.ui.view() === 'trade' && VD.tradeScreen) VD.tradeScreen.render(env);
   }
 
   function toggleCombat() {
