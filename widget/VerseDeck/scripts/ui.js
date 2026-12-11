@@ -30,6 +30,10 @@
   var latched = {}; // `latch` keys held down until tapped again: key id -> true
   var telSt = {};   // key id -> true / false, from the game's telemetry (absent: the game does not say)
   var telKey = '';
+  var telGear = {}, gearKey = '';  // flt.gear / flt.vtol -> deployed, deploying, retracting or retracted (from telemetry)
+  var mining = null, mineKey = ''; // the mining reader's last message from Verse Deck Link
+  var onMining = function () {};
+  var jobArm = { id: '', at: 0 };  // a refinery job tapped once (tap again to remove it)
   var picks = {};           // view id -> { base, groups }: the blocks the user put in that view's slots
   var pickSlot = -1;        // the slot whose block list is open, or -1
   var pickTimer = 0;
@@ -303,9 +307,126 @@
       : (o.art ? VD.art.use(o.art) : icon(key.icon)) + '<span class="kl' + (/[^\s\/]{11,}/.test(key.label) ? ' long' : '') + '">' + esc(key.label) + '</span>' +
         (o.sub ? '<span class="ksub">' + esc(o.sub) + '</span>' : '') + (o.pips ? '<span class="kpips"><i></i><i></i><i></i><i></i></span>' : '');
     return '<button type="button" class="key' + (key.tone ? ' ' + esc(key.tone) : '') + (o.cls ? ' ' + o.cls : '') + (unbound ? ' unbound' : '') +
-      (latched[key.id] ? ' latched' : '') + (telSt[key.id] === true && !FLIPS[key.id] ? ' live-on' : '') + '" data-key="' + esc(key.id) + '">' +
+      (latched[key.id] ? ' latched' : '') + (telSt[key.id] === true && !FLIPS[key.id] ? ' live-on' : '') + gearCls(key.id) + '" data-key="' + esc(key.id) + '">' +
       '<span class="kp"></span><span class="kb">' + esc(bindLabel(key)) + '</span>' +
-      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : key.mode === 'latch' ? '<span class="kh">' + (latched[key.id] ? 'HELD' : 'TAP') + '</span>' : '') + body + '</button>';
+      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : key.mode === 'latch' ? '<span class="kh">' + (latched[key.id] ? 'HELD' : 'TAP') + '</span>' : '') + body + gearChip(key.id) + '</button>';
+  }
+
+  /* ---------- landing gear and VTOL, as the game reports them ----------
+   * Down: the key turns green. Moving: it flashes amber. Up: it stays plain. A chip on the key says which. */
+  var GEAR_FIELD = { 'flt.gear': 'gear', 'flt.vtol': 'vtol' };
+  var GEAR_WORDS = {
+    'flt.gear': { deployed: 'DOWN', deploying: 'LOWERING', retracting: 'RAISING', retracted: 'UP' },
+    'flt.vtol': { deployed: 'ON', deploying: 'TURNING ON', retracting: 'TURNING OFF', retracted: 'OFF' }
+  };
+  function gearStates(t) {
+    var st = {};
+    if (!t || t.state !== 'live' || !t.data || !t.data.ship) return st;
+    for (var id in GEAR_FIELD) { var v = t.data.ship[GEAR_FIELD[id]]; if (v && GEAR_WORDS[id][v]) st[id] = v; }
+    return st;
+  }
+  function gearCls(id) {
+    var v = telGear[id];
+    return !v ? '' : v === 'deployed' ? ' gs-down' : v === 'retracted' ? ' gs-up' : ' gs-moving';
+  }
+  function gearChip(id) { var v = telGear[id]; return v ? '<span class="kgs">' + esc(GEAR_WORDS[id][v]) + '</span>' : ''; }
+  /** Repaints the gear and VTOL keys when what the game reports changes. */
+  function paintGear(next) {
+    var k = JSON.stringify(next);
+    if (k === gearKey) return;
+    gearKey = k;
+    var prev = telGear;
+    telGear = next;
+    for (var id in GEAR_FIELD) {
+      if (prev[id] === next[id]) continue;
+      var els = keyEls(id);
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        el.classList.remove('gs-down', 'gs-up', 'gs-moving');
+        var c = gearCls(id);
+        if (c) el.classList.add(c.trim());
+        var chip = el.querySelector('.kgs');
+        if (!next[id]) { if (chip) chip.parentNode.removeChild(chip); continue; }
+        if (!chip) { chip = document.createElement('span'); chip.className = 'kgs'; el.appendChild(chip); }
+        chip.textContent = GEAR_WORDS[id][next[id]];
+      }
+    }
+  }
+
+  /* ---------- the mining readout: the rock, the hold and refinery jobs ----------
+   * Verse Deck Link reads the game's SCAN RESULTS and CARGO panels and the refinery terminal (the game
+   * reports none of this), and sends {t:'mining', active, status, scan, cargo, quote, jobs}. */
+  function clock(ms) {
+    var d = new Date(ms), h = d.getHours();
+    return ((h + 11) % 12 + 1) + ':' + pad2(d.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM');
+  }
+  function left(ms) {
+    var m = Math.max(0, Math.round(ms / 60000));
+    return m >= 60 ? Math.floor(m / 60) + 'h ' + pad2(m % 60) + 'm' : m + 'm';
+  }
+  function shortStation(s) {
+    var m = /^([A-Z]{2,4}-L\d)\b/.exec(s || '');
+    return m ? m[1] : (s || 'Refinery').replace(/ Station$/i, '');
+  }
+  var MINE_STATUS = {
+    off: 'Start Star Citizen to read the scanner',
+    waiting: 'Bring the game to the front to read the scanner',
+    reading: 'Point the mining laser at a rock to scan it',
+    idle: 'Point the mining laser at a rock to scan it',
+    error: 'The screen reader hit an error (see link.log)'
+  };
+  function grp(v) { return Math.round(v).toLocaleString('en-US'); }
+  function miningHtml(m) {
+    var now = Date.now(), out = '', i;
+    var sc = m && m.scan, cg = m && m.cargo, jobs = (m && m.jobs) || [], q = m && m.quote;
+    if (sc) {
+      var parts = (sc.parts || []).slice().sort(function (a, b) { return b.pct - a.pct; }).slice(0, 3), rows = '';
+      for (i = 0; i < parts.length; i++) {
+        var p = parts[i], inert = /inert/i.test(p.n);
+        rows += '<div class="mi-p' + (inert ? ' inert' : '') + '"><i style="width:' + Math.max(2, Math.min(100, p.pct)).toFixed(1) + '%"></i>' +
+          '<span class="n">' + esc(p.n.replace(/ \((Ore|Raw)\)$/i, '')) + '</span>' + (p.q && !inert ? '<span class="q">Q' + p.q + '</span>' : '') +
+          '<span class="pc">' + (p.pct >= 10 ? Math.round(p.pct) : p.pct.toFixed(1)) + '%</span></div>';
+      }
+      var stat = function (k, v) { return '<div class="mi-st"><small>' + k + '</small><b>' + v + '</b></div>'; };
+      var diff = sc.diff ? sc.diff.toLowerCase().replace(/\s+/g, '') : '';
+      out += '<div class="mi-rock' + (now - sc.at > 90000 ? ' stale' : '') + '"><div class="mi-h"><span class="mi-k">Rock</span><b>' + esc(sc.ore.replace(/ \((Ore|Raw)\)$/i, '')) + '</b>' +
+        (sc.diff ? '<span class="mi-diff d-' + esc(diff) + '">' + esc(sc.diff) + '</span>' : '') + '</div>' +
+        '<div class="mi-stats">' + stat('Mass', grp(sc.mass)) + stat('Resist', sc.res != null ? sc.res + '%' : '--') +
+        stat('Instab', sc.inst != null ? sc.inst : '--') + stat('Size', sc.scu != null ? sc.scu + ' SCU' : '--') + '</div>' +
+        '<div class="mi-parts">' + rows + '</div>' +
+        '<div class="mi-val">' + (sc.value ? '<span>Worth refined</span><b>' + grp(sc.value) + '</b><small>aUEC</small>'
+          : '<span>' + (sc.ok ? 'No UEX price for this ore' : 'Reading the scan...') + '</span>') + '</div></div>';
+    } else {
+      out += '<div class="mi-rock none"><div class="mi-h"><span class="mi-k">Rock</span><b>No scan yet</b></div><p>' +
+        esc(m ? (MINE_STATUS[m.status] || MINE_STATUS.idle) : 'Needs Verse Deck Link 2.4 or newer') + '</p></div>';
+    }
+    if (cg) {
+      var pct = cg.cap > 0 ? Math.min(100, 100 * cg.used / cg.cap) : 0;
+      out += '<div class="mi-hold"><span class="mi-k">Hold</span><div class="bar' + (pct >= 90 ? ' full' : '') + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+        '<b>' + (Math.round(cg.used * 10) / 10) + '</b><small>/ ' + Math.round(cg.cap) + ' SCU</small></div>';
+    }
+    var list = jobs.slice().sort(function (a, b) { return a.ready - b.ready; });
+    if (list.length || q) {
+      out += '<div class="mi-jobs"><span class="mi-k">Refinery' + (list.length > 2 ? ' · ' + list.length + ' jobs' : '') + '</span>';
+      for (i = 0; i < Math.min(2, list.length); i++) {
+        var j = list[i], done = j.ready <= now, armed = jobArm.id === j.id && now - jobArm.at < 3000;
+        out += '<div class="mi-job' + (done ? ' done' : '') + (armed ? ' armed' : '') + '" data-mjob="' + esc(j.id) + '">' +
+          '<b>' + esc(shortStation(j.station)) + '</b><span>' + (armed ? 'Tap again to remove' : done ? 'Ready since ' + clock(j.ready) : 'Ready ' + clock(j.ready)) + '</span>' +
+          '<em>' + (done ? 'READY' : left(j.ready - now)) + '</em></div>';
+      }
+      if (q && !list.length) out += '<div class="mi-job quote"><b>Quote</b><span>' + num(q.cost) + ' aUEC · ' + left(q.mins * 60000) + '</span><em>CONFIRM</em></div>';
+      out += '</div>';
+    }
+    return out;
+  }
+  /** Refreshes the mining readout on screen when its text changes (the countdown moves once a minute). */
+  function applyMining(m) {
+    mining = m || null;
+    var html = miningHtml(mining);
+    if (html === mineKey) return;
+    mineKey = html;
+    var els = document.querySelectorAll('.mn-info');
+    for (var i = 0; i < els.length; i++) els[i].innerHTML = html;
   }
 
   /* ---------- styled blocks: every key block except Danger has its own drawn panel ----------
@@ -459,11 +580,12 @@
       if (!all(f, ['mine.mode', 'mine.lasertype', 'mine.laser', 'mine.mod1', 'mine.mod2', 'mine.mod3', 'mine.jettison'])) return null;
       var hex = '';
       for (var i = 1; i <= 3; i++) hex += keyHtml(f('mine.mod' + i), { cls: 'hex', inner: '<span class="hn">' + i + '</span>' });
-      return '<div class="sk sk-mn"><div class="skc">' +
-        '<div class="sk-strip">' + keyHtml(f('mine.mode'), { cls: 'wide' }) + keyHtml(f('mine.lasertype'), { cls: 'wide' }) + '</div>' +
+      // Big stacked buttons on the left (fingers, not a mouse), the rock to fire at, and what the scanner reads.
+      var big = function (id, cls) { var k = f(id); return keyHtml(k, { cls: 'mbig' + (cls ? ' ' + cls : ''), inner: icon(k.icon) + '<span class="kl">' + esc(k.label) + '</span>' }); };
+      return '<div class="sk sk-mn"><div class="mn-ctl">' + big('mine.mode', 'go') + big('mine.lasertype') + big('mine.jettison', 'jet') + '</div>' +
         '<div class="sk-mine"><div class="sk-rack"><span class="sk-cap">Modules</span>' + hex + '</div>' +
         keyHtml(f('mine.laser'), { cls: 'scene', inner: VD.art.use('mine-scene', 'sc') + '<span class="kl">' + esc(f('mine.laser').label) + '</span><span class="ksub">Tap the rock</span>' }) + '</div>' +
-        keyHtml(f('mine.jettison'), { cls: 'wide jet' }) + '</div></div>';
+        '<div class="mn-info">' + miningHtml(mining) + '</div></div>';
     },
     // Salvage: a nudge pad for each head either side of the hull plate with its two beams, cut and spacing keys below.
     salv: function (f) {
@@ -1001,6 +1123,7 @@
 
   /** Applies a telemetry update to the keys on screen, touching only the keys whose state changed. */
   function applyTel(t) {
+    paintGear(gearStates(t));
     var next = telStates(t);
     var key = JSON.stringify(next);
     if (key === telKey) return;
@@ -1072,6 +1195,16 @@
       if (sp) {
         e.preventDefault();
         openPicker(Number(sp.getAttribute('data-slot')));
+        return;
+      }
+      var mj = e.target.closest ? e.target.closest('[data-mjob]') : null;
+      if (mj) {
+        e.preventDefault();
+        var jid = mj.getAttribute('data-mjob'), now = Date.now(), done = mj.classList.contains('done');
+        if (done || (jobArm.id === jid && now - jobArm.at < 3000)) { jobArm = { id: '', at: 0 }; onMining({ op: 'clear', id: jid }); }
+        else jobArm = { id: jid, at: now };
+        mineKey = '';
+        applyMining(mining);
         return;
       }
       // With a block list open, a touch anywhere else only closes it. No key is pressed.
@@ -1419,6 +1552,7 @@
     var tst = env.tel ? env.tel.state : 'off';
     if (td) td.className = 'dot ' + (tst === 'live' ? 'on' : tst === 'connecting' ? 'wait' : 'off');
     applyTel(env.tel);
+    applyMining(env.mining);
     if (ld) ld.className = 'dot ' + (env.log.live ? 'on' : env.log.state === 'watching' ? 'wait' : 'off');
     if (kd) kd.className = 'dot ' + (linkOn ? 'on' : env.link.state === 'connecting' ? 'wait' : 'off');
     if (gd) gd.className = 'dot ' + (!linkOn ? 'off' : env.game.focused ? 'on' : env.game.running ? 'wait' : 'off');
@@ -1579,6 +1713,7 @@
       onKey = handlers.onKey || onKey;
       onLayout = handlers.onLayout || onLayout;
       onTrade = handlers.onTrade || onTrade;
+      onMining = handlers.onMining || onMining;
       if (VD.art) VD.art.install();
       wireDeck();
     },
@@ -1609,6 +1744,8 @@
     closePicker: closePicker,
     /** Sends a Trade screen choice to Verse Deck Link. */
     trade: function (m) { onTrade(m); },
+    /** Sends a mining readout choice (clear a refinery job) to Verse Deck Link. */
+    mining: function (m) { onMining(m); },
     h: { esc: esc, icon: icon, keyHtml: keyHtml, findKey: findKey, compact: compact, dur: dur, pad2: pad2, num: num, SEP: SEP }
   };
 })(globalThis.VD = globalThis.VD || {});

@@ -122,4 +122,20 @@
     if (t.to) t.mTo = { k: t.to.k, n: t.to.n, buy: t.mFrom ? t.mFrom.sell.slice(0, 6) : [], sell: t.mFrom ? t.mFrom.buy.slice(0, 8) : [] }; else delete t.mTo;
     if (t.from && t.mFrom) t.mFrom.n = t.from.n;
   };
+
+  // Mining readout demo data: what Verse Deck Link read from a MOLE session (2026-12-10) on Hurston.
+  VD.demoMiningData = function () {
+    var now = Date.now();
+    return { t: 'mining', active: true, status: 'reading',
+      scan: { ore: 'Ouratite', mass: 3349, inst: 126.11, diff: 'HARD', scu: 14.14, ok: true, value: 510836, at: now,
+        parts: [{ n: 'Raw Ouratite', pct: 71.46, q: 310, price: 46000 }, { n: 'Inert Materials', pct: 14.11, q: 0 },
+          { n: 'Agricium (Ore)', pct: 9.37, q: 667, price: 25000 }, { n: 'Raw Ouratite', pct: 5.04, q: 779, price: 46000 }] },
+      cargo: { used: 42.73, cap: 96, at: now, items: [] },
+      quote: null,
+      jobs: [{ id: 'demo1', station: 'HUR-L2 Faithful Dream Station', method: 'Ferron Exchange', cost: 1033, mins: 206, start: now - 134 * 60000, ready: now + 72 * 60000, items: [] }] };
+  };
+  VD.demoMining = function (env, m) {
+    if (!env.mining || m.op !== 'clear') return;
+    env.mining.jobs = env.mining.jobs.filter(function (j) { return m.id ? j.id !== m.id : j.ready > Date.now(); });
+  };
 })(globalThis.VD = globalThis.VD || {});

@@ -40,7 +40,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.3.0";
+        public const string Version = "2.4.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -97,6 +97,7 @@ namespace VerseDeckLink
             string tradeLog = null, tradeShip = null, tradeFrom = "", tradeTo = "", tradePick = "";
             long tradeUec = -1;
             bool tradeCheck = false;
+            List<string> mineCheck = null;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--no-tray") noTray = true;
@@ -113,6 +114,7 @@ namespace VerseDeckLink
                 else if (args[i] == "--from" && i + 1 < args.Length) tradeFrom = args[++i];
                 else if (args[i] == "--to" && i + 1 < args.Length) tradeTo = args[++i];
                 else if (args[i] == "--pick-ship" && i + 1 < args.Length) tradePick = args[++i];
+                else if (args[i] == "--mine-check") { mineCheck = new List<string>(); while (i + 1 < args.Length && !args[i + 1].StartsWith("--")) mineCheck.Add(args[++i]); }
             }
             DataDir = data ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VerseDeckLink");
             Directory.CreateDirectory(DataDir);
@@ -131,6 +133,15 @@ namespace VerseDeckLink
                 Log("key setup: " + report.Replace("\n", " | "));
                 Console.WriteLine(report);
                 return BindSetup.LastOk ? 0 : 3;
+            }
+
+            if (mineCheck != null)
+            {
+                // One-shot: run saved screenshots through the mining and refinery readers.
+                Config = Config.Load();
+                Mining.Debug = Array.IndexOf(args, "--rows") >= 0;
+                Console.WriteLine(Mining.Check(mineCheck));
+                return 0;
             }
 
             if (tradeCheck)
@@ -198,6 +209,8 @@ namespace VerseDeckLink
             Housekeeping.Start();
             TelemetryLink.Start();
             Trade.Start();
+            Mining.Start();
+            if (!noTray && !DryRun && data == null) ThreadPool.QueueUserWorkItem(_ => Install.Ensure()); // not for test runs
             ThreadPool.QueueUserWorkItem(_ => { try { Sticks.StartupCheck(); } catch (Exception e) { Log("sticks: " + e.Message); } });
             if (record) Recorder.Start();
 
@@ -1601,6 +1614,9 @@ namespace VerseDeckLink
                 });
                 break;
             }
+            case "mining":
+                Mining.Command(dictionary);
+                break;
             case "trade":
                 Trade.Command(dictionary);
                 break;
@@ -1631,7 +1647,7 @@ namespace VerseDeckLink
 
         private Dictionary<string, object> Hello()
         {
-            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message(), "trade", Trade.Message(), "tradecat", Trade.Catalog());
+            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message(), "trade", Trade.Message(), "tradecat", Trade.Catalog(), "mining", Mining.Message());
         }
 
         private void Send(Client c, object message)
@@ -1984,6 +2000,53 @@ namespace VerseDeckLink
         }
 
         static void WriteCopy(byte[] b) { try { logCopy.Write(b, 0, b.Length); logCopy.Flush(); } catch { } }
+    }
+
+    // ------------------------------------------------------------------ Start menu and autostart
+    /// <summary>
+    /// Keeps a "Verse Deck Link" Start menu entry pointing at the copy that is running, and, when autostart is on,
+    /// makes Windows start this copy too, so an older copy somewhere else is not the one that starts.
+    /// </summary>
+    internal static class Install
+    {
+        public static string ShortcutPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Verse Deck Link.lnk"); } }
+
+        public static void Ensure()
+        {
+            try
+            {
+                string exe = Application.ExecutablePath;
+                if (exe.IndexOf(@"\bin\", StringComparison.OrdinalIgnoreCase) >= 0) return; // a development build
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+                bool need = true;
+                if (File.Exists(ShortcutPath))
+                {
+                    dynamic cur = shell.CreateShortcut(ShortcutPath);
+                    need = !string.Equals((string)cur.TargetPath, exe, StringComparison.OrdinalIgnoreCase);
+                }
+                if (need)
+                {
+                    dynamic lnk = shell.CreateShortcut(ShortcutPath);
+                    lnk.TargetPath = exe;
+                    lnk.WorkingDirectory = Path.GetDirectoryName(exe);
+                    lnk.IconLocation = exe + ",0";
+                    lnk.Description = "Connects the Verse Deck widget to Star Citizen";
+                    lnk.Save();
+                    App.Log("start menu: Verse Deck Link -> " + exe);
+                }
+                using (RegistryKey run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                {
+                    object v = run != null ? run.GetValue("VerseDeckLink") : null;
+                    string want = "\"" + exe + "\"";
+                    if (v != null && !string.Equals(Convert.ToString(v), want, StringComparison.OrdinalIgnoreCase))
+                    {
+                        run.SetValue("VerseDeckLink", want);
+                        App.Log("autostart: now starts " + exe + " (was " + v + ")");
+                    }
+                }
+            }
+            catch (Exception e) { App.Log("start menu: " + e.Message); }
+        }
     }
 
     // ------------------------------------------------------------------ tray icon

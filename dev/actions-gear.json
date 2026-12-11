@@ -1,0 +1,6 @@
+[{"tapSel":".hm-tile[data-go='flight']"},{"wait":700},
+ {"eval":"VD.main.setTel({state:'live',data:{me:{seat:'Pilot',role:'pilot',uec:625175},ship:{cls:'DRAK_Corsair',gear:'deployed',vtol:'deploying',landed:true,power:{plant:true,engines:true,weapons:true,shields:true}}}})"},
+ {"wait":900},{"shot":"dev/shots/gear-down.png"},
+ {"eval":"VD.main.setTel({state:'live',data:{me:{seat:'Pilot',role:'pilot',uec:625175},ship:{cls:'DRAK_Corsair',gear:'retracting',vtol:'retracted',landed:false,power:{plant:true,engines:true,weapons:true,shields:true}}}})"},
+ {"wait":900},{"shot":"dev/shots/gear-moving.png"},
+ {"tapSel":".vt-mode"},{"wait":700},{"shot":"dev/shots/gear-grid.png"}]

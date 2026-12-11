@@ -76,8 +76,10 @@ Needs iCUE 5.52 or newer, Windows 10 or 11, and for the tray app the
    - connect to `localhost` port `47823` (the tray app on this PC, nothing leaves the machine)
 3. Place **Verse Deck** in the Extra Large slot. It also fits every other size and the vertical mount; smaller
    slots show fewer blocks at a time and add a row of buttons to switch between them.
-4. Run `VerseDeckLink.exe`. It sits in the system tray. Right-click it and tick **Start with Windows** if you
-   want it always available.
+4. Run `VerseDeckLink.exe`. It sits in the system tray and adds itself to the Start menu as **Verse Deck Link**,
+   so you can find it again after a restart. Right-click it and tick **Start with Windows** if you want it
+   always available. Keep it in one folder (for example `%LOCALAPPDATA%\Programs\Verse Deck Link`); the Start
+   menu entry and Start with Windows both follow the copy you ran last.
 5. With the game closed, right-click the tray icon and choose **Set up missing keys in Star Citizen...**
    (see Keys the game ships without, below).
 6. Start Star Citizen. The status bar fills in as the game writes to its log.
@@ -170,7 +172,7 @@ bars shrink back to plain titles and the keys get a little taller.
 | Shields | Raise a shield face (top, front, bottom, left, right, back), reset, shields power, more / less / max / min |
 | MFD | Move between the cockpit screens, cycle the view on the selected screen, jump to a view, repair all (see below) |
 | Systems | mobiGlas, star map, lights, scan mode, ping, light amplification, camera, look behind, freelook, open / close / lock / unlock doors |
-| Mining | Mining mode, fire and switch laser, modules 1-3, jettison |
+| Mining | Mining mode, fire and switch laser, modules 1-3, jettison; the drawn panel adds the scanner readout (see Mining readout) |
 | Salvage | Salvage mode, gimbal and reset, focus, left / right beam, fracture, disintegrate, beam spacing and axis; the drawn panel adds a nudge pad for each head |
 | Ground | Engine, power, lights, brake, boost, brake on idle, doors, locks, camera, exit seat |
 | FOIP / Tobii | Head tracking on / off, recenter, pause tracking, webcam, recalibrate face, view self, look ahead, push to talk, proximity talk, voice channel, chat, CommLink |
@@ -258,6 +260,9 @@ Keys then light up from what the game says, not from what was pressed last:
 
 - A green bar along the top of a key means it is on in game: Flight Ready and the power toggles, gear,
   VTOL, decoupled, cruise, G-Safe, ESP, mining and salvage mode, doors and locks.
+- Landing Gear and VTOL show where they are: the key turns green when the gear is down (VTOL on), flashes
+  amber while it moves, and stays plain when it is up. A chip on the key says DOWN, LOWERING, RAISING or UP
+  (ON / OFF for VTOL).
 - The SCM / NAV switch and the light, light amp and scan switches follow the game.
 - The ticker shows your wallet balance, with the session's trade total in brackets.
 
@@ -333,6 +338,26 @@ Selling takes it off again. A red or yellow tag shows a price UEX hasn't seen up
 The game logs a purchase without the commodity's name, so the deck matches the price you paid against the
 terminal's UEX prices. If cargo is lost (destroyed ship, a bug), tap **Clear hold** twice.
 
+### Mining readout
+
+The game reports nothing about mining, so Verse Deck Link reads the game's own screens with Windows' built-in
+text recognition, and the drawn Mining panel (Industry tab) shows what it found:
+
+- **Rock:** what the mining HUD's SCAN RESULTS panel says about the rock you point the laser at: the ore,
+  difficulty, mass, resistance, instability, size in SCU and its three biggest materials with their quality.
+  **Worth refined** is the rock's materials at the best UEX sell price in your system, before refining losses.
+- **Hold:** the mining HUD's CARGO panel, as a fill bar.
+- **Refinery:** a work order quote seen on a refinery terminal (station, method, cost, processing time) becomes
+  a job when your wallet drops by that cost, and the panel counts down to when it is ready. Tap a finished job
+  to clear it; tap a running one twice to remove it. Jobs are kept in `%APPDATA%\VerseDeckLink\mining.json`.
+
+It only looks while the game is the window in front: the HUD while you sit in a mining ship (MOLE, Prospector,
+Golem, ROC, Arrastra, Orion), the refinery terminal while you are on foot. It reads only the game's own panels,
+so overlays such as SC Companion don't confuse it. Pictures are read in memory and never saved. Rocks with
+many materials can take a few seconds to read completely; until then the value shows "Reading the scan".
+
+Mining Mode, Switch Laser and Jettison Cargo are big stacked buttons on the left of the panel.
+
 ### Stick guard
 
 Star Citizen numbers joysticks js1, js2 ... in the order Windows lists them, and that order can change when
@@ -406,7 +431,8 @@ straight away.
 
 Star Citizen 4.10 no longer writes kills, damage or your wallet balance to `Game.log`, so there is no kill
 feed and the aUEC total counts only what passes through trade terminals, shops and player transfers. Ship
-state such as gear down or shields up is not logged either, so deck keys do not show on/off state.
+state such as gear down or shields up is not logged either; that comes from the game's telemetry instead (see
+Live state from the game).
 
 ## Troubleshooting
 
@@ -435,6 +461,8 @@ state such as gear down or shields up is not logged either, so deck keys do not 
   sends nothing about you: no name, location or wallet.
 - It also reads Star Citizen's own telemetry stream, which the game serves on this PC only
   (`127.0.0.1:2942`), and sends the parts the deck shows to the widget.
+- The mining readout reads the screen while Star Citizen is the window in front, the same way, and keeps no
+  pictures.
 - Session recording only happens when you turn it on. It reads the screen like any screen recorder, keeps
   everything on this PC and uploads nothing.
 - It refuses connections from web pages, so a site open in your browser cannot press keys.

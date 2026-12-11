@@ -396,6 +396,36 @@ namespace VerseDeckLink
             return null;
         }
 
+        /// <summary>For tools that only read prices (the mining reader's --mine-check).</summary>
+        public static void LoadForTools() { LoadCache(); }
+
+        /// <summary>
+        /// The best price a commodity sells for, by name (case ignored), preferring the system you are in.
+        /// 0 when UEX has no sell price for it. `where` is the place name.
+        /// </summary>
+        public static double BestSell(string commodity, out string where)
+        {
+            where = "";
+            if (string.IsNullOrEmpty(commodity)) return 0;
+            lock (gate)
+            {
+                Place here = HerePlace();
+                string sys = here != null ? here.Sys : "Stanton";
+                double best = 0, bestAny = 0; string whereAny = "";
+                foreach (Price p in prices)
+                {
+                    if (p.Sell <= 0 || !string.Equals(p.CName, commodity, StringComparison.OrdinalIgnoreCase)) continue;
+                    Place pl; placeOf.TryGetValue(p.T, out pl);
+                    Term t; terms.TryGetValue(p.T, out t);
+                    string name = pl != null ? pl.Name : t != null ? t.Display : "";
+                    if (p.Sell > bestAny) { bestAny = p.Sell; whereAny = name; }
+                    if ((pl != null ? pl.Sys : t != null ? t.System : "") == sys && p.Sell > best) { best = p.Sell; where = name; }
+                }
+                if (best <= 0) { where = whereAny; return bestAny; }
+                return best;
+            }
+        }
+
         static Veh VehicleFull(string full)
         {
             if (string.IsNullOrEmpty(full)) return null;

@@ -22,6 +22,7 @@
     game: { running: false, focused: false },
     // Star Citizen's own telemetry, relayed by Verse Deck Link: state off / connecting / live / unavailable.
     tel: { state: 'off', data: null },
+    mining: null,
     // Trade runs and the hold, worked out by Verse Deck Link from UEX prices and Game.log.
     trade: null,
     // Ships and places for the Trade screen's pickers.
@@ -175,11 +176,13 @@
           if (msg.tel) env.tel = { state: msg.tel.state || 'off', data: msg.tel.data || null };
           if (msg.trade) env.trade = msg.trade;
           if (msg.tradecat) env.tradeCat = msg.tradecat;
+          if (msg.mining) env.mining = msg.mining;
           chooseSource();
           break;
         case 'tel': env.tel = { state: msg.state || 'off', data: msg.data || null }; break;
         case 'trade': env.trade = msg; break;
         case 'tradecat': env.tradeCat = msg; break;
+        case 'mining': env.mining = msg; break;
         case 'deck': if (validDeck(msg.deck)) VD.ui.setDeck(msg.deck); break;
         case 'layout': takeLayout(msg.layout, false); break;
         case 'game': env.game.running = !!msg.running; env.game.focused = !!msg.focused; break;
@@ -404,6 +407,7 @@
       weapons: { guns: 4, ready: 4, powered: 4, decoy: 48, noise: 5 } } };
     var dtd = VD.demoTradeData ? VD.demoTradeData() : null;
     if (dtd) { env.trade = dtd.trade; env.tradeCat = dtd.cat; }
+    if (VD.demoMiningData) env.mining = VD.demoMiningData();
     if (params.demo === 'standby') { env.link.state = 'off'; env.link.demo = false; env.game.running = false; env.log.hint = 'Watching ' + logPath() + '. Telemetry appears as soon as Star Citizen writes to its log.'; return; }
     function rig() {
       var t = Date.now() / 1000;
@@ -484,6 +488,11 @@
       for (var k in m) if (Object.prototype.hasOwnProperty.call(m, k)) msg[k] = m[k];
       if (env.link.demo) { if (VD.demoTrade) VD.demoTrade(env, msg); dirty = true; return; }
       if (companion.state === 'on') companion.send(msg);
+    }, onMining: function (m) {
+      var msg = { t: 'mining' };
+      for (var k in m) if (Object.prototype.hasOwnProperty.call(m, k)) msg[k] = m[k];
+      if (env.link.demo) { if (VD.demoMining) VD.demoMining(env, msg); dirty = true; return; }
+      if (companion.state === 'on') companion.send(msg);
     } });
     VD.ui.setDeck(VD.defaultDeck);
     if (!params.demo) VD.ui.setLayout(loadLayout());
@@ -508,6 +517,7 @@
     setTel: function (t) { env.tel = { state: (t && t.state) || 'off', data: (t && t.data) || null }; dirty = true; },
     /** Test hook: feed a trade message as the tray app would. */
     setTrade: function (t) { env.trade = t; dirty = true; },
-    setTradeCat: function (c) { env.tradeCat = c; dirty = true; }
+    setTradeCat: function (c) { env.tradeCat = c; dirty = true; },
+    setMining: function (m) { env.mining = m; dirty = true; }
   };
 })(globalThis.VD = globalThis.VD || {});

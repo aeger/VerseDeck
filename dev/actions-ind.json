@@ -1,0 +1,6 @@
+[{"tapSel":".hm-tile[data-go='work']"},{"wait":800},{"shot":"dev/shots/ind-main.png"},
+ {"tapSel":"[data-mjob='demo1']"},{"wait":300},{"shot":"dev/shots/ind-arm.png"},
+ {"eval":"VD.main.setMining(null)"},{"wait":1200},{"shot":"dev/shots/ind-empty.png"},
+ {"tapSel":".vtab[data-view='fly']"},{"wait":600},
+ {"eval":"(function(){var t=VD.main.env?VD.main.env.tel:null;return !!t})()"},
+ {"shot":"dev/shots/fly-gear.png"}]

@@ -1430,3 +1430,82 @@ body {
 }
 @media (max-height: 450px) { .hm-tile .tl { font-size: var(--fs-body); letter-spacing: 0.06em; } }
 @media (max-aspect-ratio: 99/100) { .hm-tile .tl { letter-spacing: 0.06em; } }
+
+/* ---- 1.13: landing gear and VTOL show what the game reports ----
+ * Down: green. Moving: flashing amber. Up: plain. A chip on the key names the state. */
+.key.gs-down { --kc: var(--good); background: linear-gradient(180deg, color-mix(in srgb, var(--good) 34%, #0b1522), color-mix(in srgb, var(--good) 12%, #070b13));
+  box-shadow: inset 0 0 calc(var(--u) * 2.4) color-mix(in srgb, var(--good) 40%, transparent); }
+.key.gs-moving { --kc: var(--warn); animation: gs-flash 0.9s steps(1, end) infinite; }
+@keyframes gs-flash {
+  0% { background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 40%, #0b1522), color-mix(in srgb, var(--warn) 14%, #070b13)); }
+  50% { background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 8%, #0b1522), #070b13); }
+}
+.key .kgs { position: absolute; right: calc(var(--u) * 2.2); top: calc(var(--u) * 0.6); padding: 0.1em 0.55em; border-radius: 3px; font-size: var(--fs-bind); font-weight: 700;
+  letter-spacing: 0.12em; line-height: 1.25; background: rgba(0, 0, 0, 0.55); color: var(--dim); pointer-events: none; white-space: nowrap; }
+.key.gs-down .kgs { color: var(--good); }
+.key.gs-moving .kgs { color: var(--warn); }
+.key.gs-down .kh, .key.gs-moving .kh, .key.gs-up .kh { display: none; }
+.app.still .key.gs-moving { animation: none; }
+@media (prefers-reduced-motion: reduce) { .key.gs-moving { animation: none; } }
+
+/* ---- 1.13: Industry. Mining gets big stacked buttons, the rock, and the scanner readout ---- */
+.sk.sk-mn { display: grid; grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr) minmax(0, 1.12fr); grid-template-rows: minmax(0, 1fr); column-gap: calc(var(--u) * 1.4); }
+.sk-mn .sk-mine { min-height: 0; grid-template-columns: calc(var(--u) * 12.5) minmax(0, 1fr); }
+.mn-ctl { min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1.1); }
+.key.mbig { gap: calc(var(--u) * 0.8); padding-top: calc(var(--u) * 2.8); }
+.key.mbig svg { width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4); }
+.key.mbig .kl { font-size: var(--fs-mid); font-weight: 700; letter-spacing: 0.05em; text-align: center; line-height: 1.1; }
+.key.mbig.jet { --kc: var(--bad); }
+.mn-info { min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1); overflow: hidden; }
+.mn-info .mi-k { flex: 0 0 auto; font-size: var(--fs-bind); letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+.mi-rock { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.8); padding: calc(var(--u) * 1.2) calc(var(--u) * 1.4);
+  border: 1px solid var(--line-soft); border-radius: var(--radius); background: linear-gradient(180deg, #08121c, #050a11); overflow: hidden; }
+.mi-rock.stale { opacity: 0.55; }
+.mi-h { display: flex; align-items: baseline; gap: calc(var(--u) * 1.2); min-width: 0; }
+.mi-h b { font-size: var(--fs-hero); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mi-diff { margin-left: auto; flex: 0 0 auto; font-size: var(--fs-bind); font-weight: 700; letter-spacing: 0.14em; padding: 0.15em 0.6em; border-radius: 3px; border: 1px solid currentColor; color: var(--good); }
+.mi-diff.d-medium { color: var(--warn); }
+.mi-diff.d-hard, .mi-diff.d-veryhard { color: #ff8a3d; }
+.mi-diff.d-extreme, .mi-diff.d-impossible { color: var(--bad); }
+.mi-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--u) * 0.8); }
+.mi-st small { display: block; font-size: var(--fs-bind); color: var(--dim); letter-spacing: 0.1em; text-transform: uppercase; }
+.mi-st b { font-size: var(--fs-key); font-weight: 700; white-space: nowrap; }
+.mi-parts { display: flex; flex-direction: column; gap: calc(var(--u) * 0.5); min-height: 0; overflow: hidden; }
+.mi-p { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: calc(var(--u) * 1); height: calc(var(--u) * 4.4); padding: 0 calc(var(--u) * 1);
+  border-radius: 3px; background: rgba(255, 255, 255, 0.04); overflow: hidden; font-size: var(--fs-body); }
+.mi-p i { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.mi-p.inert { color: var(--dim); }
+.mi-p.inert i { background: rgba(255, 255, 255, 0.08); }
+.mi-p span { position: relative; }
+.mi-p .n { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mi-p .q { color: var(--dim); font-size: var(--fs-bind); }
+.mi-p .pc { font-weight: 700; min-width: 3.2em; text-align: right; }
+.mi-val { margin-top: auto; display: flex; align-items: baseline; gap: calc(var(--u) * 1); }
+.mi-val span { font-size: var(--fs-bind); color: var(--dim); text-transform: uppercase; letter-spacing: 0.14em; }
+.mi-val b { margin-left: auto; font-size: var(--fs-hero); color: var(--good); font-weight: 700; }
+.mi-val small { color: var(--dim); font-size: var(--fs-bind); }
+.mi-rock.none p { margin: 0; color: var(--dim); font-size: var(--fs-body); line-height: 1.35; }
+.mi-hold { flex: 0 0 auto; display: flex; align-items: center; gap: calc(var(--u) * 1); }
+.mi-hold .bar { flex: 1 1 auto; height: calc(var(--u) * 1.6); border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.mi-hold .bar i { display: block; height: 100%; background: var(--accent); }
+.mi-hold .bar.full i { background: var(--warn); }
+.mi-hold b { font-size: var(--fs-key); }
+.mi-hold small { color: var(--dim); font-size: var(--fs-bind); white-space: nowrap; }
+.mi-jobs { flex: 0 0 auto; display: flex; flex-direction: column; gap: calc(var(--u) * 0.6); }
+.mi-job { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(var(--u) * 1); min-height: calc(var(--u) * 6.5);
+  padding: 0 calc(var(--u) * 1.2); border: 1px solid var(--line-soft); border-radius: var(--radius); background: rgba(255, 255, 255, 0.03); touch-action: none; }
+.mi-job b { font-size: var(--fs-key); }
+.mi-job span { font-size: var(--fs-bind); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mi-job em { font-style: normal; font-weight: 700; font-size: var(--fs-key); color: var(--accent); white-space: nowrap; }
+.mi-job.done { border-color: var(--good); }
+.mi-job.done em { color: var(--good); }
+.mi-job.armed { border-color: var(--bad); }
+.mi-job.armed span { color: var(--bad); }
+.mi-job.quote em { color: var(--warn); font-size: var(--fs-bind); letter-spacing: 0.12em; }
+
+/* Salvage: taller mode strip and cut row, easier to hit. */
+.sk-sv .sk-strip.three { height: calc(var(--u) * 11); }
+.sk-sv .sk-strip.three .key .kl { font-size: var(--fs-key); margin-top: calc(var(--u) * 1.8); }
+.sk-sv .sk-row { height: calc(var(--u) * 10.5); }
+.sk-sv .sk-row .key .kl { font-size: calc(var(--fs-key) * 0.82); }
+.sk-sv .skc > .key.wide { height: calc(var(--u) * 9); }
