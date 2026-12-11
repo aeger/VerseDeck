@@ -132,6 +132,14 @@
     return '<div class="hm-bar' + (ok ? '' : ' na') + (tone ? ' ' + tone : '') + '"><span class="k">' + label + '</span><span class="v mono">' + (ok ? Math.round(frac * 100) + '%' : '--') +
       '</span><i><b style="width:' + (ok ? Math.max(0, Math.min(100, frac * 100)).toFixed(0) : 0) + '%"></b></i></div>';
   }
+  // A stylised helmet for the Helmet card; it takes the card's colour (green safe, amber harsh, red keep it on).
+  var HELMET = '<svg class="hm-helmet" viewBox="0 0 140 124" aria-hidden="true">' +
+    '<rect class="ring" x="36" y="96" width="68" height="16" rx="7"/>' +
+    '<path class="hs" d="M26 56a44 44 0 1 1 88 0c0 18-9 32-22 40H48c-13-8-22-22-22-40Z"/>' +
+    '<rect class="ear" x="16" y="46" width="12" height="26" rx="4"/><rect class="ear" x="112" y="46" width="12" height="26" rx="4"/>' +
+    '<path class="visor" d="M38 52c0-14 14-23 32-23s32 9 32 23v10c0 13-14 21-32 21s-32-8-32-21Z"/>' +
+    '<path class="glint" d="M48 48c3-7 10-10 19-11"/>' +
+    '<path class="trim" d="M52 104h36"/></svg>';
   function card(cls, body) { return '<div class="hm-card ' + cls + '">' + body + '</div>'; }
 
   function homeVitals(S, env, s, x) {
@@ -145,7 +153,29 @@
     var pw = sh && s.seated && sh.power ? sh.power : null;
     var pdot = function (n, on) { return '<span class="pd' + (on ? ' on' : '') + '">' + n + '</span>'; };
     var power = pw ? '<div class="hm-pw">' + pdot('PWR', pw.plant) + pdot('ENG', pw.engines) + pdot('WPN', pw.weapons) + pdot('SHD', pw.shields) + '</div>' : '';
-    var shipCard = card('hm-ship', who + mode + power);
+    // In a ship: gear, landed and lights as tags. On foot: how you move, CrimeStat, the last ship and the session so far.
+    var tg = function (txt, tone) { return '<span class="hm-chip' + (tone ? ' ' + tone : '') + '">' + txt + '</span>'; };
+    var cs = s.me && typeof s.me.cs === 'number' ? s.me.cs : 0;
+    var crime = cs > 0 ? tg('CRIMESTAT ' + cs, 'bad') : '';
+    var extra = '';
+    if (s.seated && sh) {
+      var gearTxt = { deployed: 'GEAR DOWN', deploying: 'GEAR LOWERING', retracting: 'GEAR RAISING', retracted: 'GEAR UP' }[sh.gear];
+      extra = '<div class="hm-chips">' + (gearTxt ? tg(gearTxt, sh.gear === 'deployed' ? 'good' : sh.gear === 'retracted' ? '' : 'warn') : '') +
+        (typeof sh.landed === 'boolean' ? tg(sh.landed ? 'LANDED' : 'FLYING', '') : '') +
+        (typeof sh.lights === 'boolean' ? tg(sh.lights ? 'LIGHTS ON' : 'LIGHTS OFF', sh.lights ? 'good' : '') : '') + crime + '</div>';
+    } else if (x.has) {
+      var moveTxt = s.me ? { on_foot: 'ON FOOT', onfoot: 'ON FOOT', eva: 'EVA', seated: 'SEATED' }[s.me.move] : '';
+      var L = S.ledger;
+      var st = function (k, v, tone) { return '<div class="hm-kv' + (tone ? ' ' + tone : '') + '"><span class="k">' + k + '</span><b class="mono">' + v + '</b></div>'; };
+      var earned = L.earned + L.received;
+      extra = '<div class="hm-chips">' + (moveTxt ? tg(moveTxt, moveTxt === 'EVA' ? 'warn' : '') : '') + crime +
+        (S.status.injuries.length ? tg('INJURED', 'warn') : '') + '</div>' +
+        (S.ship.name ? '<div class="hm-line"><span class="k">LAST SHIP</span>' + esc(S.ship.name) + '</div>' : '') +
+        '<div class="hm-stats">' + st('EARNED', earned ? '+' + h.compact(earned) : '0', earned ? 'good' : '') + st('SPENT', L.spent ? '-' + h.compact(L.spent) : '0', '') +
+        st('CONTRACTS', S.contract.completed + (S.contract.failed ? ' / ' + S.contract.failed + ' failed' : ''), '') +
+        st('DEATHS', String(S.status.deaths), S.status.deaths ? 'bad' : '') + '</div>';
+    }
+    var shipCard = card('hm-ship', who + extra + mode + power);
 
     // Body: health, pulse and body temperature, food and water.
     var hp = s.hp;
@@ -168,8 +198,8 @@
     var harsh = out !== null && (out >= 45 || out <= -20);
     var verdict = air === null ? ['na', 'Unknown', 'Needs live telemetry'] : !air ? ['bad', 'Keep it on', 'No breathable air here'] :
       harsh ? ['warn', 'Air OK, harsh', 'Breathable, but ' + Math.round(out) + '&deg;C outside'] : ['good', 'Safe to remove', 'Breathable air'];
-    var airCard = card('hm-air ' + verdict[0], '<div class="k">HELMET</div><div class="hm-verdict ' + verdict[0] + '">' + verdict[1] + '</div>' +
-      '<div class="sub">' + verdict[2] + (rad ? ' &middot; <span class="warn">radiation ' + rad + '</span>' : '') + '</div>' +
+    var airCard = card('hm-air ' + verdict[0], '<div class="k">HELMET</div><div class="hm-helm">' + HELMET + '<div class="hm-verdict ' + verdict[0] + '">' + verdict[1] + '</div>' +
+      '<div class="sub">' + verdict[2] + (rad ? ' &middot; <span class="warn">radiation ' + rad + '</span>' : '') + '</div></div>' +
       '<div class="hm-envs">' + kv('OUTSIDE', out === null ? '--' : Math.round(out), '&deg;C', harsh ? 'warn' : '') +
       kv('GRAVITY', g === null ? '--' : g.toFixed(2), 'G', '') + kv('PRESSURE', press === null ? '--' : press.toFixed(2), 'ATM', press !== null && press < 0.5 ? 'warn' : '') + '</div>' +
       bar('SUIT O2', o2, o2 !== null && o2 < 0.15 ? 'bad' : o2 !== null && o2 < 0.35 ? 'warn' : ''));

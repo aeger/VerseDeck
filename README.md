@@ -99,11 +99,13 @@ the tray app finds the folder by itself.
 The deck opens on **Home**, a full-screen page of the things you check at a glance, sized to read from across
 the desk:
 
-- your ship and seat, SCM or NAV (from the game, not guessed), and which of power, engines, weapons and shields
-  are on
+- your ship and seat, SCM or NAV (from the game, not guessed), which of power, engines, weapons and shields
+  are on, and tags for gear, landed and lights. On foot the same card shows your name, whether you are on foot
+  or in EVA, your CrimeStat when you have one, the last ship you flew, and the session so far (aUEC earned and
+  spent, contracts done, deaths)
 - **Body:** health as a ring, pulse and body temperature, and food and water bars (amber under 25%, red under
   10%), with a tag when you are downed, injured or intoxicated
-- **Helmet:** whether it is safe to take it off where you stand (**Safe to remove** in green when the air is
+- **Helmet:** a helmet picture that turns green, amber or red, and whether it is safe to take it off where you stand (**Safe to remove** in green when the air is
   breathable, **Keep it on** in red when it is not, amber when the air is fine but the temperature is extreme),
   with the outside temperature, gravity, pressure and your suit's oxygen
 - speed, hydrogen, boost and quantum fuel

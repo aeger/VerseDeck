@@ -1563,3 +1563,61 @@ body {
   .hm-verdict { font-size: var(--fs-mid); }
   .hm-flt .big { font-size: var(--fs-hero); }
 }
+
+/* ---- 1.14: Home first card fills on foot; bigger Body card; a helmet picture on the Helmet card ---- */
+.hm-chips { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 0.6); }
+.hm-chip { font-size: var(--fs-bind); font-weight: 700; letter-spacing: 0.12em; padding: 0.2em 0.6em; border: 1px solid var(--line-soft); color: var(--dim); background: rgba(255, 255, 255, 0.04); }
+.hm-chip.good { color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, transparent); }
+.hm-chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.hm-chip.bad { color: #fff; background: var(--bad); border-color: var(--bad); }
+.hm-stats { margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 1) calc(var(--u) * 1.4); }
+.hm-stats .hm-kv b { font-size: var(--fs-mid); }
+.hm-kv.good b { color: var(--good); }
+
+.hb-ring { max-height: calc(var(--u) * 30); }
+.hb-ring .hm-ringv b { font-size: var(--fs-big); }
+.hb-ring .hm-ringv small { font-size: var(--fs-label); }
+.hb-side { gap: calc(var(--u) * 1.4); }
+.hb-side .hm-kv b { font-size: var(--fs-hero); }
+.hm-body .hm-bar .k, .hm-body .hm-bar .v { font-size: var(--fs-body); }
+.hm-body .hm-bar i { height: calc(var(--u) * 1.6); }
+
+.hm-helm { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 0.6); text-align: center; }
+.hm-helmet { flex: 0 1 auto; min-height: 0; height: calc(var(--u) * 20); max-height: 100%; width: auto; color: var(--dimmer); --hc: var(--dimmer); }
+.hm-helmet path { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.hm-helmet .hs { fill: color-mix(in srgb, currentColor 10%, transparent); }
+.hm-helmet .visor { fill: color-mix(in srgb, currentColor 28%, #04080e); }
+.hm-helmet .glint { stroke-width: 2.4; opacity: 0.8; }
+.hm-helmet .trim { stroke-width: 2.6; opacity: 0.7; }
+.hm-air.good .hm-helmet { color: var(--good); filter: drop-shadow(0 0 calc(var(--u) * 1.6) color-mix(in srgb, var(--good) 55%, transparent)); }
+.hm-air.warn .hm-helmet { color: var(--warn); filter: drop-shadow(0 0 calc(var(--u) * 1.6) color-mix(in srgb, var(--warn) 55%, transparent)); }
+.hm-air.bad .hm-helmet { color: var(--bad); filter: drop-shadow(0 0 calc(var(--u) * 1.8) color-mix(in srgb, var(--bad) 60%, transparent)); animation: helm-pulse 1.6s ease-in-out infinite; }
+@keyframes helm-pulse { 50% { opacity: 0.55; } }
+.app.motion-off .hm-air.bad .hm-helmet, .app.still .hm-air.bad .hm-helmet { animation: none; }
+.hm-air .hm-verdict { text-align: center; }
+@media (max-height: 450px) {
+  .hm-helmet { height: calc(var(--u) * 9); }
+  .hm-stats, .hm-ship .hm-line { display: none; }
+  .hb-ring { max-height: calc(var(--u) * 17); }
+  .hb-side .hm-kv b { font-size: var(--fs-mid); }
+  .hm-body .hm-bar .k, .hm-body .hm-bar .v { font-size: var(--fs-label); }
+}
+@media (max-aspect-ratio: 99/100) {
+  .hm-helmet { height: calc(var(--u) * 11); }
+  .hm-stats { display: none; }
+}
+.hm-helmet { height: calc(var(--u) * 25); }
+.hm-helmet .ring { fill: color-mix(in srgb, currentColor 18%, transparent); stroke: currentColor; stroke-width: 3; }
+.hm-helmet .lamp { fill: currentColor; stroke: none; }
+@media (max-height: 450px) { .hm-helmet { height: calc(var(--u) * 10); } }
+@media (max-aspect-ratio: 99/100) { .hm-helmet { height: calc(var(--u) * 12); } }
+.hm-helmet { height: calc(var(--u) * 24); }
+.hm-helmet .collar { fill: color-mix(in srgb, currentColor 16%, transparent); }
+.hm-helmet ellipse { fill: color-mix(in srgb, currentColor 10%, transparent); stroke: currentColor; stroke-width: 3.2; }
+@media (max-height: 450px) {
+  .hm-helmet { display: none; }
+  .hb-ring .hm-ringv b { font-size: var(--fs-mid); }
+  .hb-ring .hm-ringv small { font-size: calc(var(--fs-bind) * 0.85); letter-spacing: 0.06em; }
+}
+.hm-helmet .ear { fill: color-mix(in srgb, currentColor 22%, #04080e); stroke: currentColor; stroke-width: 3; }
+@media (max-aspect-ratio: 99/100) { .hm-helmet { height: calc(var(--u) * 8); } .hm-helm { gap: 0; } }

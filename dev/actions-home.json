@@ -1,4 +1,5 @@
-[{"wait":1500},
- {"eval":"VD.main.setTel({state:'live',data:{me:{move:'on_foot',seat:'',uec:625175,hp:62,o2:0.28,food:18,water:7,temp:38.4,bpm:128,g:0.31,press:0.05,air:false,out:-112}}})"},
- {"wait":400},{"shot":"dev/shots/home-space.png"},
- {"tapSel":".hm-tile[data-go='foot']"},{"wait":800},{"tapSel":".pg[data-screen='1']"},{"wait":800},{"shot":"dev/shots/foot-emotes.png"}]
+[{"wait":1500},{"shot":"dev/shots/home-ship.png"},
+ {"eval":"VD.main.setTel({state:'live',data:{me:{move:'onfoot',seat:'',uec:625175,hp:100,o2:1,food:84,water:61,temp:36.6,bpm:74,g:1,press:1,air:true,out:21,cs:2}}})"},
+ {"wait":400},{"shot":"dev/shots/home-foot.png"},
+ {"eval":"VD.main.setTel({state:'live',data:{me:{move:'eva',seat:'',uec:625175,hp:62,o2:0.28,food:18,water:7,temp:38.4,bpm:128,g:0,press:0,air:false,out:-112}}})"},
+ {"wait":400},{"shot":"dev/shots/home-space.png"}]

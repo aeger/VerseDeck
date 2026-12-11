@@ -125,6 +125,7 @@ namespace VerseDeckLink
                 me["seat"] = a.SeatName;
                 me["role"] = Name(a.CrewRole);
                 me["uec"] = a.UecBalance;
+                if (a.CrimeStat > 0) me["cs"] = (int)a.CrimeStat;
                 if (a.HasOperatorMode) me["op"] = Name(a.OperatorMode);
                 if (a.Location != null)
                 {

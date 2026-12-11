@@ -1,0 +1,2 @@
+[{"wait":1500},{"eval":"VD.main.setTel({state:'live',data:{me:{move:'on_foot',seat:'',uec:625175,hp:100,o2:1,food:84,water:61,temp:36.6,bpm:74,g:1,press:1,air:true,out:21}}})"},{"wait":400},{"shot":"dev/shots/helm-good.png"},
+ {"eval":"VD.main.setTel({state:'live',data:{me:{move:'on_foot',seat:'',uec:625175,hp:100,o2:1,food:84,water:61,temp:36.6,bpm:74,g:1,press:1,air:true,out:58}}})"},{"wait":400},{"shot":"dev/shots/helm-warn.png"}]
