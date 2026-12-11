@@ -101,11 +101,17 @@ the desk:
 
 - your ship and seat, SCM or NAV (from the game, not guessed), and which of power, engines, weapons and shields
   are on
-- your health as a ring
+- **Body:** health as a ring, pulse and body temperature, and food and water bars (amber under 25%, red under
+  10%), with a tag when you are downed, injured or intoxicated
+- **Helmet:** whether it is safe to take it off where you stand (**Safe to remove** in green when the air is
+  breathable, **Keep it on** in red when it is not, amber when the air is fine but the temperature is extreme),
+  with the outside temperature, gravity, pressure and your suit's oxygen
 - speed, hydrogen, boost and quantum fuel
-- decoys and noise left (amber when low, red when empty), and how many guns are ready
 - where you are, the zone, a locked quantum route and the current objective
 - the cockpit warning lamps (PWR, WPN, THR, SHLD, COOL, RADR, PROX, HIT, MISL), lit the way the game lights them
+
+Body and Helmet come from the game's telemetry (see Live state from the game), so they work on foot too. Decoys,
+noise and guns are on the Combat screen.
 
 Under them is a big tile for each tab: Flight, Industry, Ground, On Foot, Data, Trade and Combat. Tap one to go there,
 and tap **Home** at the left of the tabs to come back. The deck does not leave Home by itself; Auto Switch only
@@ -200,7 +206,7 @@ drawn as a panel of its own:
   beam keys either side of a hull plate and a nudge pad for each head (left and right). The nudge pads only
   appear on the drawn panel, not in Grid mode.
 - **Ground** is a dashboard: a start button, Brake and Boost as pedals you hold, and the cabin keys.
-- **Emotes** is a wheel with a slice per emote. **Comms** has Accept / Decline as a call card, a big Push
+- **Emotes** is a grid of big tiles, one per emote. **Comms** has Accept / Decline as a call card, a big Push
   To Talk and Request Rescue under a hazard cover.
 
 What these panels light up is only what the deck last sent, because the game log does not report it: the

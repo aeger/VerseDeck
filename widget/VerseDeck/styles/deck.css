@@ -1509,3 +1509,57 @@ body {
 .sk-sv .sk-row { height: calc(var(--u) * 10.5); }
 .sk-sv .sk-row .key .kl { font-size: calc(var(--fs-key) * 0.82); }
 .sk-sv .skc > .key.wide { height: calc(var(--u) * 9); }
+
+/* ---- 1.13: Home shows body and suit telemetry (the countermeasures card moved to Combat only) ---- */
+.hm-vit { grid-template-columns: 1.25fr 1.1fr 1.2fr 1fr 1.4fr; }
+.hm-body { gap: calc(var(--u) * 0.9); }
+.hb-top { flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: calc(var(--u) * 1.6); }
+.hb-ring { position: relative; flex: 0 0 auto; height: 100%; max-height: calc(var(--u) * 24); aspect-ratio: 1; }
+.hb-ring .hm-ring { width: 100%; height: 100%; }
+.hb-ring .hm-ringv b { font-size: var(--fs-hero); }
+.hb-ring .hm-ringv small { font-size: var(--fs-bind); }
+.hb-side { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.8); }
+.hm-kv { min-width: 0; display: flex; flex-direction: column; }
+.hm-kv b { font-size: var(--fs-mid); font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.hm-kv b small { font-size: var(--fs-bind); color: var(--dim); margin-left: 0.3em; }
+.hm-kv.warn b { color: var(--warn); }
+.hm-kv.bad b { color: var(--bad); }
+.hm-body .hm-tag { position: static; font-size: var(--fs-bind); }
+.hm-tag.warn { color: var(--warn); }
+.hm-tag.bad { color: var(--bad); }
+.hm-air.good { border-top-color: var(--good); }
+.hm-air.warn { border-top-color: var(--warn); }
+.hm-air.bad { border-top-color: var(--bad); }
+.hm-air.na { border-top-color: var(--dimmer); }
+.hm-verdict { font-size: var(--fs-hero); font-weight: 700; line-height: 1.05; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-verdict.good { color: var(--good); text-shadow: 0 0 calc(var(--u) * 2) color-mix(in srgb, var(--good) 45%, transparent); }
+.hm-verdict.warn { color: var(--warn); }
+.hm-verdict.bad { color: var(--bad); text-shadow: 0 0 calc(var(--u) * 2) color-mix(in srgb, var(--bad) 45%, transparent); }
+.hm-verdict.na { color: var(--dimmer); }
+.hm-air .sub .warn { color: var(--warn); }
+.hm-envs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 0.8); margin-top: auto; }
+.hm-envs .hm-kv b { font-size: var(--fs-key); }
+@media (max-height: 450px) {
+  .hm-vit { grid-template-columns: 1.1fr 1fr 1.1fr 1fr; }
+  .hm-air .sub, .hm-envs .hm-kv:nth-child(3) { display: none; }
+  .hm-envs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hb-ring { max-height: calc(var(--u) * 15); }
+}
+@media (max-aspect-ratio: 99/100) {
+  .hm-vit { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---- 1.13: Emotes are a grid of big tiles ---- */
+.sk.sk-emo { display: flex; }
+.emo-grid { flex: 1 1 0; min-width: 0; min-height: 0; display: grid; gap: calc(var(--u) * 1); grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+.key.emo svg { width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); }
+.key.emo .kl { font-size: var(--fs-mid); font-weight: 700; letter-spacing: 0.06em; }
+.key.emo.on { box-shadow: inset 0 0 calc(var(--u) * 2.4) color-mix(in srgb, var(--accent) 45%, transparent); border-color: var(--accent); }
+.hm-verdict { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@media (max-height: 450px) { .hm-verdict { font-size: var(--fs-mid); } }
+@media (max-aspect-ratio: 99/100) {
+  .hm-lamps { display: none; }
+  .hm-air .sub { display: none; }
+  .hm-verdict { font-size: var(--fs-mid); }
+  .hm-flt .big { font-size: var(--fs-hero); }
+}

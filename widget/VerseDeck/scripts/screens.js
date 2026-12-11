@@ -52,6 +52,7 @@
       misl: warn.misl ? (/flash/.test(warn.misl) ? 'launch' : 'lock') : '',
       hit: !!warn.hit, shld: !!warn.shld,
       hp: me && typeof me.hp === 'number' ? me.hp : null,
+      nv: function (k) { return me && typeof me[k] === 'number' && isFinite(me[k]) ? me[k] : null; },
       decoy: wp && typeof wp.decoy === 'number' ? wp.decoy : null,
       noise: wp && typeof wp.noise === 'number' ? wp.noise : null };
   }
@@ -146,11 +147,32 @@
     var power = pw ? '<div class="hm-pw">' + pdot('PWR', pw.plant) + pdot('ENG', pw.engines) + pdot('WPN', pw.weapons) + pdot('SHD', pw.shields) + '</div>' : '';
     var shipCard = card('hm-ship', who + mode + power);
 
-    // Health
+    // Body: health, pulse and body temperature, food and water.
     var hp = s.hp;
     var hpTone = hp === null ? 'na' : hp < 35 ? 'bad' : hp < 70 ? 'warn' : 'good';
-    var hpCard = card('hm-hp', ring(hp, hpTone) + '<div class="hm-ringv"><b class="mono ' + hpTone + '">' + (hp === null ? '--' : Math.round(hp)) + '</b><small>HEALTH</small></div>' +
-      (S.status.incap ? '<div class="hm-tag bad">DOWNED</div>' : S.status.injuries.length ? '<div class="hm-tag warn">INJURED</div>' : ''));
+    var food = s.nv('food'), water = s.nv('water'), bpm = s.nv('bpm'), temp = s.nv('temp'), drunk = s.nv('drunk');
+    var level = function (v) { return v === null ? '' : v < 10 ? 'bad' : v < 25 ? 'warn' : ''; };
+    var kv = function (k, v, unit, tone) { return '<div class="hm-kv' + (tone ? ' ' + tone : '') + '"><span class="k">' + k + '</span><b class="mono">' + v + (unit ? '<small>' + unit + '</small>' : '') + '</b></div>'; };
+    var tempTone = temp === null ? '' : temp >= 39 || temp <= 35 ? 'bad' : temp >= 38 || temp <= 35.8 ? 'warn' : '';
+    var tag = S.status.incap ? '<span class="hm-tag bad">DOWNED</span>' : S.status.injuries.length ? '<span class="hm-tag warn">INJURED</span>' :
+      drunk ? '<span class="hm-tag warn">INTOXICATED</span>' : '';
+    var hpCard = card('hm-body', '<div class="hb-top"><div class="hb-ring">' + ring(hp, hpTone) +
+      '<div class="hm-ringv"><b class="mono ' + hpTone + '">' + (hp === null ? '--' : Math.round(hp)) + '</b><small>HEALTH</small></div></div>' +
+      '<div class="hb-side">' + kv('PULSE', bpm === null ? '--' : Math.round(bpm), 'BPM', bpm !== null && bpm >= 140 ? 'warn' : '') +
+      kv('BODY', temp === null ? '--' : temp.toFixed(1), '&deg;C', tempTone) + tag + '</div></div>' +
+      bar('FOOD', food === null ? null : food / 100, level(food)) + bar('WATER', water === null ? null : water / 100, level(water)));
+
+    // Suit and air: can the helmet come off here, suit oxygen, outside temperature, gravity and pressure.
+    var air = s.me && typeof s.me.air === 'boolean' ? s.me.air : null;
+    var out = s.nv('out'), g = s.nv('g'), press = s.nv('press'), o2 = s.nv('o2'), rad = s.nv('rad');
+    var harsh = out !== null && (out >= 45 || out <= -20);
+    var verdict = air === null ? ['na', 'Unknown', 'Needs live telemetry'] : !air ? ['bad', 'Keep it on', 'No breathable air here'] :
+      harsh ? ['warn', 'Air OK, harsh', 'Breathable, but ' + Math.round(out) + '&deg;C outside'] : ['good', 'Safe to remove', 'Breathable air'];
+    var airCard = card('hm-air ' + verdict[0], '<div class="k">HELMET</div><div class="hm-verdict ' + verdict[0] + '">' + verdict[1] + '</div>' +
+      '<div class="sub">' + verdict[2] + (rad ? ' &middot; <span class="warn">radiation ' + rad + '</span>' : '') + '</div>' +
+      '<div class="hm-envs">' + kv('OUTSIDE', out === null ? '--' : Math.round(out), '&deg;C', harsh ? 'warn' : '') +
+      kv('GRAVITY', g === null ? '--' : g.toFixed(2), 'G', '') + kv('PRESSURE', press === null ? '--' : press.toFixed(2), 'ATM', press !== null && press < 0.5 ? 'warn' : '') + '</div>' +
+      bar('SUIT O2', o2, o2 !== null && o2 < 0.15 ? 'bad' : o2 !== null && o2 < 0.35 ? 'warn' : ''));
 
     // Flight
     var flt = s.seated && sh
@@ -160,16 +182,7 @@
       : '<div class="k">FLIGHT</div><div class="big idle">Not flying</div><div class="sub">Speed, fuel and boost show at the helm</div>';
     var fltCard = card('hm-flt' + (s.seated ? '' : ' off'), flt);
 
-    // Countermeasures and guns
-    var cls = sh ? sh.cls : '';
-    var dt = cmTone('decoy', s.decoy, cls), nt = cmTone('noise', s.noise, cls);
-    var cm = s.seated && wp
-      ? '<div class="hm-cm"><div class="' + dt + '"><span class="k">DECOY</span><b class="mono">' + (s.decoy === null ? '--' : s.decoy) + '</b></div>' +
-        '<div class="' + nt + '"><span class="k">NOISE</span><b class="mono">' + (s.noise === null ? '--' : s.noise) + '</b></div></div>' +
-        '<div class="hm-guns' + (wp.guns && wp.ready < wp.guns ? ' warn' : '') + '"><span class="k">GUNS READY</span><b class="mono">' + (wp.guns ? wp.ready + '/' + wp.guns : '--') + '</b>' +
-        (typeof wp.gimbalsLocked === 'boolean' ? '<span class="k">' + (wp.gimbalsLocked ? 'GIMBALS LOCKED' : 'GIMBALS FREE') + '</span>' : '') + '</div>'
-      : '<div class="k">COUNTERMEASURES</div><div class="big idle">--</div><div class="sub">Decoys, noise and guns show at the helm</div>';
-    var cmCard = card('hm-cmc' + (s.seated ? '' : ' off'), cm);
+    // Countermeasures and guns live on the Combat screen, not here.
 
     // Where and what
     var a = S.contract.active, o = S.contract.objective;
@@ -181,7 +194,7 @@
     var whereCard = card('hm-where', where);
 
     var lamps = '<div class="hm-lamps' + (s.seated ? '' : ' off') + '">' + lampsHtml(s.warn) + '</div>';
-    return shipCard + hpCard + fltCard + cmCard + whereCard + lamps;
+    return shipCard + hpCard + airCard + fltCard + whereCard + lamps;
   }
 
   var VIEW_ICON = { flight: 'ship', work: 'mining', ground: 'rover', foot: 'helmet' };

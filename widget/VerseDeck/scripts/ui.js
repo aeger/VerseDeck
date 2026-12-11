@@ -706,8 +706,13 @@
     // The emote wheel.
     emo: function (f) {
       if (!all(f, EMOTES)) return null;
-      return '<div class="sk sk-emo"><div class="sk-wheel">' + wheelHtml(f) + '</div>' +
-        '<div class="emside"><b>Tap a slice</b>Each one plays its emote</div></div>';
+      // A grid of big tiles (the old wheel's slices were too small to hit); the one sent last is lit.
+      var tiles = '';
+      for (var i = 0; i < EMOTES.length; i++) {
+        var k = f(EMOTES[i]);
+        tiles += keyHtml(k, { cls: 'emo' + (lastPick.emo === k.id ? ' on' : ''), inner: icon(k.icon) + '<span class="kl">' + esc(k.label) + '</span>' });
+      }
+      return '<div class="sk sk-emo"><div class="emo-grid">' + tiles + '</div></div>';
     },
     // Comms: the call card, a big Push To Talk, Request Rescue under a hazard cover.
     com: function (f) {
@@ -1286,7 +1291,7 @@
       /^gun\.(guns|missiles)$/.test(id) ? 'gun' : EMOTES.indexOf(id) >= 0 ? 'emo' : '';
     if (!grp) return;
     lastPick[grp] = id;
-    list = box.querySelectorAll(grp === 'shd' ? '.face' : grp === 'gun' ? '.key.det' : grp === 'emo' ? '.wdg' : '.slot, .lead, .pin');
+    list = box.querySelectorAll(grp === 'shd' ? '.face' : grp === 'gun' ? '.key.det' : grp === 'emo' ? '.wdg, .key.emo' : '.slot, .lead, .pin');
     for (i = 0; i < list.length; i++) list[i].classList.toggle('on', (list[i].getAttribute('data-key') || list[i].getAttribute('data-for')) === id);
   }
 

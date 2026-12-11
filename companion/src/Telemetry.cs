@@ -136,6 +136,28 @@ namespace VerseDeckLink
                 }
                 if (f.Actor.Vitals != null && f.Actor.Vitals.Health != null && f.Actor.Vitals.Health.Max > 0)
                     me["hp"] = R(100.0 * f.Actor.Vitals.Health.Current / f.Actor.Vitals.Health.Max, 0);
+                // Body and suit: food and water (100 = full), suit oxygen (0..1), pulse, body temperature (C),
+                // gravity (g), pressure (atm), intoxication. Rounded so a twitching pulse does not flood the widget.
+                ActorVitals vt = f.Actor.Vitals;
+                if (vt != null)
+                {
+                    if (vt.Oxygen != null && vt.Oxygen.Max > 0) me["o2"] = R(vt.Oxygen.Current / vt.Oxygen.Max, 2);
+                    if (vt.Hunger != null && vt.Hunger.Max > 0) me["food"] = R(100.0 * vt.Hunger.Current / vt.Hunger.Max, 0);
+                    if (vt.Thirst != null && vt.Thirst.Max > 0) me["water"] = R(100.0 * vt.Thirst.Current / vt.Thirst.Max, 0);
+                    if (vt.BodyTemperature != null && vt.BodyTemperature.Current > 0) me["temp"] = R(vt.BodyTemperature.Current, 1);
+                    if (vt.HeartRate > 0) me["bpm"] = R(vt.HeartRate, 0);
+                    if (vt.Gravity > 0) me["g"] = R(vt.Gravity, 2);
+                    me["press"] = R(vt.Pressure, 2);
+                    if (vt.IntoxicationLevel > 0) me["drunk"] = vt.IntoxicationLevel;
+                }
+                // The air where you stand: breathable or not, outside temperature (C), radiation.
+                ActorEnvironment en = f.Actor.Environment;
+                if (en != null)
+                {
+                    me["air"] = en.BreathableAtmosphere;
+                    me["out"] = R(en.ExternalTemperature, 0);
+                    if (en.AmbientRadiationRate > 0) me["rad"] = R(en.AmbientRadiationRate, 2);
+                }
                 d["me"] = me;
             }
             VehicleState v = f.Vehicle != null ? f.Vehicle.State : null;
