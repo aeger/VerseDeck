@@ -531,8 +531,9 @@
   function lbl(key) { return '<span class="kl">' + esc(key.label) + '</span>'; }
   /** A flip switch: a lever drawn over or back each time the key is sent, with a lamp that is lit when it is over. */
   function flip(key) {
-    return keyHtml(key, { cls: 'sw' + (segOn[key.id] ? ' alt' : ''), inner: '<i class="lamp"></i>' + lbl(key) +
-      '<span class="base"><i class="bat"></i></span><span class="pos"><span>On</span><span>Off</span></span>' });
+    // A slanted track with a sliding block: left is off, right is on.
+    return keyHtml(key, { cls: 'sw' + (segOn[key.id] ? ' alt' : ''), inner: lbl(key) +
+      '<span class="trk"><i class="knob"></i></span><span class="pos"><span>Off</span><span>On</span></span>' });
   }
   var RETICLE = '<svg class="rt" viewBox="0 0 120 120" aria-hidden="true"><path d="M10 34V10h24M86 10h24v24M110 86v24H86M34 110H10V86" stroke-width="4"/>' +
     '<circle cx="60" cy="60" r="26" stroke-width="2"/><path d="M60 22v16M60 82v16M22 60h16M82 60h16" stroke-width="3"/><circle cx="60" cy="60" r="3" fill="currentColor"/></svg>';

@@ -1635,21 +1635,22 @@ body {
   --bar: color-mix(in srgb, var(--kc) 32%, transparent);
   border: 1px solid var(--edge); border-radius: 0;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
-  background:
+  --plate:
     linear-gradient(to bottom left, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + 1.5px), transparent calc(50% + 1.5px)) right top / var(--cut) var(--cut) no-repeat border-box,
     linear-gradient(to top right, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + 1.5px), transparent calc(50% + 1.5px)) left bottom / var(--cut) var(--cut) no-repeat border-box,
     linear-gradient(var(--bar), var(--bar)) left calc(var(--cut) + var(--u) * 0.8) bottom calc(var(--u) * 0.6) / calc(100% - var(--cut) - var(--u) * 2) calc(var(--u) * 0.3) no-repeat,
     linear-gradient(180deg, color-mix(in srgb, var(--kc) var(--tint), rgba(13, 21, 32, 0.94)), rgba(7, 11, 18, 0.95) 72%);
+  background: var(--plate);
 }
 /* Keys with their own shape keep it; a zero cut hides the corner lines if they still use this background. */
-.key.osb, .key.sw, .key.app, .key.tube, .key.pill, .key.ct, .key.breaker, .key.hex, .key.pedal { --cut: 0px; }
+.key.osb, .key.app, .key.tube, .key.pill, .key.ct, .key.breaker, .key.hex, .key.pedal { --cut: 0px; }
 
-.key.live-on, .key.latched {
+.key.live-on, .key.latched, .key.sw.alt {
   --kc: var(--good); --tint: 24%; --edge: color-mix(in srgb, var(--good) 80%, transparent); --bar: transparent;
   filter: none; border-color: var(--edge);
   box-shadow: inset 0 calc(var(--u) * -0.75) 0 var(--good), inset 0 calc(var(--u) * -2) calc(var(--u) * 2.4) color-mix(in srgb, var(--good) 22%, transparent);
 }
-.key.live-on::after, .key.latched::after {
+.key.live-on::after, .key.latched::after, .key.sw.alt::after {
   content: ''; position: absolute; top: 0; right: 0; left: auto; width: calc(var(--cut) * 2.2 + var(--u) * 0.6); height: calc(var(--cut) * 2.2 + var(--u) * 0.6); border-radius: 0;
   background: var(--good); box-shadow: none; pointer-events: none;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%);
@@ -1657,9 +1658,9 @@ body {
 .key.live-on .kh, .key.latched .kh { color: var(--good); right: calc(var(--cut) * 2.2 + var(--u) * 1.4); }
 .key.live-on .kl, .key.latched .kl { text-shadow: 0 0 calc(var(--u) * 1) color-mix(in srgb, var(--good) 55%, transparent); }
 .key.live-on.down, .key.latched.down { filter: brightness(1.4); }
-/* The flip switches and the MFD buttons draw their own on state. */
-.key.sw.live-on, .key.osb.live-on { box-shadow: none; }
-.key.sw.live-on::after, .key.osb.live-on::after { display: none; }
+/* The MFD buttons draw their own on state. */
+.key.osb.live-on { box-shadow: none; }
+.key.osb.live-on::after { display: none; }
 
 /* Round keys become octagons cut like the plates: a lit rim, a dark face and a short bar under the label. */
 .key.rnd, .key.rnd.ping {
@@ -1678,3 +1679,21 @@ body {
   background: var(--good); }
 .key.rnd.live-on::after, .key.rnd.latched::after { left: 28%; right: 28%; width: auto; height: calc(var(--u) * 0.55); background: var(--good); box-shadow: 0 0 calc(var(--u) * 1) var(--good); clip-path: none; }
 .key.rnd.live-on .kh, .key.rnd.latched .kh { right: auto; }
+
+/* Flip switches: a notched plate holding a slanted track; the block slides right and the track lights green when on. */
+.key.sw { --cut: calc(var(--u) * 1.6); border-radius: 0; border: 1px solid var(--edge); background: var(--plate); justify-content: center; gap: calc(var(--u) * 1.6);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.key.sw .lamp, .key.sw .base { display: none; }
+.key.sw .trk { --sl: calc(var(--u) * 1.6); position: relative; flex: 0 0 auto; width: min(84%, calc(var(--u) * 20)); height: calc(var(--u) * 6.4);
+  clip-path: polygon(var(--sl) 0, 100% 0, calc(100% - var(--sl)) 100%, 0 100%); background: color-mix(in srgb, var(--kc) 50%, transparent); }
+.key.sw .trk::before { content: ''; position: absolute; inset: 1.5px; clip-path: polygon(calc(var(--sl) - 0.5px) 0, 100% 0, calc(100% - var(--sl) + 0.5px) 100%, 0 100%); background: #070c13; }
+.key.sw .knob { position: absolute; z-index: 1; top: calc(var(--u) * 0.9); bottom: calc(var(--u) * 0.9); left: calc(var(--sl) + var(--u) * 0.1); width: calc(50% - var(--sl) - var(--u) * 0.2);
+  clip-path: polygon(calc(var(--u) * 0.9) 0, 100% 0, calc(100% - var(--u) * 0.9) 100%, 0 100%); background: linear-gradient(180deg, #415165, #1b2531); transition: left 0.18s ease, background 0.18s ease; }
+.key.sw.alt .trk { background: var(--good); }
+.key.sw.alt .trk::before { background: repeating-linear-gradient(110deg, color-mix(in srgb, var(--good) 22%, transparent) 0 calc(var(--u) * 0.4), transparent calc(var(--u) * 0.4) calc(var(--u) * 0.95)), #06110f; }
+.key.sw.alt .knob { left: 50%; background: linear-gradient(180deg, #9dffd5, var(--good)); }
+.key.sw .pos { width: min(84%, calc(var(--u) * 20)); align-self: center; padding: 0 calc(var(--u) * 0.6); }
+.key.sw:not(.alt) .pos span:first-child { color: var(--kc); }
+.key.sw:not(.alt) .pos span:last-child { color: var(--dimmer); }
+.key.sw.alt .pos span:first-child { color: var(--dimmer); }
+.key.sw.alt .pos span:last-child { color: var(--good); }

@@ -1,0 +1,3 @@
+[{"tapSel":".hm-tile[data-go='flight']"},{"wait":800},{"tapSel":".pg[data-screen='1']"},{"wait":700},{"shot":"dev/shots/sw-a.png"},
+ {"tapSel":"[data-key='sys.lightamp']"},{"wait":500},{"shot":"dev/shots/sw-b.png"},
+ {"eval":"[].map.call(document.querySelectorAll('.key.sw'),function(e){return e.dataset.key+':'+e.classList.contains('alt')}).join(' ')"}]
