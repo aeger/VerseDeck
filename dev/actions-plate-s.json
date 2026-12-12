@@ -1,0 +1,3 @@
+[{"tapSel":".hm-tile[data-go='flight']"},{"wait":800},
+ {"eval":"VD.main.setTel({state:'live',data:{me:{seat:'Pilot',role:'pilot',uec:625175},ship:{cls:'DRAK_Corsair',gear:'retracted',vtol:'deployed',landed:false,lights:true,power:{plant:true,engines:true,weapons:true,shields:true}}}})"},{"wait":900},{"shot":"dev/shots/plate-s-flight.png"},
+ {"tapSel":".vt-mode"},{"wait":600},{"tapSel":".pg[data-screen='2']"},{"wait":700},{"shot":"dev/shots/plate-s-tgt.png"}]

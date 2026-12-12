@@ -1,0 +1,177 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Button styles</title>
+<style>
+:root { --amber: #ffb020; --good: #3dffa8; --bad: #ff4d5e; --txt: #e8f4ff; --dim: rgba(232,244,255,.55); --bgk: #04070d; }
+.wrap { display: flex; flex-direction: column; gap: 14px; font-family: Bahnschrift, 'Segoe UI', Arial, sans-serif; }
+.style { background: var(--bgk); border-radius: var(--radius, 8px); padding: 16px; color: var(--txt);
+  background-image: radial-gradient(ellipse at 20% 0%, rgba(255,176,32,.06), transparent 60%); }
+.style h3 { margin: 0; font-size: 17px; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); font-weight: 700; }
+.style p { margin: 4px 0 14px; font-size: 13px; color: var(--dim); line-height: 1.35; }
+.row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; align-items: center; }
+.row:last-child { margin-bottom: 0; }
+.cap { font-size: 10px; letter-spacing: .18em; color: rgba(232,244,255,.35); text-align: center; margin-top: 5px; text-transform: uppercase; }
+svg.i { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.key { position: relative; height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--amber); }
+.key .kl { font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--txt); }
+.key .bind { position: absolute; top: 7px; left: 9px; font-size: 10px; letter-spacing: .08em; color: var(--dim); font-weight: 600; }
+.key .tag { position: absolute; top: 6px; right: 9px; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+.cell { min-width: 0; }
+.rnd { position: relative; width: 92px; height: 92px; margin: 0 auto; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--amber); }
+.rnd .kl { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--txt); }
+.rnd svg.i { width: 22px; height: 22px; }
+.sw { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.sw .lbl { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.sw .st { font-size: 10px; letter-spacing: .2em; color: var(--dim); }
+.sw.on .st { color: var(--good); }
+.tr b { display: none; }
+.s-a .tr span, .s-c .tr span { display: none; }
+.s-c .tr b { display: block; }
+
+/* ---------- A: Notched plate ---------- */
+.s-a .key { --cut: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  clip-path: var(--cut); background: linear-gradient(160deg, rgba(255,176,32,.55), rgba(255,176,32,.12) 40%, rgba(255,176,32,.35)); }
+.s-a .key::before { content: ''; position: absolute; inset: 1px; clip-path: polygon(0 0, calc(100% - 13.5px) 0, 100% 13.5px, 100% 100%, 13.5px 100%, 0 calc(100% - 13.5px));
+  background: linear-gradient(180deg, #0f1823, #070c13 70%); }
+.s-a .key::after { content: ''; position: absolute; left: 22px; right: 10px; bottom: 5px; height: 2px; background: rgba(255,176,32,.18); }
+.s-a .key > * { position: relative; z-index: 1; }
+.s-a .key .bind, .s-a .key .tag { position: absolute; }
+.s-a .key.on { background: linear-gradient(160deg, var(--good), rgba(61,255,168,.15) 40%, rgba(61,255,168,.5)); color: var(--good); }
+.s-a .key.on::before { background: linear-gradient(180deg, #0c1f1c, #06110f 75%); }
+.s-a .key.on::after { background: var(--good); box-shadow: 0 0 8px var(--good); }
+.s-a .key.on .tag { color: var(--good); }
+.s-a .key.press { transform: translateY(1px); background: var(--amber); }
+.s-a .key.press::before { background: linear-gradient(180deg, #3a2a0a, #1d1404); }
+.s-a .key.press::after { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+.s-a .key.danger { background: linear-gradient(160deg, var(--bad), rgba(255,77,94,.15) 40%, rgba(255,77,94,.5)); color: var(--bad); }
+.s-a .key.danger::before { background: repeating-linear-gradient(135deg, rgba(255,77,94,.16) 0 6px, transparent 6px 12px) top right / 44px 14px no-repeat, linear-gradient(180deg, #1c0b10, #0c0507 75%); }
+.s-a .key.danger::after { background: linear-gradient(90deg, var(--bad) 60%, rgba(255,77,94,.2) 60%); }
+.s-a .key.danger .tag { color: var(--bad); }
+.s-a .rnd { background:
+    repeating-conic-gradient(from -2deg, rgba(255,176,32,.55) 0 4deg, transparent 4deg 15deg); }
+.s-a .rnd::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #142030, #070c13 70%); box-shadow: inset 0 0 0 1px rgba(255,176,32,.45); }
+.s-a .rnd > * { position: relative; }
+.s-a .rnd.on { background: repeating-conic-gradient(from -2deg, var(--good) 0 4deg, transparent 4deg 15deg); color: var(--good); filter: drop-shadow(0 0 6px rgba(61,255,168,.4)); }
+.s-a .rnd.on::before { box-shadow: inset 0 0 0 1px rgba(61,255,168,.6), inset 0 0 18px rgba(61,255,168,.18); }
+.s-a .tr { position: relative; width: 84px; height: 30px; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); background: rgba(255,176,32,.35); }
+.s-a .tr::before { content: ''; position: absolute; inset: 1px; clip-path: polygon(7.5px 0, 100% 0, calc(100% - 7.5px) 100%, 0 100%); background: #070c13; }
+.s-a .tr i { position: absolute; top: 4px; left: 8px; width: 34px; height: 22px; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background: linear-gradient(180deg, #3b4a5c, #1b2531); transition: .2s; }
+.s-a .sw.on .tr { background: var(--good); }
+.s-a .sw.on .tr::before { background: repeating-linear-gradient(110deg, rgba(61,255,168,.22) 0 3px, transparent 3px 7px), #06110f; }
+.s-a .sw.on .tr i { left: 42px; background: linear-gradient(180deg, #7dffc8, var(--good)); box-shadow: 0 0 10px var(--good); }
+
+/* ---------- B: HUD brackets ---------- */
+.s-b .key { --bc: rgba(255,176,32,.75); --bl: 12px; background:
+    linear-gradient(var(--bc), var(--bc)) top left / var(--bl) 1.5px, linear-gradient(var(--bc), var(--bc)) top left / 1.5px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) top right / var(--bl) 1.5px, linear-gradient(var(--bc), var(--bc)) top right / 1.5px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) bottom left / var(--bl) 1.5px, linear-gradient(var(--bc), var(--bc)) bottom left / 1.5px var(--bl),
+    linear-gradient(var(--bc), var(--bc)) bottom right / var(--bl) 1.5px, linear-gradient(var(--bc), var(--bc)) bottom right / 1.5px var(--bl),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
+    rgba(255,176,32,.035);
+  background-repeat: no-repeat; outline: 1px solid rgba(255,176,32,.1); outline-offset: -1px; }
+.s-b .key.on { --bc: var(--good); color: var(--good); outline-color: rgba(61,255,168,.18); box-shadow: inset 0 0 22px rgba(61,255,168,.12); }
+.s-b .key.on .tag { color: var(--good); }
+.s-b .key.on::before { content: ''; position: absolute; top: 0; left: 30%; right: 30%; height: 2px; background: var(--good); box-shadow: 0 0 8px var(--good); }
+.s-b .key.press { --bl: 18px; --bc: var(--amber); box-shadow: inset 0 0 30px rgba(255,176,32,.25); }
+.s-b .key.danger { --bc: var(--bad); color: var(--bad); outline-color: rgba(255,77,94,.15); background-color: rgba(255,77,94,.05); }
+.s-b .key.danger .tag { color: var(--bad); }
+.s-b .key.danger::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 6px; height: 2px; background: linear-gradient(90deg, var(--bad) 60%, rgba(255,77,94,.18) 60%); }
+.s-b .rnd { border: 1px solid rgba(255,176,32,.18); background: radial-gradient(circle, rgba(255,176,32,.05), transparent 70%); }
+.s-b .rnd::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid rgba(255,176,32,.8);
+  -webkit-mask: conic-gradient(from 20deg, #000 0 50deg, transparent 50deg 90deg, #000 90deg 140deg, transparent 140deg 180deg, #000 180deg 230deg, transparent 230deg 270deg, #000 270deg 320deg, transparent 320deg); }
+.s-b .rnd.on { color: var(--good); border-color: rgba(61,255,168,.25); box-shadow: inset 0 0 22px rgba(61,255,168,.14); }
+.s-b .rnd.on::before { border-color: var(--good); filter: drop-shadow(0 0 4px var(--good)); }
+.s-b .tr { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 92px; height: 28px; border: 1px solid rgba(255,176,32,.3); font-size: 10px; font-weight: 700; letter-spacing: .15em; }
+.s-b .tr span { display: flex; align-items: center; justify-content: center; color: rgba(232,244,255,.4); position: relative; z-index: 1; }
+.s-b .tr i { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); background: rgba(255,176,32,.16); border-bottom: 2px solid var(--amber); transition: .2s; }
+.s-b .sw:not(.on) .tr span:first-child { color: var(--amber); }
+.s-b .sw.on .tr span:last-child { color: var(--good); }
+.s-b .sw.on .tr i { left: 50%; background: rgba(61,255,168,.14); border-bottom-color: var(--good); box-shadow: 0 2px 8px -2px var(--good); }
+
+/* ---------- C: Hardware keycap ---------- */
+.s-c .key { border-radius: 7px; background: linear-gradient(180deg, #1a2532, #0c121a); box-shadow: inset 0 1px 0 rgba(255,255,255,.09), inset 0 -2px 0 rgba(0,0,0,.5), 0 0 0 1px #000, 0 0 0 3px #0d141c, 0 0 0 4px rgba(255,176,32,.22), 0 4px 8px rgba(0,0,0,.6); }
+.s-c .key .led { position: absolute; top: 9px; right: 10px; width: 14px; height: 4px; border-radius: 2px; background: #1f2a35; box-shadow: inset 0 1px 1px rgba(0,0,0,.6); }
+.s-c .key.on { color: var(--good); }
+.s-c .key.on .led { background: var(--good); box-shadow: 0 0 8px var(--good); }
+.s-c .key .tag { right: 30px; }
+.s-c .key.on .tag { color: var(--good); }
+.s-c .key.press { transform: translateY(2px); background: linear-gradient(180deg, #0c121a, #141d28); box-shadow: inset 0 2px 6px rgba(0,0,0,.7), 0 0 0 1px #000, 0 0 0 3px #0d141c, 0 0 0 4px var(--amber), 0 0 12px rgba(255,176,32,.35); }
+.s-c .key.danger { color: var(--bad); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 -2px 0 rgba(0,0,0,.5), 0 0 0 1px #000, 0 0 0 4px transparent, 0 4px 8px rgba(0,0,0,.6);
+  outline: 3px solid; outline-offset: 1px; outline-color: transparent; }
+.s-c .key.danger::before { content: ''; position: absolute; inset: -5px; border-radius: 10px; z-index: -1; background: repeating-linear-gradient(135deg, rgba(255,77,94,.85) 0 5px, #1a0a0d 5px 10px); }
+.s-c .key.danger .tag { color: var(--bad); right: 30px; }
+.s-c .key.danger .led { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+.s-c .cell.d { isolation: isolate; padding: 5px; }
+.s-c .rnd { background: conic-gradient(from 0deg, #2a3644, #121a23, #2a3644, #121a23, #2a3644); box-shadow: 0 0 0 1px #000, 0 0 0 2px rgba(255,176,32,.25), 0 4px 10px rgba(0,0,0,.6); }
+.s-c .rnd::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: radial-gradient(circle at 45% 30%, #223041, #0b1118 75%); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 -3px 6px rgba(0,0,0,.6); }
+.s-c .rnd > * { position: relative; }
+.s-c .rnd.on { color: var(--good); box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--good), 0 0 14px rgba(61,255,168,.35); }
+.s-c .rnd.on::before { background: radial-gradient(circle at 45% 30%, #1d4a3a, #08140f 75%); }
+.s-c .tr { position: relative; width: 78px; height: 30px; border-radius: 15px; background: #05090d; box-shadow: inset 0 2px 5px rgba(0,0,0,.8), 0 0 0 1px rgba(255,176,32,.25); }
+.s-c .tr i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #4a5867, #1a222c); box-shadow: 0 2px 4px rgba(0,0,0,.7); transition: .2s; }
+.s-c .tr b { position: absolute; top: 12px; right: 12px; width: 6px; height: 6px; border-radius: 50%; background: #2a1a10; }
+.s-c .sw.on .tr { box-shadow: inset 0 2px 5px rgba(0,0,0,.8), 0 0 0 1px var(--good); background: linear-gradient(90deg, rgba(61,255,168,.25), rgba(61,255,168,.05)), #05090d; }
+.s-c .sw.on .tr i { left: 51px; background: radial-gradient(circle at 40% 30%, #c9ffe6, var(--good)); box-shadow: 0 0 10px var(--good); }
+.s-c .sw.on .tr b { left: 12px; right: auto; background: var(--good); box-shadow: 0 0 6px var(--good); }
+
+/* ---------- D: Spine and hex ---------- */
+.s-d .key { align-items: flex-start; justify-content: flex-end; padding: 0 0 12px 18px; gap: 4px; background: linear-gradient(90deg, rgba(255,176,32,.07), rgba(255,176,32,.015) 70%); border-top: 1px solid rgba(255,176,32,.12); }
+.s-d .key::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: rgba(255,176,32,.55); }
+.s-d .key::after { content: ''; position: absolute; left: 18px; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, rgba(255,176,32,.5), transparent); }
+.s-d .key .bind { left: auto; right: 10px; top: 8px; }
+.s-d .key .tag { right: auto; left: 18px; top: 8px; }
+.s-d .key svg.i { position: absolute; top: 26px; left: 18px; }
+.s-d .key.on { color: var(--good); background: linear-gradient(90deg, rgba(61,255,168,.14), rgba(61,255,168,.02) 70%); border-top-color: rgba(61,255,168,.2); }
+.s-d .key.on::before { width: 5px; background: var(--good); box-shadow: 0 0 10px var(--good); }
+.s-d .key.on::after { background: linear-gradient(90deg, var(--good), transparent); }
+.s-d .key.on .tag { color: var(--good); }
+.s-d .key.press { background: linear-gradient(90deg, rgba(255,176,32,.28), rgba(255,176,32,.06) 80%); }
+.s-d .key.press::before { width: 100%; opacity: .12; }
+.s-d .key.danger { color: var(--bad); background: linear-gradient(90deg, rgba(255,77,94,.12), rgba(255,77,94,.02) 70%); border-top-color: rgba(255,77,94,.2); }
+.s-d .key.danger::before { background: repeating-linear-gradient(180deg, var(--bad) 0 6px, transparent 6px 10px); width: 5px; }
+.s-d .key.danger::after { background: linear-gradient(90deg, var(--bad) 55%, rgba(255,77,94,.15) 55%); height: 2px; }
+.s-d .key.danger .tag { color: var(--bad); }
+.s-d .rnd { border-radius: 0; width: 96px; height: 84px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: rgba(255,176,32,.5); }
+.s-d .rnd::before { content: ''; position: absolute; inset: 1.5px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: linear-gradient(180deg, #111a25, #070c13); }
+.s-d .rnd > * { position: relative; }
+.s-d .rnd.on { background: var(--good); color: var(--good); }
+.s-d .rnd.on::before { background: radial-gradient(circle, rgba(61,255,168,.22), #06110f 75%); }
+.s-d .tr { display: flex; gap: 4px; }
+.s-d .tr span { width: 40px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; letter-spacing: .14em; color: rgba(232,244,255,.35);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: rgba(255,255,255,.05); }
+.s-d .sw:not(.on) .tr span:first-child { background: rgba(255,176,32,.2); color: var(--amber); }
+.s-d .sw.on .tr span:last-child { background: var(--good); color: #04110b; }
+</style></head><body>
+<div class="wrap" id="w"></div>
+<script>
+var I = {
+  gear: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7 12h10"/><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/></svg>',
+  pwr: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg>',
+  qt: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.5 2.5M16.5 16.5L19 19M5 19l2.5-2.5M16.5 7.5L19 5"/></svg>',
+  ej: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5l7 8H5z"/><path d="M5 18h14"/></svg>',
+  decoy: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="7" r="1.6"/><circle cx="7" cy="13" r="1.6"/><circle cx="17" cy="13" r="1.6"/><circle cx="12" cy="18" r="1.6"/></svg>',
+  ping: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg>'
+};
+var S = [
+  ['a', 'A &middot; Notched plate', 'Cut corners, a thin lit edge and a status bar along the bottom. Round keys get a segmented tick ring. Closest to an in-game MFD; same footprint as today.'],
+  ['b', 'B &middot; HUD brackets', 'No box at all: four corner brackets on faint glass with scan lines. The lightest and least flashy; a lit bar on top when a key is on.'],
+  ['c', 'C &middot; Hardware keycap', 'Physical cockpit buttons: bevelled caps in a bezel, an LED strip per key, knurled round buttons and a hazard guard frame on dangerous keys.'],
+  ['d', 'D &middot; Spine and hex', 'Flat panels with a lit spine on the left, text bottom-left like a data readout. Round keys become hexagons, toggles a slanted ON / OFF pair.']
+];
+function key(cls, bind, ic, label, tag, cap) {
+  return '<div class="cell' + (cls === 'danger' ? ' d' : '') + '"><div class="key ' + cls + '"><span class="bind">' + bind + '</span>' + (tag ? '<span class="tag">' + tag + '</span>' : '') +
+    '<span class="led"></span>' + I[ic] + '<span class="kl">' + label + '</span></div><div class="cap">' + cap + '</div></div>';
+}
+function rnd(cls, ic, label, cap) { return '<div class="cell"><div class="rnd ' + cls + '">' + I[ic] + '<span class="kl">' + label + '</span></div><div class="cap">' + cap + '</div></div>'; }
+function sw(on, label, cap) {
+  return '<div class="cell"><div class="sw' + (on ? ' on' : '') + '"><span class="lbl">' + label + '</span><div class="tr"><span>OFF</span><span>ON</span><i></i><b></b></div><span class="st">' + (on ? 'ON' : 'OFF') + '</span></div><div class="cap">' + cap + '</div></div>';
+}
+var h = '';
+S.forEach(function (s) {
+  h += '<div class="style s-' + s[0] + '"><h3>' + s[1] + '</h3><p>' + s[2] + '</p><div class="row">' +
+    key('', 'N', 'gear', 'Landing Gear', 'UP', 'idle') + key('on', 'RALT+R', 'pwr', 'Flight Ready', 'ON', 'on') +
+    key('press', 'LMB', 'qt', 'Quantum', '', 'pressed') + key('danger', 'RALT+Y', 'ej', 'Eject', 'HOLD', 'danger, holding') + '</div><div class="row">' +
+    rnd('', 'decoy', 'Decoy', 'round') + rnd('on', 'ping', 'Ping', 'round, on') + sw(false, 'Headlights', 'toggle off') + sw(true, 'Headlights', 'toggle on') + '</div></div>';
+});
+document.getElementById('w').innerHTML = h;
+</script>
+</body></html>

@@ -1623,3 +1623,58 @@ body {
 }
 .hm-helmet .ear { fill: color-mix(in srgb, currentColor 22%, #04080e); stroke: currentColor; stroke-width: 3; }
 @media (max-aspect-ratio: 99/100) { .hm-helmet { height: calc(var(--u) * 8); } .hm-helm { gap: 0; } }
+
+/* ---- 1.17: notched plate keys, lit-corner on state, octagon round keys ----
+   Every plain key is a plate with two cut corners and a thin lit edge. The edge along each cut is drawn
+   as a background line, because clip-path removes the border there. Keys that are on (from telemetry, or a
+   latch key held down) turn green, fill the top-right corner solid and light a bar along the bottom. */
+.key {
+  --cut: calc(var(--u) * 1.6);
+  --tint: 12%;
+  --edge: color-mix(in srgb, var(--kc) 46%, transparent);
+  --bar: color-mix(in srgb, var(--kc) 32%, transparent);
+  border: 1px solid var(--edge); border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  background:
+    linear-gradient(to bottom left, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + 1.5px), transparent calc(50% + 1.5px)) right top / var(--cut) var(--cut) no-repeat border-box,
+    linear-gradient(to top right, transparent 50%, var(--edge) 50%, var(--edge) calc(50% + 1.5px), transparent calc(50% + 1.5px)) left bottom / var(--cut) var(--cut) no-repeat border-box,
+    linear-gradient(var(--bar), var(--bar)) left calc(var(--cut) + var(--u) * 0.8) bottom calc(var(--u) * 0.6) / calc(100% - var(--cut) - var(--u) * 2) calc(var(--u) * 0.3) no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--kc) var(--tint), rgba(13, 21, 32, 0.94)), rgba(7, 11, 18, 0.95) 72%);
+}
+/* Keys with their own shape keep it; a zero cut hides the corner lines if they still use this background. */
+.key.osb, .key.sw, .key.app, .key.tube, .key.pill, .key.ct, .key.breaker, .key.hex, .key.pedal { --cut: 0px; }
+
+.key.live-on, .key.latched {
+  --kc: var(--good); --tint: 24%; --edge: color-mix(in srgb, var(--good) 80%, transparent); --bar: transparent;
+  filter: none; border-color: var(--edge);
+  box-shadow: inset 0 calc(var(--u) * -0.75) 0 var(--good), inset 0 calc(var(--u) * -2) calc(var(--u) * 2.4) color-mix(in srgb, var(--good) 22%, transparent);
+}
+.key.live-on::after, .key.latched::after {
+  content: ''; position: absolute; top: 0; right: 0; left: auto; width: calc(var(--cut) * 2.2 + var(--u) * 0.6); height: calc(var(--cut) * 2.2 + var(--u) * 0.6); border-radius: 0;
+  background: var(--good); box-shadow: none; pointer-events: none;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%);
+}
+.key.live-on .kh, .key.latched .kh { color: var(--good); right: calc(var(--cut) * 2.2 + var(--u) * 1.4); }
+.key.live-on .kl, .key.latched .kl { text-shadow: 0 0 calc(var(--u) * 1) color-mix(in srgb, var(--good) 55%, transparent); }
+.key.live-on.down, .key.latched.down { filter: brightness(1.4); }
+/* The flip switches and the MFD buttons draw their own on state. */
+.key.sw.live-on, .key.osb.live-on { box-shadow: none; }
+.key.sw.live-on::after, .key.osb.live-on::after { display: none; }
+
+/* Round keys become octagons cut like the plates: a lit rim, a dark face and a short bar under the label. */
+.key.rnd, .key.rnd.ping {
+  --cut: 0px;
+  border: none; border-radius: 0; box-shadow: none;
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--kc) 80%, transparent), color-mix(in srgb, var(--kc) 22%, transparent) 45%, color-mix(in srgb, var(--kc) 58%, transparent));
+}
+.key.rnd::before { content: ''; position: absolute; inset: calc(var(--u) * 0.3); clip-path: inherit;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--kc) var(--tint), #0d1622), #060a10 74%); }
+.key.rnd::after { content: ''; position: absolute; left: 32%; right: 32%; top: auto; bottom: 8%; width: auto; height: calc(var(--u) * 0.35); border-radius: 0;
+  background: color-mix(in srgb, var(--kc) 40%, transparent); clip-path: none; pointer-events: none; }
+.key.rnd > :not(.kp) { position: relative; z-index: 1; }
+.key.rnd .kp { z-index: 1; }
+.key.rnd.live-on, .key.rnd.latched { --tint: 30%; box-shadow: none;
+  background: var(--good); }
+.key.rnd.live-on::after, .key.rnd.latched::after { left: 28%; right: 28%; width: auto; height: calc(var(--u) * 0.55); background: var(--good); box-shadow: 0 0 calc(var(--u) * 1) var(--good); clip-path: none; }
+.key.rnd.live-on .kh, .key.rnd.latched .kh { right: auto; }
