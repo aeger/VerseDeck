@@ -932,8 +932,10 @@ body {
   background: radial-gradient(circle, color-mix(in srgb, var(--kc) 20%, #06121b) 0 30%, #03080d 31% 45%, color-mix(in srgb, var(--kc) 9%, #04090f) 46% 60%, #03080d 61%); }
 .key.rnd.ping .kl { font-size: var(--fs-mid); font-weight: 700; }
 .sk-sys > .skc { min-height: 0; }
-.sk-sys .sk-trio { flex: 1 1 0; }
-.sk-sysv { min-height: 0; display: grid; gap: calc(var(--u) * 1.3); grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.sk-sys .sk-one { flex: 1 1 0; min-height: 0; display: grid; }
+.sk-sys .sk-one .key svg { width: calc(var(--u) * 6); height: calc(var(--u) * 6); }
+.sk-sys .sk-one .key .kl { font-size: var(--fs-mid); font-weight: 700; }
+.sk-sysv { min-height: 0; display: grid; gap: calc(var(--u) * 1.3); grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
 .sk-sysv > .skc { min-height: 0; }
 .sk-quad { flex: 1 1 0; min-height: 0; display: grid; gap: calc(var(--u) * 0.7); grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
 .sk-quad .key svg { display: none; }

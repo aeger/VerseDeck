@@ -179,7 +179,7 @@ bars shrink back to plain titles and the keys get a little taller.
 | Weapons | Guns and missile mode, gimbals, aim mode, staggered fire, missile count, countermeasures, weapons power |
 | Shields | Raise a shield face (top, front, bottom, left, right, back), reset, shields power, more / less / max / min |
 | MFD | Move between the cockpit screens, cycle the view on the selected screen, jump to a view, repair all (see below) |
-| Systems | mobiGlas, star map, lights, scan mode, ping, light amplification, camera, look behind, freelook, open / close / lock / unlock doors |
+| Systems | mobiGlas, star map, lights, scan mode, ping, light amplification, Wings (cycle configuration), open / close / lock / unlock doors |
 | Mining | Mining mode, fire and switch laser, modules 1-3, jettison; the drawn panel adds the scanner readout (see Mining readout) |
 | Salvage | Salvage mode, gimbal and reset, focus, left / right beam, fracture, disintegrate, beam spacing and axis; the drawn panel adds a nudge pad for each head |
 | Ground | Engine, power, lights, brake, boost, brake on idle, doors, locks, camera, exit seat |
@@ -250,8 +250,8 @@ IFCS, Config, Diagnostics, Resource Net) jump straight to that view.
 - Keys marked **HOLD** in red or amber (eject, self destruct, emergency exit, jettison) only fire after you
   hold them for about a second.
 - Brake, Boost, Push To Talk and the salvage nudges stay pressed for as long as your finger is down.
-- Look Behind, Freelook and Free Camera are marked **TAP**: one tap holds the key down (the key lights green and
-  says **HELD**), the next tap lets it go. The tray app lets go of them by itself after 15 minutes or when the
+- Free Camera is marked **TAP**: one tap holds the key down (the key lights green and
+  says **HELD**), the next tap lets it go. The tray app lets go of it by itself after 15 minutes or when the
   widget disconnects.
 - **Repair All** can't take a keyboard key (Star Citizen drops any it is given), but it does take a joystick
   button. If the vJoy virtual joystick driver is installed, the

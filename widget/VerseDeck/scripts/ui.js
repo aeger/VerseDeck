@@ -662,14 +662,14 @@
         '<div class="sk-trio">' + keysOf(f, ['tgt.sub', 'tgt.gimbal', 'tgt.hail']) + '</div></div>' +
         '<div class="skc">' + label('Counter') + rnd(f('tgt.decoy')) + rnd(f('tgt.noise')) + '</div></div>';
     },
-    // An overhead panel: flip switches, a ping button, the view keys and two app tiles.
+    // An overhead panel: flip switches, a ping button, the Wings key, the door keys and two app tiles.
     sys: function (f) {
-      if (!all(f, ['sys.mobi', 'sys.map', 'sys.lights', 'sys.scan', 'sys.ping', 'sys.lightamp', 'sys.cam', 'sys.lookback', 'sys.freelook',
+      if (!all(f, ['sys.mobi', 'sys.map', 'sys.lights', 'sys.scan', 'sys.ping', 'sys.lightamp', 'sys.wings',
         'sys.dopen', 'sys.dclose', 'sys.dlock', 'sys.dunlock'])) return null;
       var app = function (k, c) { return keyHtml(k, { cls: 'app ' + c, inner: '<span class="ic">' + icon(k.icon) + '</span>' + lbl(k) }); };
       return '<div class="sk sk-sys"><div class="sk-sws">' + flip(f('sys.lights')) + flip(f('sys.lightamp')) + flip(f('sys.scan')) + '</div>' +
         rnd(f('sys.ping'), { cls: 'ping' }) +
-        '<div class="sk-sysv"><div class="skc">' + label('View') + '<div class="sk-trio">' + keysOf(f, ['sys.cam', 'sys.lookback', 'sys.freelook']) + '</div></div>' +
+        '<div class="sk-sysv"><div class="skc">' + label('Configuration') + '<div class="sk-one">' + keysOf(f, ['sys.wings']) + '</div></div>' +
         '<div class="skc">' + label('Doors') + '<div class="sk-quad">' + keysOf(f, ['sys.dopen', 'sys.dclose', 'sys.dlock', 'sys.dunlock']) + '</div></div></div>' +
         '<div class="sk-apps">' + app(f('sys.mobi'), 'mobi') + app(f('sys.map'), 'map') + '</div></div>';
     },

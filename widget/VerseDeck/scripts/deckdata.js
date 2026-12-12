@@ -49,6 +49,7 @@
     pistol: '<path d="M5 6h13v4h-6l-1 3H8l-1 6H5z"/>',
     rifle: '<path d="M3 10h14l4 2-4 2H9l-2 4H5l1-4H3z"/>',
     med: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
+    wings: '<path d="M12 4v16"/><path d="M12 9L3 14v2.5l9-3"/><path d="M12 9l9 5v2.5l-9-3"/><path d="M9.5 20h5"/>',
     camera: '<rect x="3" y="7" width="14" height="10" rx="2"/><path d="M17 10l4-2v8l-4-2"/>',
     comm: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
     emote: '<circle cx="12" cy="6" r="2.5"/><path d="M12 9v7M12 16l-3 5M12 16l3 5M6 10l6 2 6-4"/>',
@@ -125,7 +126,7 @@
   }
 
   var DECK = {
-    version: 7,
+    version: 8,
     // A view is one tab. `groups` are its slots: the block each one starts with (a slot can be
     // changed from the widget). `pinned` blocks are always shown and cannot be swapped out.
     views: [
@@ -211,17 +212,15 @@
         need('salv.rleft', 'Right Left', 'left', 'v_salvage_nudge_left__right', 'spaceship_salvage', 'ralt+np_subtract', { mode: 'hold', drawn: true }),
         need('salv.rright', 'Right Right', 'right', 'v_salvage_nudge_right__right', 'spaceship_salvage', 'ralt+np_period', { mode: 'hold', drawn: true })
       ] },
-      { id: 'sys', icon: 'eye', kind: 'ship', label: 'Systems', note: 'Displays and view', keys: [
+      { id: 'sys', icon: 'eye', kind: 'ship', label: 'Systems', note: 'Displays, wings and doors', keys: [
         k('sys.mobi', 'mobiGlas', 'mobi', 'mobiglas', 'f1', { tone: 'go' }),
         k('sys.map', 'Star Map', 'map', 'v_starmap', 'f2'),
         k('sys.lights', 'Headlights', 'light', 'v_lights', 'l'),
         k('sys.scan', 'Scan Mode', 'scan', 'v_toggle_scan_mode', 'v'),
         k('sys.ping', 'Ping', 'ping', 'v_invoke_ping', 'tab', { mode: 'long', holdMs: 500 }),
         k('sys.lightamp', 'Light Amp', 'eye', 'v_light_amplification_toggle', 'ralt+l'),
-        k('sys.cam', 'Camera', 'camera', 'v_view_cycle_fwd', 'f4'),
-        // `latch`: the first tap holds the key down, the next tap lets it go.
-        k('sys.lookback', 'Look Behind', 'camera', 'v_view_look_behind', 'comma', { mode: 'latch' }),
-        k('sys.freelook', 'Freelook', 'eye', 'v_view_freelook_mode', 'z', { mode: 'latch' }),
+        // Cycle Configuration: folds or swings the wings on ships that have more than one configuration.
+        k('sys.wings', 'Wings', 'wings', 'v_transform_cycle', 'lalt+k'),
         need('sys.dopen', 'Open Doors', 'dooropen', 'v_open_all_doors', 'spaceship_general', 'lalt+np_5'),
         need('sys.dclose', 'Close Doors', 'doorclose', 'v_close_all_doors', 'spaceship_general', 'lalt+end'),
         need('sys.dlock', 'Lock Doors', 'lock', 'v_lock_all_doors', 'spaceship_general', 'ralt+delete', { tone: 'warn' }),

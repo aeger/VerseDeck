@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "views": [
     {
       "id": "flight",
@@ -672,7 +672,7 @@
       "icon": "eye",
       "kind": "ship",
       "label": "Systems",
-      "note": "Displays and view",
+      "note": "Displays, wings and doors",
       "keys": [
         {
           "id": "sys.mobi",
@@ -725,28 +725,12 @@
           "mode": "tap"
         },
         {
-          "id": "sys.cam",
-          "label": "Camera",
-          "icon": "camera",
-          "sc": "v_view_cycle_fwd",
-          "keys": "f4",
+          "id": "sys.wings",
+          "label": "Wings",
+          "icon": "wings",
+          "sc": "v_transform_cycle",
+          "keys": "lalt+k",
           "mode": "tap"
-        },
-        {
-          "id": "sys.lookback",
-          "label": "Look Behind",
-          "icon": "camera",
-          "sc": "v_view_look_behind",
-          "keys": "comma",
-          "mode": "latch"
-        },
-        {
-          "id": "sys.freelook",
-          "label": "Freelook",
-          "icon": "eye",
-          "sc": "v_view_freelook_mode",
-          "keys": "z",
-          "mode": "latch"
         },
         {
           "id": "sys.dopen",

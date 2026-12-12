@@ -1,0 +1,4 @@
+[{"tapSel":".hm-tile[data-go='flight']"},{"wait":800},{"tapSel":".pg[data-screen='1']"},{"wait":600},{"shot":"dev/shots/wings-drawn.png"},
+ {"tapSel":"[data-key='sys.wings']"},{"wait":300},
+ {"eval":"'tap -> ' + (document.getElementById('decklast')||{}).textContent + ' | key text ' + document.querySelector(\"[data-key='sys.wings']\").textContent"},
+ {"tapSel":".vt-mode"},{"wait":700},{"shot":"dev/shots/wings-grid.png"}]
