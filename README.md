@@ -3,7 +3,7 @@
 A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDGE.
 
 <!-- images:start -->
-![The Flight tab in the Extra Large slot: the Flight and Power panels with the Danger strip, and a button for the Targeting and Systems page](docs/images/flight.png)
+![The Home screen in the Extra Large slot: ship, health, helmet, speed and location panels over the tab tiles](docs/images/home.png)
 
 [Screenshots](#screenshots) · [Install](#install) · [The screen](#the-screen) · [The blocks](#the-blocks) ·
 [Widget settings](#widget-settings) · [The control deck](#the-control-deck) ·
@@ -24,27 +24,49 @@ A Star Citizen touch control deck and cockpit display for the Corsair XENEON EDG
 
 All pictures are the widget's demo mode, so the ship, location and contract are made up.
 
+**Flight tab.** The Flight and Power panels with the Danger strip. The bar along the top switches to the
+second page.
+
+![The Flight tab: Flight and Power panels with the Danger strip](docs/images/flight.png)
+
+**Targeting and Systems.** The second Flight page: lock and cycle targets, decoys and noise, flip switches,
+Wings and the door keys.
+
+![The Targeting and Systems page](docs/images/systems.png)
+
 **Pick the block for each slot.** Touch the bar at the top of a slot and it turns into the block list.
 
-![The block list open on the second slot](docs/images/block-list.png)
+![The block list open on the first slot](docs/images/block-list.png)
 
-**Ship blocks.** MFD, Weapons and Shields picked into the Flight tab.
+**Grid mode.** Every block as plain keys, so four fit side by side.
 
-![Flight, MFD, Weapons and Shields blocks](docs/images/ship-blocks.png)
+![The Flight tab in Grid mode](docs/images/grid.png)
 
-**Data in a slot.** Navigation, Contract and the Event Feed next to the MFD keys.
+**Industry tab.** Mining and salvage, with the scanned rock and the refinery job.
 
-![Navigation, MFD, Contract and Event Feed blocks](docs/images/data-blocks.png)
+![The Industry tab](docs/images/industry.png)
 
 **Ground tab.** Chosen automatically in a ground vehicle or on a hover bike.
 
 ![The Ground tab](docs/images/ground.png)
 
-**On Foot tab.** Suit, Loadout, Emotes and Comms.
+**On Foot tab.** Suit and Loadout, with Emotes, Comms and the Event Feed on the second page.
 
 ![The On Foot tab](docs/images/on-foot.png)
 
-**Smaller slots.** The Large slot shows two blocks at a time, the Medium slot one, with buttons to switch.
+**Data tab.** Navigation, contracts and the rig in full panels.
+
+![The Data tab](docs/images/data.png)
+
+**Combat.** Countermeasures, threat lights and the keys you need in a fight.
+
+![The Combat screen](docs/images/combat.png)
+
+**Trade.** The best runs from where you are, with UEX prices.
+
+![The Trade screen](docs/images/trade.png)
+
+**Smaller slots.** The Large slot shows two blocks at a time, the Medium and Small slots one, with buttons to switch.
 
 ![The Large slot](docs/images/large.png)
 
