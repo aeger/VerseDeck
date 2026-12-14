@@ -508,3 +508,10 @@ headless Edge against the tray app on port 47823, so quit Verse Deck Link first.
 
 `dev/fixtures/demo_game.log` is the example log from
 [sc-log-tracker](https://github.com/DefaultHahn/sc-log-tracker) (MIT licence).
+
+## Licence
+
+Verse Deck and Verse Deck Link are released under the [MIT licence](LICENSE).
+
+Star Citizen is a trademark of Cloud Imperium Rights LLC. This is a fan-made tool, not affiliated with or
+endorsed by Cloud Imperium Games.
