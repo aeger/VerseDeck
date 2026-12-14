@@ -604,6 +604,9 @@ body {
   .top { flex-wrap: wrap; height: auto; }
   .vtabs { flex: 0 0 100%; height: calc(var(--u) * 10.5); }
   .vtab { flex: 1 1 0; width: auto; }
+  /* Nine tabs across 696px leaves no room for the full names. */
+  .vtab .lg { display: none; }
+  .vtab .sm { display: inline; }
   .vtab .here { font-size: 0; }
   .vtab.vt-mode { display: none; } /* stacked groups never get the drawn panels */
   .cell { height: calc(var(--u) * 12); flex-basis: 40%; }
