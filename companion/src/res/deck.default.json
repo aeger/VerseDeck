@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "views": [
     {
       "id": "flight",
@@ -1301,8 +1301,9 @@
           "icon": "eject",
           "sc": "v_eject",
           "keys": "ralt+y",
-          "mode": "tap",
+          "mode": "long",
           "confirm": true,
+          "holdMs": 1500,
           "tone": "bad"
         },
         {
@@ -1313,7 +1314,7 @@
           "keys": "backspace",
           "mode": "long",
           "confirm": true,
-          "holdMs": 1500,
+          "holdMs": 3000,
           "tone": "bad"
         },
         {
@@ -1322,8 +1323,9 @@
           "icon": "exit",
           "sc": "v_emergency_exit",
           "keys": "lshift+u",
-          "mode": "tap",
+          "mode": "long",
           "confirm": true,
+          "holdMs": 1500,
           "tone": "warn"
         }
       ]

@@ -1032,6 +1032,9 @@
   }
 
   /* ---------- touch ---------- */
+  /** True while a finger is on any key; automatic screen changes wait, so a held key is never pulled away. */
+  function anyHeld() { for (var k in held) if (held[k]) return true; return false; }
+
   function release(el, key, cancelled) {
     var h = held[key.id];
     if (!h) return;
@@ -1470,7 +1473,7 @@
       else if (viewId === 'data') setView(viewFor(ctx) || viewFor('ship'), false);
     }
     if (deck && deckShown && has) {
-      var free = !fullPage(viewId) && pickSlot < 0 && now - userPickedAt > 4000;
+      var free = !fullPage(viewId) && pickSlot < 0 && now - userPickedAt > 4000 && !anyHeld();
       if (lastCtx === null) {
         if (free) setView(viewFor(ctx) || viewId, false);
       } else if (ctx !== lastCtx && env.settings.autoPage && free) {
@@ -1744,6 +1747,7 @@
     dropLatches: dropLatches,
     /** For screens.js (the home page and the combat screen). */
     view: function () { return viewId; },
+    anyHeld: anyHeld,
     here: function () { return hereView; },
     views: function () { return deck ? deck.views : []; },
     tabs: function () { cache.vtabs = null; renderTabs(); },

@@ -126,7 +126,7 @@
   }
 
   var DECK = {
-    version: 8,
+    version: 9,
     // A view is one tab. `groups` are its slots: the block each one starts with (a slot can be
     // changed from the widget). `pinned` blocks are always shown and cannot be swapped out.
     views: [
@@ -292,9 +292,10 @@
         k('gnd.exit', 'Exit Seat', 'exit', 'pl_exit', 'y', { mode: 'long', holdMs: 700, tone: 'warn' })
       ] },
       { id: 'emr', icon: 'danger', kind: 'ship', label: 'Danger', note: '', keys: [
-        k('emr.eject', 'Eject', 'eject', 'v_eject', 'ralt+y', { confirm: true, tone: 'bad' }),
-        k('emr.destruct', 'Self Destruct', 'danger', 'v_self_destruct', 'backspace', { confirm: true, mode: 'long', holdMs: 1500, tone: 'bad' }),
-        k('emr.exit', 'Emergency Exit', 'exit', 'v_emergency_exit', 'lshift+u', { confirm: true, tone: 'warn' })
+        // The game needs these held down. After the deck's own 0.9 s confirm, the tray holds the key for holdMs.
+        k('emr.eject', 'Eject', 'eject', 'v_eject', 'ralt+y', { confirm: true, mode: 'long', holdMs: 1500, tone: 'bad' }),
+        k('emr.destruct', 'Self Destruct', 'danger', 'v_self_destruct', 'backspace', { confirm: true, mode: 'long', holdMs: 3000, tone: 'bad' }),
+        k('emr.exit', 'Emergency Exit', 'exit', 'v_emergency_exit', 'lshift+u', { confirm: true, mode: 'long', holdMs: 1500, tone: 'warn' })
       ] },
       { id: 'suit', icon: 'helmet', kind: 'foot', label: 'Suit', note: 'Personal', keys: [
         k('suit.mobi', 'mobiGlas', 'mobi', 'mobiglas', 'f1', { tone: 'go' }),

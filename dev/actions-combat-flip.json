@@ -1,0 +1,15 @@
+[
+ {"tapSel":".hm-tile[data-go='flight']"}, {"wait":800},
+ {"eval":"window.T=function(hit){VD.main.setTel({state:'live',data:{me:{move:'seated',hp:100,uec:1},ship:{cls:'Corsair',warn:hit?{hit:1}:{}},weapons:{decoy:40,noise:5,guns:4,ready:4}}})}; T(false); 'ready'"},
+ {"wait":400}, {"eval":"T(true); 'hit 1'"}, {"wait":400},
+ {"eval":"'after first hit: combat=' + VD.screens.combatOn()"},
+ {"eval":"T(false); 'clear'"}, {"wait":300},
+ {"tapSel":"[data-cbt='exit']"}, {"wait":400},
+ {"eval":"'after Exit: combat=' + VD.screens.combatOn()"},
+ {"eval":"T(true); 'hit 2'"}, {"wait":400}, {"eval":"T(false); 'clear'"}, {"wait":400},
+ {"eval":"T(true); 'hit 3'"}, {"wait":400},
+ {"eval":"'hits after Exit: combat=' + VD.screens.combatOn() + ' view=' + VD.ui.view()"},
+ {"tapSel":".vt-cbt"}, {"wait":600},
+ {"eval":"'manual open: combat=' + VD.screens.combatOn() + ' danger keys=' + [].map.call(document.querySelectorAll('#cb-acts [data-key^=emr]'),function(e){return e.getAttribute('data-key')}).join(',')"},
+ {"shot":"dev/shots/combat-fixed.png"}
+]

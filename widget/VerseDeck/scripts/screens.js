@@ -70,7 +70,7 @@
   // ---------- combat state ----------
   var CALM_MS = 30000;
   var cb = { on: false, auto: false, since: 0, lastAlert: 0, hits: 0, startDecoy: null, startNoise: null, endDecoy: null, endNoise: null,
-    prevMisl: '', prevHit: false, wasSeated: false };
+    prevMisl: '', prevHit: false, wasSeated: false, armed: true };
   var envRef = null;
 
   function openCombat(auto, s) {
@@ -84,6 +84,8 @@
   function closeCombat(reason) {
     if (!cb.on) return;
     cb.on = false;
+    // Stay closed until things calm down; reopening on the next hit made the screen flip during a fight.
+    cb.armed = false;
     VD.ui.tabs();
     if (!reason) return;
     var used = [];
@@ -104,7 +106,9 @@
       app.classList.remove('fx-hit'); void app.offsetWidth; app.classList.add('fx-hit');
     }
     if (s.misl || s.hit || s.shld) cb.lastAlert = now;
-    if (!cb.on && autoOn && s.seated && (mislEdge || hitEdge)) {
+    if (!cb.armed && now - cb.lastAlert > CALM_MS) cb.armed = true;
+    var busy = VD.ui.anyHeld && VD.ui.anyHeld();
+    if (!cb.on && autoOn && cb.armed && !busy && s.seated && (mislEdge || hitEdge)) {
       openCombat(true, s);
       if (hitEdge) cb.hits = 1;
     }
@@ -112,7 +116,8 @@
       if (s.decoy !== null) { if (cb.startDecoy === null) cb.startDecoy = s.decoy; cb.endDecoy = s.decoy; }
       if (s.noise !== null) { if (cb.startNoise === null) cb.startNoise = s.noise; cb.endNoise = s.noise; }
       var died = cb.wasSeated && s.live && (!s.seated || s.hp === 0);
-      if (died && cb.auto) closeCombat('lost');
+      if (busy) { /* never close under a finger */ }
+      else if (died && cb.auto) closeCombat('lost');
       else if (cb.auto && now - cb.lastAlert > CALM_MS) closeCombat('calm');
     }
     cb.prevMisl = s.misl; cb.prevHit = s.hit; cb.wasSeated = s.seated;
@@ -261,7 +266,7 @@
   }
 
   // ---------- combat screen ----------
-  var CB_KEYS = ['tgt.attacker', 'tgt.hostile', 'tgt.reticle', 'gun.missiles', 'gun.more', 'gun.gimbal', 'pwr.shdmax', 'pwr.wpnmax', 'emr.eject'];
+  var CB_KEYS = ['tgt.attacker', 'tgt.hostile', 'tgt.reticle', 'gun.missiles', 'gun.more', 'gun.gimbal', 'pwr.shdmax', 'pwr.wpnmax', 'emr.eject', 'emr.destruct', 'emr.exit'];
   /** The parts with keys are only rebuilt when the deck or the binds change, so a held key is never replaced mid-press. */
   function combatKeys() {
     var h = H();
