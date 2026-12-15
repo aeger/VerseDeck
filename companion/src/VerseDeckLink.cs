@@ -40,7 +40,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.6.3";
+        public const string Version = "2.6.4";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -1590,6 +1590,11 @@ namespace VerseDeckLink
                 break;
             case "ping":
                 Send(c, Obj("t", "pong"));
+                break;
+            case "boot":
+                // How long the widget took to hear from iCUE and to reach this app, in ms from page start.
+                App.Log("widget start: iCUE ready " + Convert.ToString(dictionary.ContainsKey("icue") ? dictionary["icue"] : "?") +
+                    " ms, link " + Convert.ToString(dictionary.ContainsKey("link") ? dictionary["link"] : "?") + " ms");
                 break;
             case "sub":
                 c.WantsLog = dictionary.ContainsKey("log") && Convert.ToBoolean(dictionary["log"]);

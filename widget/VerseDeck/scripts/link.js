@@ -26,8 +26,10 @@
     function schedule() {
       clearTimeout(retryTimer);
       if (!want) return;
-      retry = Math.min(retry + 1, 5);
-      retryTimer = setTimeout(open, retry * 2000);
+      // Quick retries first (the tray may still be starting), then every 5 s.
+      var DELAYS = [500, 1000, 1000, 1500, 2000, 3000, 5000];
+      retryTimer = setTimeout(open, DELAYS[Math.min(retry, DELAYS.length - 1)]);
+      retry++;
     }
 
     function open() {

@@ -160,6 +160,9 @@
 
   var companion = VD.link.createCompanion({
     onState: function (s) {
+      if (s === 'on' && bootT.link < 0) { bootT.link = Math.round(performance.now()); sendBoot(); }
+      if (s === 'on' && env.link.demo && !params.demo) stopDemo();
+      if (env.link.demo) return;
       env.link.state = s;
       if (s !== 'on' && VD.ui.dropLatches) VD.ui.dropLatches();
       if (s !== 'on') { subscribed = false; compInfo.logFound = false; env.game.running = false; env.game.focused = false; env.tel = { state: 'off', data: null }; }
@@ -443,7 +446,16 @@
   }
 
   /* ---------- lifecycle ---------- */
+  // Start-up timings (ms since the page started), sent to the tray's log once connected.
+  var bootT = { icue: -1, link: -1, sent: false };
+  function sendBoot() {
+    if (bootT.sent || companion.state !== 'on' || bootT.icue < 0) return;
+    bootT.sent = true;
+    companion.send({ t: 'boot', icue: bootT.icue, link: bootT.link, now: Math.round(performance.now()) });
+  }
+
   function onIcueReady(payload) {
+    if (bootT.icue < 0) { bootT.icue = Math.round(performance.now()); sendBoot(); }
     if (!insideIcue) {
       insideIcue = true;
       stopDemo();
@@ -465,8 +477,8 @@
     if (flag('pluginSensorsdataprovider_initialized')) onSensorPlugin();
     if (flag('iCUE_initialized')) { onIcueReady(); return; }
     if (attempt < 20) { setTimeout(function () { bootCheck(attempt + 1); }, 100); return; }
-    // Not inside iCUE: show the scripted preview.
-    if (!insideIcue) startDemo();
+    // Not inside iCUE and no tray app: show the scripted preview.
+    if (!insideIcue && companion.state !== 'on') startDemo();
   }
 
   function tick() {
@@ -504,6 +516,9 @@
     if (params.screen) VD.ui.setScreen(Number(params.screen) || 0);
     setInterval(tick, 125);
     setInterval(function () { dirty = true; }, 1000);
+    // Connect to Verse Deck Link straight away. iCUE's ready event can come seconds later, and the
+    // link does not depend on it. The demo (params.demo) never connects.
+    if (!params.demo) companion.start();
     bootCheck(0);
   }
 
