@@ -207,11 +207,20 @@
     }
   });
 
+  var FILE_GRACE_MS = 5000;
+  var graceTimer = 0;
   function chooseSource() {
     if (env.link.demo) return;
     var mode = settings.dataSource || 'auto';
     var compOk = companion.state === 'on' && compInfo.logFound;
     var src = mode === 'companion' ? 'companion' : mode === 'icue' ? 'file' : (compOk ? 'companion' : 'file');
+    // Auto mode: give Verse Deck Link a few seconds to say hello before falling back to iCUE's file plugin.
+    // Once asked to watch Game.log, iCUE reads the whole file before it will show the screen, even if the
+    // watch is cancelled a few ms later: with a 30 MB log that held the Edge screen switch for about 9 s.
+    if (mode === 'auto' && src === 'file' && active !== 'file' && performance.now() < FILE_GRACE_MS) {
+      if (!graceTimer) graceTimer = setTimeout(function () { graceTimer = 0; chooseSource(); }, FILE_GRACE_MS - performance.now() + 50);
+      return;
+    }
     var path = logPath();
     if (src === active && (src !== 'file' || fileWatch.path === path || !fileWatch.ready)) {
       // Same source as before. After a reconnect the companion still needs to be asked for the log.
