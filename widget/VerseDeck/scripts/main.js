@@ -452,6 +452,7 @@
     if (bootT.sent || companion.state !== 'on' || bootT.icue < 0) return;
     bootT.sent = true;
     companion.send({ t: 'boot', icue: bootT.icue, link: bootT.link, now: Math.round(performance.now()) });
+    perf.boot();
   }
 
   function onIcueReady(payload) {
@@ -490,8 +491,45 @@
     if (live !== env.log.live) { env.log.live = live; dirty = true; }
     if (!dirty) return;
     dirty = false;
+    var r0 = performance.now();
     VD.ui.render(st.data, env);
+    perf.note(performance.now() - r0);
   }
+
+  /* ---------- start-up and wake-up timings, written to the tray's log ----------
+     iCUE keeps the page running while its screen is not shown. This records when the page is shown again,
+     how long the next render and the next painted frame take, and any long stalls in the following 5 s. */
+  var perf = (function () {
+    var since = -1, worst = 0, renders = 0, stalls = 0, stallMs = 0;
+    function say(text) { if (companion.state === 'on') companion.send({ t: 'perf', text: text }); }
+    try {
+      new PerformanceObserver(function (list) {
+        if (since < 0) return;
+        list.getEntries().forEach(function (e) { stalls++; stallMs += e.duration; });
+      }).observe({ entryTypes: ['longtask'] });
+    } catch (e) { /* not supported */ }
+    function shown() {
+      since = performance.now(); worst = 0; renders = 0; stalls = 0; stallMs = 0;
+      var t0 = since;
+      dirty = true;
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        var paint = Math.round(performance.now() - t0);
+        setTimeout(function () {
+          say('shown: first frame ' + paint + ' ms, ' + renders + ' renders in 5 s (slowest ' + Math.round(worst) + ' ms), ' +
+            stalls + ' stalls (' + Math.round(stallMs) + ' ms)');
+          since = -1;
+        }, 5000);
+      }); });
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') shown();
+      else say('hidden after ' + Math.round(performance.now() / 1000) + ' s');
+    });
+    return {
+      note: function (ms) { if (since >= 0) { renders++; if (ms > worst) worst = ms; } },
+      boot: function () { say('loaded ' + document.visibilityState); if (document.visibilityState === 'visible') shown(); }
+    };
+  })();
 
   function boot() {
     if (booted) return;
