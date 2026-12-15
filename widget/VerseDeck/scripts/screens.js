@@ -266,7 +266,9 @@
   }
 
   // ---------- combat screen ----------
-  var CB_KEYS = ['tgt.attacker', 'tgt.hostile', 'tgt.reticle', 'gun.missiles', 'gun.more', 'gun.gimbal', 'pwr.shdmax', 'pwr.wpnmax', 'emr.eject', 'emr.destruct', 'emr.exit'];
+  // Four across: targets and gimbals; guns, missiles and Arm More side by side, then Decoupled; the Danger keys last.
+  var CB_KEYS = ['tgt.attacker', 'tgt.hostile', 'tgt.reticle', 'gun.gimbal', 'gun.guns', 'gun.missiles', 'gun.more', 'flt.decouple',
+    'emr.eject', 'emr.destruct', 'emr.exit'];
   /** The parts with keys are only rebuilt when the deck or the binds change, so a held key is never replaced mid-press. */
   function combatKeys() {
     var h = H();
@@ -326,6 +328,7 @@
       st('HEALTH', s.hp === null ? '--' : Math.round(s.hp) + '%', hpTone) +
       st('MODE', s.mode || '--', s.mode === 'NAV' ? 'warn' : '') +
       st('SPEED', sh && typeof sh.speed === 'number' ? Math.round(sh.speed) : '--', '') +
+      st('COUPLED', !sh || !sh.ifcs ? '--' : sh.ifcs.coupled ? 'ON' : 'OFF', !sh || !sh.ifcs ? '' : sh.ifcs.coupled ? 'good' : 'warn') +
       '<div class="cb-bars">' + bar('BOOST', sh ? sh.boost : null, '') + bar('H2', sh ? sh.h2 : null, sh && sh.h2 < 0.15 ? 'bad' : '') + '</div>');
     set('cb-head', '<span class="cb-tag">' + h.icon('combat') + 'COMBAT</span><span class="cb-ship">' + h.esc(S.ship.name || (sh && sh.cls) || '') + '</span>' +
       '<span class="cb-mode">' + (cb.auto ? 'AUTO' : 'MANUAL') + '</span><span class="grow"></span>' +

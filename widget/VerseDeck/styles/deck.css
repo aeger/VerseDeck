@@ -1193,7 +1193,7 @@ body {
 .cb-cm.na { display: flex; align-items: center; justify-content: center; color: var(--dim); border: 1px dashed var(--dimmer); font-size: var(--fs-body); }
 
 .cb-side { grid-area: side; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
-.cb-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(var(--u) * 0.8); }
+.cb-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(var(--u) * 0.8); }
 .cb-st { display: flex; flex-direction: column; align-items: center; padding: calc(var(--u) * 0.8) 0; background: rgba(255, 255, 255, 0.04); border-bottom: calc(var(--u) * 0.35) solid var(--line); }
 .cb-st b { font-size: var(--fs-hero); font-weight: 700; line-height: 1.05; }
 .cb-st.good b { color: var(--good); } .cb-st.warn b { color: var(--warn); } .cb-st.bad b { color: var(--bad); }
