@@ -408,6 +408,25 @@ nothing. Loading a saved control profile in game can also wipe binds. Verse Deck
 - After rebinding a lot on purpose, use **Save current stick binds as the good set** so a big change isn't
   taken for a wipe.
 
+### Controls and hotkeys
+
+**Controls and hotkeys...** in the tray menu opens a small window with the tray's own features and a hotkey
+list. Changes apply at once and are kept in `%APPDATA%\VerseDeckLink\controls.json`.
+
+- **Hotkeys.** Select a command, choose **Change...** and press either a key combo or a button on a stick.
+  A keyboard hotkey works with the game in front, but the game no longer gets that combo, so the window warns
+  if Star Citizen uses it. A stick button still reaches the game as well, and the window lists what the
+  button does in game. Windows lets the tray see the first 32 buttons of each stick.
+- **Auto afterburner.** While the stick is pushed past the engage point (95% forward unless you change it) for
+  a moment (150 ms), it holds the game's afterburner key (Left Shift unless you rebound it). It lets go once
+  the stick comes back below the release point (90%). The gap stops it flickering on and off at the edge. By
+  default it watches whichever stick axis is bound to forward/back thrust; you can pick another stick and
+  axis, and **Reverse** flips which end counts as forward. The **Stick now** meter shows the reading. It
+  only acts with the game in front, and when telemetry is on, only in the pilot seat, not landed and not in
+  quantum travel. It lets go while the deck presses a key, so deck combos never pick up a stray Shift. Turn it on or off
+  with the checkbox, **Auto afterburner** in the tray menu, or a hotkey. The hotkey plays a short rising or
+  falling tone.
+
 ### Recording a session
 
 **Record session** in the tray menu saves a play session for working out what the screen shows. It writes to
@@ -487,6 +506,8 @@ Live state from the game).
 - The only game file it ever writes is `actionmaps.xml`: when you run the key setup, and when the stick guard
   fixes joystick binds after the game exits (it can be turned off). Each time it saves a backup first.
 - It can press buttons on a vJoy virtual joystick, for the few actions the game won't bind to a key.
+- It reads your sticks (axes and buttons) for hotkeys and auto afterburner, next to the game. It never
+  hides a stick from the game or changes what the game reads.
 - For the Trade block it downloads public price, terminal and vehicle lists from UEX (api.uexcorp.space). It
   sends nothing about you: no name, location or wallet.
 - It also reads Star Citizen's own telemetry stream, which the game serves on this PC only

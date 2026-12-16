@@ -4,7 +4,8 @@
 //   * listens on localhost for the widget (WebSocket),
 //   * presses the keys the widget asks for, as ordinary keyboard/mouse input (or a vJoy button for the
 //     few actions the game won't let you bind to a key),
-//   * forwards the interesting lines of Star Citizen's Game.log to the widget.
+//   * forwards the interesting lines of Star Citizen's Game.log to the widget,
+//   * runs hotkeys and stick helpers such as auto afterburner (Controls.cs), reading the sticks next to the game.
 // It never reads or writes game memory. The only game files it touches are Game.log and
 // actionmaps.xml, which it reads. It writes actionmaps.xml in one case only: when you choose
 // "Set up missing keys" it adds key binds for deck keys the game ships without one, and the stick guard
@@ -40,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.6.5";
+        public const string Version = "2.7.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -92,6 +93,7 @@ namespace VerseDeckLink
             bool testMode = false;
             bool setupBinds = false;
             bool record = false;
+            bool showControls = false;
             string sticks = null;
             string data = null;
             string tradeLog = null, tradeShip = null, tradeFrom = "", tradeTo = "", tradePick = "";
@@ -105,6 +107,7 @@ namespace VerseDeckLink
                 else if (args[i] == "--test-mode") testMode = true;
                 else if (args[i] == "--setup-binds") setupBinds = true;
                 else if (args[i] == "--record") record = true;
+                else if (args[i] == "--show-controls") showControls = true;
                 else if (args[i] == "--check-sticks") sticks = "check";
                 else if (args[i] == "--fix-sticks") sticks = "fix";
                 else if (args[i] == "--data" && i + 1 < args.Length) data = args[++i];
@@ -210,6 +213,7 @@ namespace VerseDeckLink
             TelemetryLink.Start();
             Trade.Start();
             Mining.Start();
+            ControlHub.Start();
             if (!noTray && !DryRun && data == null) ThreadPool.QueueUserWorkItem(_ => Install.Ensure()); // not for test runs
             ThreadPool.QueueUserWorkItem(_ => { try { Sticks.StartupCheck(); } catch (Exception e) { Log("sticks: " + e.Message); } });
             if (record) Recorder.Start();
@@ -221,9 +225,12 @@ namespace VerseDeckLink
             else
             {
                 Application.EnableVisualStyles();
-                Application.Run(new Tray());
+                Tray tray = new Tray();
+                if (showControls) ControlsForm.ShowOrFocus();
+                Application.Run(tray);
             }
             Input.ReleaseAll();
+            AutoAfterburner.Release("exit");
             VJoy.Release();
             Recorder.Stop();
             GC.KeepAlive(mutex);
@@ -1073,8 +1080,11 @@ namespace VerseDeckLink
             Thread.Sleep(25);
         }
 
+        public bool AnyHeld { get { lock (heldLock) return held.Count > 0; } }
+
         static void Press(List<KeyDef> combo)
         {
+            AutoAfterburner.Yield(); // no stray Shift from auto afterburner inside a deck combo
             foreach (KeyDef k in combo) { Keys2.Send(k, true); Thread.Sleep(k.Modifier ? 18 : 6); }
         }
 
@@ -1136,6 +1146,7 @@ namespace VerseDeckLink
         static void TypeText(string text)
         {
             KeyDef shift = Keys2.Find("lshift");
+            AutoAfterburner.Yield();
             foreach (char raw in text)
             {
                 char c = raw;
@@ -2091,6 +2102,8 @@ namespace VerseDeckLink
 
         private ToolStripMenuItem recordItem;
 
+        private ToolStripMenuItem afterburnerItem;
+
         private static ToolStripMenuItem Item(string text, EventHandler click)
         {
             return new ToolStripMenuItem(text, null, click);
@@ -2158,6 +2171,16 @@ namespace VerseDeckLink
                 Open("explorer.exe", "\"" + App.DataDir + "\"");
             }));
             contextMenu.Items.Add(new ToolStripSeparator());
+            afterburnerItem = Item("Auto afterburner", (object param0, EventArgs param1) =>
+            {
+                AutoAfterburner.SetEnabled(!AutoAfterburner.Enabled, false);
+            });
+            contextMenu.Items.Add(afterburnerItem);
+            contextMenu.Items.Add(Item("Controls and hotkeys...", (object param0, EventArgs param1) =>
+            {
+                ControlsForm.ShowOrFocus();
+            }));
+            contextMenu.Items.Add(new ToolStripSeparator());
             recordItem = Item("Record session (Scroll Lock = capture burst)", (object param0, EventArgs param1) =>
             {
                 ToggleRecording();
@@ -2184,6 +2207,7 @@ namespace VerseDeckLink
             {
                 icon.Visible = false;
                 App.Input.ReleaseAll();
+                AutoAfterburner.Release("exit");
                 Recorder.Stop();
                 ExitThread();
             }));
@@ -2197,6 +2221,7 @@ namespace VerseDeckLink
             icon.ContextMenuStrip = contextMenu;
             icon.Visible = true;
             current = this;
+            ControlHub.AttachWindow();
             if (!File.Exists(Path.Combine(App.Config.GameFolder, "Game.log")))
             {
                 Balloon("Running. Game.log was not found yet. If Star Citizen is installed somewhere else, right-click this icon and set the folder.");
@@ -2297,6 +2322,7 @@ namespace VerseDeckLink
             status5.Text = Sticks.Status;
             autoFix.Checked = App.Config.AutoFixSticks;
             testMode.Checked = App.Config.TestMode;
+            afterburnerItem.Checked = AutoAfterburner.Enabled;
             recordItem.Checked = Recorder.Running;
             recordItem.Text = Recorder.Running ? ("Recording session: " + Recorder.Frames + " frames (click to stop)") : "Record session (Scroll Lock = capture burst)";
             using (RegistryKey registryKey = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run"))
