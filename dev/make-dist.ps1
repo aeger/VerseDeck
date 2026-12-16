@@ -9,6 +9,7 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 & node (Join-Path $root 'tools\node_modules\icuewidget-cli\node-bin\icuewidget.js') package (Join-Path $root 'widget\VerseDeck') -o (Join-Path $dist 'VerseDeck.icuewidget')
 if ($LASTEXITCODE -ne 0) { throw 'widget packaging failed' }
 Copy-Item (Join-Path $root 'companion\VerseDeckLink.exe') (Join-Path $dist 'VerseDeckLink.exe') -Force
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $dist 'LICENSE') -Force
 
 $stage = Join-Path $root 'dev\.source-stage'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage -Confirm:$false }
@@ -20,7 +21,7 @@ Copy-Item (Join-Path $root 'companion\build.ps1'), (Join-Path $root 'companion\V
 Get-ChildItem (Join-Path $root 'dev') -File | Where-Object { $_.Extension -in '.js', '.json', '.ps1' } | Copy-Item -Destination (Join-Path $top 'dev')
 Copy-Item (Join-Path $root 'dev\fixtures') (Join-Path $top 'dev') -Recurse
 Copy-Item (Join-Path $root 'tools\package.json'), (Join-Path $root 'tools\package-lock.json') (Join-Path $top 'tools')
-Copy-Item (Join-Path $root 'README.md') $top
+Copy-Item (Join-Path $root 'README.md'), (Join-Path $root 'LICENSE') $top
 Copy-Item (Join-Path $root 'docs') $top -Recurse
 # The README that ships next to the files has no docs folder beside it, so its picture blocks are removed.
 $readme = [System.IO.File]::ReadAllText((Join-Path $root 'README.md'))
