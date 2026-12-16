@@ -83,7 +83,7 @@ Wings and the door keys.
 ## Install
 
 Needs iCUE 5.52 or newer, Windows 10 or 11, and for the tray app the
-[.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) (x64). There are two files, both built from this repo
+[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64). There are two files, both built from this repo
 (see [Building from source](#building-from-source)):
 
 | File | What it is |
@@ -533,9 +533,9 @@ powershell -ExecutionPolicy Bypass -File dev/make-dist.ps1 -Version 1.8.0
 - `npm install` fetches Corsair's widget packager. It is only needed once.
 - `gen-companion-res.js` copies the deck and the log markers from the widget into the tray app, so run it
   after changing `deckdata.js` or `parser.js`.
-- The companion is a .NET 9 Windows app (`companion/VerseDeckLink.csproj`). Building it needs the .NET 9 SDK;
-  running it needs the .NET 9 Desktop Runtime. `build.ps1` publishes one `VerseDeckLink.exe` into `companion/`.
-- `make-dist.ps1` writes the widget, the tray app, this README and a source zip to `dist/`.
+- The companion is a .NET 10 Windows app (`companion/VerseDeckLink.csproj`). Building it needs the .NET 10 SDK;
+  running it needs the .NET 10 Desktop Runtime (x64). `build.ps1` publishes one `VerseDeckLink.exe` into `companion/`.
+- `make-dist.ps1` writes the widget, the tray app, this README, the MIT license and a source zip to `dist/`.
 - `dev/make-screenshots.ps1` retakes the pictures in `docs/images` from the widget's demo mode.
 
 Tests:
