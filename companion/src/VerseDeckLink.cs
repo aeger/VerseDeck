@@ -41,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.7.1";
+        public const string Version = "2.8.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -250,6 +250,8 @@ namespace VerseDeckLink
         public bool AutoFixSticks = true;
         /// <summary>Star Citizen 5.0 telemetry passphrase; empty = read it from user.cfg or the game profile.</summary>
         public string TelemetryPassphrase = "";
+        /// <summary>Press deck keys through the game's telemetry service when it takes the action (5.0).</summary>
+        public bool GameActions = true;
 
         static string FilePath { get { return Path.Combine(App.DataDir, "config.json"); } }
 
@@ -267,6 +269,7 @@ namespace VerseDeckLink
                     if (d.ContainsKey("refocusGame")) c.RefocusGame = Convert.ToBoolean(d["refocusGame"]);
                     if (d.ContainsKey("tapMs")) c.TapMs = Math.Max(20, Math.Min(500, Convert.ToInt32(d["tapMs"])));
                     if (d.ContainsKey("autoFixSticks")) c.AutoFixSticks = Convert.ToBoolean(d["autoFixSticks"]);
+                    if (d.ContainsKey("gameActions")) c.GameActions = Convert.ToBoolean(d["gameActions"]);
                     if (d.ContainsKey("telemetryPassphrase")) c.TelemetryPassphrase = Convert.ToString(d["telemetryPassphrase"]) ?? "";
                 }
                 else c.Save();
@@ -287,6 +290,7 @@ namespace VerseDeckLink
                 sb.AppendLine("  \"refocusGame\": " + (RefocusGame ? "true" : "false") + ",");
                 sb.AppendLine("  \"tapMs\": " + TapMs + ",");
                 sb.AppendLine("  \"autoFixSticks\": " + (AutoFixSticks ? "true" : "false") + ",");
+                sb.AppendLine("  \"gameActions\": " + (GameActions ? "true" : "false") + ",");
                 sb.AppendLine("  \"telemetryPassphrase\": " + App.Json().Serialize(TelemetryPassphrase ?? ""));
                 sb.AppendLine("}");
                 File.WriteAllText(FilePath, sb.ToString());
@@ -1062,6 +1066,17 @@ namespace VerseDeckLink
                 job.Reply(true, null);
                 RunSequence(key.Seq);
                 return;
+            }
+
+            // 5.0: a tap or long press of an action the game takes goes through the game itself: no focus, no keybind.
+            // A long press becomes a tap (the game does the action at once, as CIG's StarDeck sends it) unless
+            // the game lists the action as holdable. Hold and latch keys stay on the keyboard.
+            if (job.Type == "press" && key.Mode != "hold" && key.Mode != "latch" && GameActions.Takes(key.Sc))
+            {
+                string why;
+                GameActions.Outcome o = GameActions.Press(key.Sc, key.Mode == "long" ? key.HoldMs : 0, out why);
+                if (o == GameActions.Outcome.Done) { job.Reply(true, null); return; }
+                if (o == GameActions.Outcome.Refused) { job.Reply(false, why); return; }
             }
 
             List<KeyDef> combo = Keys2.Combo(key.Bind);
@@ -2103,6 +2118,7 @@ namespace VerseDeckLink
         private ToolStripMenuItem autostart;
 
         private ToolStripMenuItem testMode;
+        private ToolStripMenuItem gameActs;
 
         private ToolStripMenuItem recordItem;
 
@@ -2204,7 +2220,14 @@ namespace VerseDeckLink
             {
                 App.Config.TestMode = !App.Config.TestMode;
             });
+            gameActs = Item("Press keys through the game when it allows (5.0)", (object param0, EventArgs param1) =>
+            {
+                App.Config.GameActions = !App.Config.GameActions;
+                App.Config.Save();
+                App.Log("game actions " + (App.Config.GameActions ? "on" : "off") + " (tray menu)");
+            });
             contextMenu.Items.Add(autostart);
+            contextMenu.Items.Add(gameActs);
             contextMenu.Items.Add(testMode);
             contextMenu.Items.Add(new ToolStripSeparator());
             contextMenu.Items.Add(Item("Exit", (object param0, EventArgs param1) =>
@@ -2322,13 +2345,15 @@ namespace VerseDeckLink
             menuItem.Text = text;
             status3.Text = (App.Tail.Found ? ("Log: " + App.Tail.CurrentPath) : "Log: Game.log not found");
             string ts = TelemetryLink.State;
-            status4.Text = ts == "live" ? "Telemetry: live from the game"
+            string acts = !App.Config.GameActions ? "" : GameActions.State == "on" ? ", presses " + GameActions.Count + " actions" : GameActions.State == "disabled" ? ", actions off in game" : "";
+            status4.Text = ts == "live" ? "Telemetry: live from the game" + acts
                 : ts == "passphrase" ? (TelemetryLink.PassSource == "none" ? "Telemetry: no passphrase found (Options > Comms > Game Telemetry)" : "Telemetry: the game refused the passphrase (" + TelemetryLink.PassSource + ")")
                 : ts == "unavailable" ? (TelemetryLink.PassSource == "none" ? "Telemetry: not on (set Game Telemetry to Yes in Options > Comms)" : "Telemetry: the game is not serving it")
                 : ts == "connecting" ? "Telemetry: connecting" : "Telemetry: off (game not running)";
             status5.Text = Sticks.Status;
             autoFix.Checked = App.Config.AutoFixSticks;
             testMode.Checked = App.Config.TestMode;
+            gameActs.Checked = App.Config.GameActions;
             afterburnerItem.Checked = AutoAfterburner.Enabled;
             recordItem.Checked = Recorder.Running;
             recordItem.Text = Recorder.Running ? ("Recording session: " + Recorder.Frames + " frames (click to stop)") : "Record session (Scroll Lock = capture burst)";

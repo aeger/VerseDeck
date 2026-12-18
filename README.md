@@ -313,6 +313,17 @@ hand, put it in `telemetryPassphrase` in `%APPDATA%\VerseDeckLink\config.json`. 
 the game, Verse Deck Link picks up the new one on its next try. The tray menu says when the game refused the
 passphrase or none was found. Verse Deck Link never writes the passphrase to its log.
 
+From 5.0 the game can also take key presses straight from Verse Deck Link. In the same options, set **Game
+Telemetry Actions** to **Yes** (or add `server.game.telemetry.trigger.actions.enabled = 1` to `user.cfg`). A
+deck key whose action the game lists, about 200 of them (Eject, Self Destruct, gear, coupled, SCM / NAV, power,
+doors, quantum and more), is then pressed by the game itself. The game window does not need to be in front, and
+the action does not need a keybind. If the game blocks the action, for example in a menu, the key flashes "the
+game blocked it". Everything else, and hold, latch and multi-step keys, still goes through the keyboard as
+before. A long-press key such as Self Destruct or quantum engage becomes one press, as in CIG's own StarDeck:
+the deck's hold-to-confirm is the guard. To turn this off, untick **Press keys through the game when it allows
+(5.0)** in the tray menu. The tray menu also shows how many actions the game takes, and `link.log` has a "game
+action" line for each press.
+
 CIG is still adding to it, so some states only arrive on PTU for now (quantum, lights, doors). On LIVE the deck
 reads SCM / NAV from the cockpit warning panel data instead. Keys
 the game does not report keep working as before. The tray menu shows whether telemetry is live.

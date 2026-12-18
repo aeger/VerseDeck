@@ -38,6 +38,8 @@ namespace VerseDeckLink
         static string lastWhy = "";
         /// <summary>Where the last passphrase came from: config, user.cfg, profile, or none. Never the passphrase.</summary>
         public static volatile string PassSource = "none";
+        /// <summary>The passphrase in use, for GameActions. Never log it.</summary>
+        internal static volatile string Pass;
 
         public static Dictionary<string, object> Current { get { lock (gate) return last; } }
 
@@ -54,6 +56,7 @@ namespace VerseDeckLink
             App.Log("telemetry: " + s);
             Recorder.Event("tel", "telemetry " + s);
             if (s != "live") { lock (gate) { last = null; lastJson = ""; } }
+            GameActions.TelemetryChanged(s == "live");
             if (App.Server != null) App.Server.Broadcast(Message());
         }
 
@@ -75,6 +78,7 @@ namespace VerseDeckLink
                 string source;
                 string pass = Passphrase.Find(out source);
                 PassSource = source;
+                Pass = pass;
                 try
                 {
                     using (GrpcChannel channel = GrpcChannel.ForAddress(Address, new GrpcChannelOptions { HttpHandler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(3) } }))
