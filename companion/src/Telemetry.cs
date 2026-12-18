@@ -2,10 +2,17 @@
 // boils each frame down to what the deck shows, and sends it to the widgets as { t: "tel", ... } when it changes.
 // The game only serves it when the user environment variable GRPC_CLIENT_SERVER_ENABLED=true is set
 // (and, from 5.0, the telemetry lines in user.cfg). Without it the deck works as before, from Game.log.
+// From 5.0 every call must carry "authorization: Bearer <passphrase>" (Star Citizen SDK sc-5.0.x). The passphrase
+// comes from config.json (telemetryPassphrase), else user.cfg (server.game.telemetry.passphrase), else the
+// GameTelemetryPassphrase row the game saves in its profile when Game Telemetry is turned on in Options > Comms.
+// The passphrase is never logged.
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Net.Http;
+using System.Xml;
 using System.Threading;
 using System.Threading.Tasks;
 using Grpc.Core;
@@ -17,7 +24,8 @@ namespace VerseDeckLink
     static class TelemetryLink
     {
         public const string Address = "http://127.0.0.1:2942";
-        /// <summary>off (game not running), connecting, live, unavailable (the game is not serving it).</summary>
+        /// <summary>off (game not running), connecting, live, unavailable (the game is not serving it),
+        /// passphrase (the game refused the passphrase, or none was sent).</summary>
         public static volatile string State = "off";
         public static int Frames;
         static Dictionary<string, object> last;
@@ -27,6 +35,9 @@ namespace VerseDeckLink
         // Bool fields the game leaves out on some builds (false and "not sent" look the same):
         // they count as known only once the game has reported them true this session.
         static bool seenLights, seenLightAmp;
+        static string lastWhy = "";
+        /// <summary>Where the last passphrase came from: config, user.cfg, profile, or none. Never the passphrase.</summary>
+        public static volatile string PassSource = "none";
 
         public static Dictionary<string, object> Current { get { lock (gate) return last; } }
 
@@ -61,12 +72,17 @@ namespace VerseDeckLink
             {
                 if (!App.Game.Running) { SetState("off"); seenLights = seenLightAmp = false; await Task.Delay(2000); continue; }
                 SetState("connecting");
+                string source;
+                string pass = Passphrase.Find(out source);
+                PassSource = source;
                 try
                 {
                     using (GrpcChannel channel = GrpcChannel.ForAddress(Address, new GrpcChannelOptions { HttpHandler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(3) } }))
                     {
                         GameTelemetryService.GameTelemetryServiceClient client = new GameTelemetryService.GameTelemetryServiceClient(channel);
-                        using (AsyncServerStreamingCall<TelemetryStreamResponse> call = client.TelemetryStream(new TelemetryStreamRequest()))
+                        Metadata headers = new Metadata();
+                        if (pass != null) headers.Add("authorization", "Bearer " + pass);
+                        using (AsyncServerStreamingCall<TelemetryStreamResponse> call = client.TelemetryStream(new TelemetryStreamRequest(), headers))
                         {
                             while (await call.ResponseStream.MoveNext(CancellationToken.None))
                             {
@@ -80,8 +96,12 @@ namespace VerseDeckLink
                 }
                 catch (RpcException e)
                 {
-                    SetState(e.StatusCode == StatusCode.Unavailable ? "unavailable" : "connecting");
-                    if (e.StatusCode != StatusCode.Unavailable) App.Log("telemetry: " + e.StatusCode + " " + e.Status.Detail);
+                    // 5.0: Unauthenticated = missing or wrong passphrase; Unavailable = the game has no passphrase yet
+                    // (or the service is off); ResourceExhausted = throttled after wrong passphrases, for up to 1 s.
+                    SetState(e.StatusCode == StatusCode.Unauthenticated ? "passphrase" : e.StatusCode == StatusCode.Unavailable ? "unavailable" : "connecting");
+                    string why = e.StatusCode + " " + e.Status.Detail + " (passphrase: " + source + ")";
+                    if (why != lastWhy) { lastWhy = why; App.Log("telemetry: " + why); }
+                    if (e.StatusCode == StatusCode.ResourceExhausted) { await Task.Delay(1500); continue; }
                 }
                 catch (Exception e)
                 {
@@ -260,6 +280,85 @@ namespace VerseDeckLink
                 d["weapons"] = wp;
             }
             return d;
+        }
+    }
+
+    /// <summary>Finds the 5.0 telemetry passphrase, as the official StarDeck plugin does (game_install.rs).</summary>
+    static class Passphrase
+    {
+        public const string Attribute = "GameTelemetryPassphrase";
+
+        public static string Find(out string source)
+        {
+            string p = Clean(App.Config.TelemetryPassphrase);
+            if (p != null) { source = "config"; return p; }
+            string root = App.Game.RunningGameFolder() ?? App.Config.GameFolder;
+            p = Clean(FromUserCfg(Path.Combine(root, "user.cfg")));
+            if (p != null) { source = "user.cfg"; return p; }
+            p = Clean(FromProfiles(root));
+            if (p != null) { source = "profile"; return p; }
+            source = "none";
+            return null;
+        }
+
+        /// <summary>Trimmed; null when empty, longer than 128 bytes, or not printable ASCII (the game refuses those).</summary>
+        static string Clean(string s)
+        {
+            if (s == null) return null;
+            s = s.Trim();
+            if (s.Length == 0 || s.Length > 128) return null;
+            foreach (char c in s) if (c < 0x20 || c > 0x7e) return null;
+            return s;
+        }
+
+        static string FromUserCfg(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return null;
+                string found = null;
+                foreach (string raw in File.ReadAllLines(path))
+                {
+                    string line = raw.Trim();
+                    if (line.StartsWith(";") || line.StartsWith("--") || line.StartsWith("#")) continue;
+                    const string key = "server.game.telemetry.passphrase";
+                    if (!line.StartsWith(key, StringComparison.OrdinalIgnoreCase)) continue;
+                    string rest = line.Substring(key.Length);
+                    if (rest.Length > 0 && !(rest[0] == ' ' || rest[0] == '=' || rest[0] == '\t')) continue;
+                    rest = rest.Trim();
+                    if (rest.StartsWith("=")) rest = rest.Substring(1);
+                    found = rest.Trim();   // the last line wins, as in the game
+                }
+                return found;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>The newest &lt;root&gt;\USER\Client\*\Profiles\default\attributes.xml that has the passphrase row.</summary>
+        static string FromProfiles(string root)
+        {
+            try
+            {
+                string clients = Path.Combine(root, "USER", "Client");
+                if (!Directory.Exists(clients)) return null;
+                IEnumerable<FileInfo> files = Directory.GetDirectories(clients)
+                    .Select(d => new FileInfo(Path.Combine(d, "Profiles", "default", "attributes.xml")))
+                    .Where(f => f.Exists)
+                    .OrderByDescending(f => f.LastWriteTimeUtc);
+                foreach (FileInfo f in files)
+                {
+                    try
+                    {
+                        XmlDocument doc = new XmlDocument { XmlResolver = null };
+                        doc.LoadXml(File.ReadAllText(f.FullName));
+                        XmlElement row = doc.SelectSingleNode("//Attr[@name='" + Attribute + "']") as XmlElement;
+                        if (row != null && Clean(row.GetAttribute("value")) != null) return row.GetAttribute("value");
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return null;
         }
     }
 }

@@ -41,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.7.0";
+        public const string Version = "2.7.1";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -248,6 +248,8 @@ namespace VerseDeckLink
         public bool TestMode = false;
         public int TapMs = 60;
         public bool AutoFixSticks = true;
+        /// <summary>Star Citizen 5.0 telemetry passphrase; empty = read it from user.cfg or the game profile.</summary>
+        public string TelemetryPassphrase = "";
 
         static string FilePath { get { return Path.Combine(App.DataDir, "config.json"); } }
 
@@ -265,6 +267,7 @@ namespace VerseDeckLink
                     if (d.ContainsKey("refocusGame")) c.RefocusGame = Convert.ToBoolean(d["refocusGame"]);
                     if (d.ContainsKey("tapMs")) c.TapMs = Math.Max(20, Math.Min(500, Convert.ToInt32(d["tapMs"])));
                     if (d.ContainsKey("autoFixSticks")) c.AutoFixSticks = Convert.ToBoolean(d["autoFixSticks"]);
+                    if (d.ContainsKey("telemetryPassphrase")) c.TelemetryPassphrase = Convert.ToString(d["telemetryPassphrase"]) ?? "";
                 }
                 else c.Save();
             }
@@ -283,7 +286,8 @@ namespace VerseDeckLink
                 sb.AppendLine("  \"requireGameFocus\": " + (RequireGameFocus ? "true" : "false") + ",");
                 sb.AppendLine("  \"refocusGame\": " + (RefocusGame ? "true" : "false") + ",");
                 sb.AppendLine("  \"tapMs\": " + TapMs + ",");
-                sb.AppendLine("  \"autoFixSticks\": " + (AutoFixSticks ? "true" : "false"));
+                sb.AppendLine("  \"autoFixSticks\": " + (AutoFixSticks ? "true" : "false") + ",");
+                sb.AppendLine("  \"telemetryPassphrase\": " + App.Json().Serialize(TelemetryPassphrase ?? ""));
                 sb.AppendLine("}");
                 File.WriteAllText(FilePath, sb.ToString());
             }
@@ -2318,7 +2322,10 @@ namespace VerseDeckLink
             menuItem.Text = text;
             status3.Text = (App.Tail.Found ? ("Log: " + App.Tail.CurrentPath) : "Log: Game.log not found");
             string ts = TelemetryLink.State;
-            status4.Text = ts == "live" ? "Telemetry: live from the game" : ts == "unavailable" ? "Telemetry: the game is not serving it" : ts == "connecting" ? "Telemetry: connecting" : "Telemetry: off (game not running)";
+            status4.Text = ts == "live" ? "Telemetry: live from the game"
+                : ts == "passphrase" ? (TelemetryLink.PassSource == "none" ? "Telemetry: no passphrase found (Options > Comms > Game Telemetry)" : "Telemetry: the game refused the passphrase (" + TelemetryLink.PassSource + ")")
+                : ts == "unavailable" ? (TelemetryLink.PassSource == "none" ? "Telemetry: not on (set Game Telemetry to Yes in Options > Comms)" : "Telemetry: the game is not serving it")
+                : ts == "connecting" ? "Telemetry: connecting" : "Telemetry: off (game not running)";
             status5.Text = Sticks.Status;
             autoFix.Checked = App.Config.AutoFixSticks;
             testMode.Checked = App.Config.TestMode;

@@ -305,6 +305,14 @@ server.game.telemetry.enabled = 1
 server.game.telemetry.debug.displayinfo = 1
 ```
 
+From 5.0 the game also wants a passphrase from every program that reads it. In the game, open **Options >
+Comms, FOIP, VR & Head Tracking** and set **Game Telemetry** to **Yes**. The game then makes a passphrase and
+saves it in your profile, and Verse Deck Link reads it from there, so there is nothing to copy. If you set your
+own with `server.game.telemetry.passphrase` in `user.cfg`, Verse Deck Link reads that instead. To paste one by
+hand, put it in `telemetryPassphrase` in `%APPDATA%\VerseDeckLink\config.json`. If you click **Regenerate** in
+the game, Verse Deck Link picks up the new one on its next try. The tray menu says when the game refused the
+passphrase or none was found. Verse Deck Link never writes the passphrase to its log.
+
 CIG is still adding to it, so some states only arrive on PTU for now (quantum, lights, doors). On LIVE the deck
 reads SCM / NAV from the cockpit warning panel data instead. Keys
 the game does not report keep working as before. The tray menu shows whether telemetry is live.
