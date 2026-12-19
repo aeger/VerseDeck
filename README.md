@@ -422,9 +422,10 @@ nothing. Loading a saved control profile in game can also wipe binds. Verse Deck
 - It checks that Windows can see each stick.
 - When the game exits, it moves the binds to the right number, puts back binds that were wiped, puts back
   per-stick settings such as inverted axes, and re-adds the deck's own keys. The old file is backed up first.
-  Start the game again afterwards. Untick **Fix stick binds automatically when the game exits** in the tray
-  menu to do this by hand with **Check sticks...** instead.
-- It keeps every game folder (LIVE, PTU, EPTU) in step, so switching between them works first time. When
+  Start the game again afterwards. Untick **Fix stick binds automatically** in the tray to stop automatic
+  writes to joystick profiles, including cross-channel sync. Diagnostics still run; use **Check sticks...**
+  to fix binds by hand.
+- With automatic repair on, it keeps every game folder (LIVE, PTU, EPTU) in step. When
   the game reports its order at launch, the folders that aren't running are fixed straight away. Before
   launch, it reads the order the game will pick from DirectInput (checked every 10 seconds) and fixes every
   folder as soon as Windows renumbers the sticks, for example after a replug. It waits until every stick with
@@ -529,8 +530,9 @@ Live state from the game).
 - The widget makes no internet requests. Its only connection is to the tray app on the same PC.
 - Verse Deck Link reads `Game.log` and `actionmaps.xml`, and sends ordinary keyboard and mouse input, the
   same way a macro keyboard does. It does not read or change game memory.
-- The only game file it ever writes is `actionmaps.xml`: when you run the key setup, and when the stick guard
-  fixes joystick binds after the game exits (it can be turned off). Each time it saves a backup first.
+- The only game file it ever writes is `actionmaps.xml`: when you run key setup or manually fix or sync
+  joystick binds, or when the stick guard repairs binds automatically. Automatic repairs can run before
+  launch, at launch in other installed channels, or after exit. Each write saves a backup first.
 - It can press buttons on a vJoy virtual joystick, for the few actions the game won't bind to a key.
 - It reads your sticks (axes and buttons) for hotkeys and auto afterburner, next to the game. It never
   hides a stick from the game or changes what the game reads.
@@ -574,6 +576,14 @@ powershell -ExecutionPolicy Bypass -File dev/run-widget-link-test.ps1
 
 The tray app runs in dry-run mode in all three, so no keys are pressed. The last one drives the widget in
 headless Edge against the tray app on port 47823, so quit Verse Deck Link first.
+
+On Windows, the joystick launch regression test uses disposable LIVE, PTU, and EPTU profiles. Run both
+settings without starting the tray app or game:
+
+```
+dotnet run --project dev/stick-sync-test -- false
+dotnet run --project dev/stick-sync-test -- true
+```
 
 `dev/fixtures/demo_game.log` is the example log from
 [sc-log-tracker](https://github.com/DefaultHahn/sc-log-tracker) (MIT licence).

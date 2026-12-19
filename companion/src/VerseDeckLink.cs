@@ -2178,7 +2178,7 @@ namespace VerseDeckLink
             {
                 MessageBox.Show(Sticks.SaveCurrentAsGood(), App.Name);
             }));
-            autoFix = Item("Fix stick binds automatically when the game exits", (object param0, EventArgs param1) =>
+            autoFix = Item("Fix stick binds automatically", (object param0, EventArgs param1) =>
             {
                 App.Config.AutoFixSticks = !App.Config.AutoFixSticks;
                 App.Config.Save();
