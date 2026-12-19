@@ -808,9 +808,12 @@ namespace VerseDeckLink
                         string err;
                         liveReport = Check(true, out err);
                         if (liveReport != null) App.Log("sticks: at launch: " + liveReport.Text().Replace("\n", " | "));
-                        // The other channels aren't running: give them this order now, so switching works first time.
-                        List<string> changed = SyncChannels(order, Channel(App.Config.GameFolder) + " launch", App.Config.GameFolder);
-                        if (changed.Count > 0) Tray.Notify("Stick binds fixed in the other channels: " + string.Join("; ", changed.ToArray()));
+                        if (App.Config.AutoFixSticks)
+                        {
+                            // The other channels aren't running: give them this order now, so switching works first time.
+                            List<string> changed = SyncChannels(order, Channel(App.Config.GameFolder) + " launch", App.Config.GameFolder);
+                            if (changed.Count > 0) Tray.Notify("Stick binds fixed in the other channels: " + string.Join("; ", changed.ToArray()));
+                        }
                         // Does Windows' list still predict the game's? If not, stop acting on it before launch.
                         string game = OrderText(order);
                         Dictionary<string, int> win = WindowsOrder();
@@ -825,7 +828,10 @@ namespace VerseDeckLink
                     {
                         alerts++;
                         lastAlert = DateTime.UtcNow;
-                        string fix = liveReport.NeedsFix ? " Close the game and Verse Deck Link will fix the binds, then start it again." : "";
+                        string fix = liveReport.NeedsFix
+                            ? (App.Config.AutoFixSticks ? " Close the game and Verse Deck Link will fix the binds, then start it again."
+                                : " Close the game, then use Check sticks in the tray menu.")
+                            : "";
                         Alert("Stick problem", liveReport.Problems[0] + fix);
                     }
                     return;
