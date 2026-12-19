@@ -424,6 +424,13 @@ nothing. Loading a saved control profile in game can also wipe binds. Verse Deck
   per-stick settings such as inverted axes, and re-adds the deck's own keys. The old file is backed up first.
   Start the game again afterwards. Untick **Fix stick binds automatically when the game exits** in the tray
   menu to do this by hand with **Check sticks...** instead.
+- It keeps every game folder (LIVE, PTU, EPTU) in step, so switching between them works first time. When
+  the game reports its order at launch, the folders that aren't running are fixed straight away. Before
+  launch, it reads the order the game will pick from DirectInput (checked every 10 seconds) and fixes every
+  folder as soon as Windows renumbers the sticks, for example after a replug. It waits until every stick with
+  binds is back, so a replug doesn't shuffle binds back and forth. If that order ever disagrees with what
+  the game reports, the check before launch turns itself off until the next start. `--sync-sticks` does it once
+  from the command line.
 - After rebinding a lot on purpose, use **Save current stick binds as the good set** so a big change isn't
   taken for a wipe.
 

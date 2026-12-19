@@ -41,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.8.0";
+        public const string Version = "2.8.1";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -110,6 +110,7 @@ namespace VerseDeckLink
                 else if (args[i] == "--show-controls") showControls = true;
                 else if (args[i] == "--check-sticks") sticks = "check";
                 else if (args[i] == "--fix-sticks") sticks = "fix";
+                else if (args[i] == "--sync-sticks") sticks = "sync";
                 else if (args[i] == "--data" && i + 1 < args.Length) data = args[++i];
                 else if (args[i] == "--trade-check") { tradeCheck = true; if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) tradeLog = args[++i]; }
                 else if (args[i] == "--ship" && i + 1 < args.Length) tradeShip = args[++i];
@@ -168,6 +169,7 @@ namespace VerseDeckLink
                 string outText;
                 bool good = true;
                 if (sticks == "fix") outText = Sticks.Repair(out good);
+                else if (sticks == "sync") outText = Sticks.SyncNow();
                 else
                 {
                     string err;
