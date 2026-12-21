@@ -7,6 +7,8 @@
 //   * a stick button, read next to the game, so the game still gets the button as well.
 // Hotkeys and feature settings live in controls.json in the settings folder.
 //
+// Chat commands: a hotkey types a command into game chat (Show location, for Verse Guide).
+//
 // First feature: auto afterburner. While the chosen stick axis is pushed past a set point it holds the
 // game's afterburner key, and lets go once the stick comes back below a lower point.
 
@@ -51,6 +53,7 @@ namespace VerseDeckLink
         public static void Start()
         {
             AutoAfterburner.Init();
+            ChatCommands.Init();
             Load();
             StickInput.Start();
         }
@@ -575,6 +578,21 @@ namespace VerseDeckLink
                     if (inst.Value == n) { vidPid = inst.Key; axis = "xyz".IndexOf(m.Groups[2].Value); return true; }
             }
             return false;
+        }
+    }
+
+    // ------------------------------------------------------------------ chat commands
+    static class ChatCommands
+    {
+        public static void Init()
+        {
+            ControlHub.Register("chat.showlocation", "Show location: post /showlocation in chat (Verse Guide)", () => Post("/showlocation"));
+        }
+
+        /// <summary>Types a command into game chat on the input thread (after any deck key in progress).</summary>
+        public static void Post(string text)
+        {
+            App.Input.EnqueueWork("chat " + text, () => InputWorker.TypeInChat(text));
         }
     }
 

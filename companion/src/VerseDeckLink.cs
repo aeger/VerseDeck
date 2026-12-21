@@ -41,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.8.1";
+        public const string Version = "2.9.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -1010,7 +1010,7 @@ namespace VerseDeckLink
     // ------------------------------------------------------------------ input worker
     class InputWorker
     {
-        class Job { public string Type, Button; public Action<bool, string> Reply; }
+        class Job { public string Type, Button; public Action<bool, string> Reply; public Action Work; }
 
         BlockingCollection<Job> queue = new BlockingCollection<Job>();
         Dictionary<string, List<KeyDef>> held = new Dictionary<string, List<KeyDef>>();
@@ -1029,6 +1029,15 @@ namespace VerseDeckLink
         {
             if (queue.Count > 12) { reply(false, "busy"); return; }
             Job j = new Job(); j.Type = type; j.Button = button; j.Reply = reply;
+            queue.Add(j);
+        }
+
+        /// <summary>Queues key work from elsewhere (a hotkey), so it never overlaps a deck key. Needs the game in front.</summary>
+        public void EnqueueWork(string name, Action work)
+        {
+            if (queue.Count > 12) { App.Log(name + ": busy"); return; }
+            Job j = new Job(); j.Type = "work"; j.Button = name; j.Work = work;
+            j.Reply = delegate (bool ok, string err) { if (!ok) App.Log(name + ": " + err); };
             queue.Add(j);
         }
 
@@ -1057,6 +1066,13 @@ namespace VerseDeckLink
 
         void Handle(Job job)
         {
+            if (job.Work != null)
+            {
+                string why = CheckTarget();
+                if (why != null) { job.Reply(false, why); return; }
+                job.Work();
+                return;
+            }
             DeckKey key = App.Deck.Find(job.Button);
             if (job.Type == "up") { Release(job.Button); return; }
             if (key == null) { job.Reply(false, "unknown_button"); return; }
@@ -1162,6 +1178,32 @@ namespace VerseDeckLink
                 }
                 if (step.ContainsKey("text")) TypeText(Convert.ToString(step["text"]));
             }
+        }
+
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+
+        /// <summary>
+        /// Opens chat with the game's chat key (Enter unless rebound), types `text` and sends it with Enter.
+        /// Waits first until the hotkey's Ctrl/Alt/Shift/Win are let go, so they don't mix into the typing.
+        /// </summary>
+        public static void TypeInChat(string text)
+        {
+            int[] mods = { 0x10, 0x11, 0x12, 0x5B, 0x5C }; // shift, ctrl, alt, left/right win
+            for (int i = 0; i < 75; i++)
+            {
+                bool any = false;
+                foreach (int vk in mods) if ((GetAsyncKeyState(vk) & 0x8000) != 0) any = true;
+                if (!any) break;
+                Thread.Sleep(20);
+            }
+            List<KeyDef> open = Keys2.Combo(App.Binds.Resolve("focus_on_chat_textinput", "")) ?? Keys2.Combo("enter");
+            List<KeyDef> send = Keys2.Combo("enter");
+            Press(open); Thread.Sleep(App.Config.TapMs); Lift(open);
+            Thread.Sleep(250); // the chat box takes a moment to take typing
+            TypeText(text);
+            Thread.Sleep(60);
+            Press(send); Thread.Sleep(App.Config.TapMs); Lift(send);
+            App.Log("chat: sent " + text);
         }
 
         static void TypeText(string text)

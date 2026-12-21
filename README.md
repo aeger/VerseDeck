@@ -453,6 +453,10 @@ list. Changes apply at once and are kept in `%APPDATA%\VerseDeckLink\controls.js
   quantum travel. It lets go while the deck presses a key, so deck combos never pick up a stray Shift. Turn it on or off
   with the checkbox, **Auto afterburner** in the tray menu, or a hotkey. The hotkey plays a short rising or
   falling tone.
+- **Show location.** A hotkey for `/showlocation`, which apps such as Verse Guide read to update your
+  position. It waits until you let go of the hotkey's Ctrl/Alt/Shift, opens chat with the game's chat key
+  (Enter unless you rebound it), types `/showlocation` and presses Enter. It waits for any deck key that's in
+  progress and only types with the game in front.
 
 ### Recording a session
 
