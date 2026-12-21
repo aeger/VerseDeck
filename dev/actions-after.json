@@ -1,0 +1,11 @@
+[
+ {"tapSel":".hm-tile[data-go='flight']"}, {"wait":800},
+ {"tapSel":".vtab[data-view='ground']"}, {"wait":700}, {"shot":"dev/shots/after/ground.png"},
+ {"eval":"'ground pages: ' + Array.from(document.querySelectorAll('#pager .pg')).map(p=>p.textContent).join(' | ')"},
+ {"tapSel":".vtab[data-view='flight']"}, {"wait":700},
+ {"tapSel":".slotpick[data-slot='0']"}, {"wait":300}, {"tapSel":"#picker .pk[data-block='pwr']"}, {"wait":500}, {"shot":"dev/shots/after/power.png"},
+ {"tapSel":".slotpick[data-slot='0']"}, {"wait":300}, {"tapSel":"#picker .pk[data-block='salv']"}, {"wait":500}, {"shot":"dev/shots/after/salvage.png"},
+ {"tapSel":".slotpick[data-slot='0']"}, {"wait":300}, {"tapSel":"#picker .pk[data-block='wpn']"}, {"wait":500}, {"shot":"dev/shots/after/loadout.png"},
+ {"tapSel":".slotpick[data-slot='0']"}, {"wait":300}, {"tapSel":"#picker .pk[data-block='foip']"}, {"wait":500}, {"shot":"dev/shots/after/foip.png"},
+ {"eval":"'errors: ' + (window.__errs||[]).join(';')"}
+]

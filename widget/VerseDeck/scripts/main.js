@@ -414,7 +414,7 @@
       me: { move: 'seated', seat: 'Pilot', role: 'pilot', uec: 625175, hp: 100, op: 'flight',
         o2: 1, food: 84, water: 61, temp: 36.6, bpm: 74, g: 1, press: 1, air: true, out: 21 },
       ship: { cls: 'DRAK_Corsair', make: 'Drake', type: 'spaceship', landed: false, gear: 'retracted', vtol: 'retracted', mode: 'navigation', spooled: true,
-        power: { plant: true, engines: true, weapons: true, shields: true, coolers: true, life: true, sensors: true },
+        power: { plant: true, engines: true, weapons: false, shields: true, coolers: true, life: true, gravity: true, sensors: true },
         ifcs: { coupled: true, cruise: false, gsafe: true, esp: true, limiter: true, gcomp: true, prox: true },
         lights: true, speed: 212, h2: 0.82, qfuel: 0.64, warn: {} },
       weapons: { guns: 4, ready: 4, powered: 4, decoy: 48, noise: 5 } } };

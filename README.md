@@ -196,7 +196,7 @@ bars shrink back to plain titles and the keys get a little taller.
 | Block | What is in it |
 | --- | --- |
 | Flight | Flight ready, gear, SCM / NAV, quantum, decoupled, cruise, G-Safe, ESP, VTOL, landing, docking, exit seat |
-| Power | Power toggles, weapon / engine / shield power up and max, reset, the power screen (MFD Resource Network) |
+| Power | Power All, Flight Ready, thruster / shield / weapon power toggles, weapon / engine / shield power up and down, reset, the power screen (MFD Resource Network) |
 | Targeting | Hostile, attacker, reticle lock, unlock, friendly, all, sub-target, pin, decoy, noise, gimbals, hail |
 | Weapons | Guns and missile mode, gimbals, aim mode, staggered fire, missile count, countermeasures, weapons power |
 | Shields | Raise a shield face (top, front, bottom, left, right, back), reset, shields power, more / less / max / min |
@@ -204,7 +204,7 @@ bars shrink back to plain titles and the keys get a little taller.
 | Systems | mobiGlas, star map, lights, scan mode, ping, light amplification, Wings (cycle configuration), open / close / lock / unlock doors |
 | Mining | Mining mode, fire and switch laser, modules 1-3, jettison; the drawn panel adds the scanner readout (see Mining readout) |
 | Salvage | Salvage mode, gimbal and reset, focus, left / right beam, fracture, disintegrate, beam spacing and axis; the drawn panel adds a nudge pad for each head |
-| Ground | Engine, power, lights, brake, boost, brake on idle, doors, locks, camera, exit seat |
+| Ground | Engine, power, lights, brake, boost, brake on idle, doors, locks, look behind (tap on, tap off), exit seat |
 | FOIP / Tobii | Head tracking on / off, recenter, pause tracking, webcam, recalibrate face, view self, look ahead, push to talk, proximity talk, voice channel, chat, CommLink |
 | Suit, Loadout, Emotes, Comms | On-foot controls |
 | Navigation, Contract, Rig, Event Feed | Data instead of keys |
@@ -214,22 +214,26 @@ bars shrink back to plain titles and the keys get a little taller.
 drawn as a panel of its own:
 
 - **Flight** and **Suit** get a big card with a drawing plus labelled groups.
-- **Power** is a mixing desk: a breaker for Power All, then a channel strip each for weapons, engines and
-  shields (max, more, on / off).
+- **Power** has Power All and Flight Ready side by side as the master switches, a skinny strip each for
+  weapons, engines and shields (more, less, on / off), and a lamp board for the eight power groups the game
+  reports (power plant, engines, weapons, shields, coolers, life support, gravity, sensors). The lamps and the
+  dot on each strip are live from telemetry; the game reports on / off only, not how many pips are assigned.
 - **Targeting** puts the cycle keys in a contact list coloured by what they pick (hostile, attacker,
   friendly, all), beside a lock reticle and round Decoy and Noise buttons.
 - **Weapons** has a Guns / Missiles selector knob, a missile rack between Arm Fewer and Arm More, and flare
   tubes for the countermeasures.
-- **Shields** puts the four faces as arcs round your ship; **Loadout** puts the weapon slots round your
-  character, each with a line to where that item is carried.
+- **Shields** puts the four faces as arcs round your ship. **Loadout** is a weapon rack: four big cards
+  (primary, secondary, sidearm, gadget) between the action keys and the hand keys.
 - **MFD** is a cockpit screen in its bezel: the view keys sit round the glass, and the glass shows the view
   sent last.
 - **Systems** is an overhead panel with flip switches for lights, light amp and scan mode, a Ping button and
   mobiGlas / Star Map tiles.
-- **Mining** puts the module rack beside the rock: tap the rock to fire the laser. **Salvage** has the two
-  beam keys either side of a hull plate and a nudge pad for each head (left and right). The nudge pads only
+- **Mining** puts the module rack beside the rock: tap the rock to fire the laser. **Salvage** has a beam console
+  in the middle (big Left / Right Beam keys either side of a drawing of the heads, with Spacing - / + under it)
+  and a nudge pad for each head (left and right). The nudge pads only
   appear on the drawn panel, not in Grid mode.
-- **Ground** is a dashboard: a start button, Brake and Boost as pedals you hold, and the cabin keys.
+- **Ground** is a dashboard: a start button, Brake and Boost as pedals you hold, and the cabin keys. The
+  Ground tab shows Ground + Systems on its first page and Weapons + Comms on the second.
 - **Emotes** is a grid of big tiles, one per emote. **Comms** has Accept / Decline as a call card, a big Push
   To Talk and Request Rescue under a hazard cover.
 

@@ -220,7 +220,7 @@ namespace VerseDeckLink
                     VehiclePowerState p = v.Power;
                     Dictionary<string, object> pw = new Dictionary<string, object>();
                     pw["plant"] = p.Powerplants; pw["engines"] = p.Engines; pw["weapons"] = p.Weapons; pw["shields"] = p.ShieldGenerators || p.ShieldEmitters;
-                    pw["coolers"] = p.Coolers; pw["life"] = p.LifeSupport; pw["sensors"] = p.Sensors;
+                    pw["coolers"] = p.Coolers; pw["life"] = p.LifeSupport; pw["gravity"] = p.GravityGenerators; pw["sensors"] = p.Sensors;
                     ship["power"] = pw;
                 }
                 if (v.Shields != null && (v.Shields.Level > 0 || v.Shields.Faces.Count > 0)) ship["shield"] = R(v.Shields.Level, 2);
