@@ -41,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.9.2";
+        public const string Version = "2.9.3";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;

@@ -146,6 +146,7 @@ namespace VerseDeckLink
             if (window == null) return failed;
             foreach (int r in registered) HotkeyWindow.UnregisterHotKey(window.Handle, r);
             registered.Clear();
+            List<HotkeyWindow.Entry> table = new List<HotkeyWindow.Entry>();
             lock (gate)
             {
                 for (int i = 0; i < Commands.Count; i++)
@@ -155,10 +156,15 @@ namespace VerseDeckLink
                     Hotkey h = Hotkey.Parse(spec);
                     if (h == null || h.Joy) continue;
                     int hid = i + 1;
-                    if (HotkeyWindow.RegisterHotKey(window.Handle, hid, h.Mods | 0x4000, (uint)h.Key)) registered.Add(hid);
+                    if (HotkeyWindow.RegisterHotKey(window.Handle, hid, h.Mods | 0x4000, (uint)h.Key))
+                    {
+                        registered.Add(hid);
+                        table.Add(new HotkeyWindow.Entry { Id = hid, Mods = h.Mods, Vk = (int)h.Key });
+                    }
                     else { failed.Add(Commands[i].Id); App.Log("hotkey: Windows refused " + h.Describe() + " for " + Commands[i].Id); }
                 }
             }
+            HotkeyWindow.Table = table.ToArray();
             return failed;
         }
 
@@ -166,6 +172,7 @@ namespace VerseDeckLink
         public static void SuspendKeyboard()
         {
             if (window == null) return;
+            HotkeyWindow.Table = new HotkeyWindow.Entry[0];
             foreach (int r in registered) HotkeyWindow.UnregisterHotKey(window.Handle, r);
             registered.Clear();
         }
@@ -344,22 +351,85 @@ namespace VerseDeckLink
         }
     }
 
-    /// <summary>Receives WM_HOTKEY for the keyboard hotkeys. Message-only window on the UI thread.</summary>
+    /// <summary>
+    /// Receives the keyboard hotkeys. Message-only window on the UI thread.
+    /// Star Citizen reads the keyboard with Raw Input and turns off app hotkeys while it is in front, so WM_HOTKEY
+    /// only arrives when the game is not focused. A low-level keyboard hook sees keys before the game does: it
+    /// spots a hotkey combo, keeps that key (down and up) from the game and fires the command. WM_HOTKEY stays as the
+    /// fallback if the hook cannot be set. Keys this app sends itself (injected) are never matched.
+    /// </summary>
     class HotkeyWindow : NativeWindow
     {
         [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        public struct Entry { public int Id; public uint Mods; public int Vk; }
+        /// <summary>The combos to watch for; replaced whole (never edited) so the hook can read it without a lock.</summary>
+        public static volatile Entry[] Table = new Entry[0];
+
+        delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+        [StructLayout(LayoutKind.Sequential)] struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public IntPtr extra; }
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr mod, uint thread);
+        [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
+        [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+
+        const int WM_HOTKEY = 0x0312, WM_FIRE = 0x8000 + 41;
+        static HookProc proc;          // kept alive: the hook calls it for as long as the app runs
+        static IntPtr hook = IntPtr.Zero;
+        static readonly bool[] eaten = new bool[256];   // keys whose down we kept from the game: keep their up too
+        static IntPtr target;
 
         public HotkeyWindow()
         {
             CreateParams cp = new CreateParams();
             cp.Parent = new IntPtr(-3); // HWND_MESSAGE
             CreateHandle(cp);
+            target = Handle;
+            proc = OnKey;
+            hook = SetWindowsHookEx(13 /* WH_KEYBOARD_LL */, proc, GetModuleHandle(null), 0);
+            App.Log(hook == IntPtr.Zero ? "hotkey: keyboard hook failed (" + Marshal.GetLastWin32Error() + "), hotkeys only work outside the game"
+                : "hotkey: keyboard hook on (hotkeys work in game)");
+        }
+
+        static bool Down(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+        static IntPtr OnKey(int code, IntPtr wParam, IntPtr lParam)
+        {
+            if (code >= 0)
+            {
+                KBDLLHOOKSTRUCT k = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
+                int msg = wParam.ToInt32(), vk = (int)(k.vkCode & 0xFF);
+                bool injected = (k.flags & 0x10) != 0;
+                if (msg == 0x0101 || msg == 0x0105) // key up
+                {
+                    if (eaten[vk]) { eaten[vk] = false; return new IntPtr(1); }
+                }
+                else if ((msg == 0x0100 || msg == 0x0104) && !injected)
+                {
+                    if (eaten[vk]) return new IntPtr(1); // auto-repeat of a hotkey key: fire once, keep the rest from the game too
+                    Entry[] t = Table;
+                    if (t.Length > 0)
+                    {
+                        uint mods = (Down(0x12) ? 1u : 0) | (Down(0x11) ? 2u : 0) | (Down(0x10) ? 4u : 0) | (Down(0x5B) || Down(0x5C) ? 8u : 0);
+                        for (int i = 0; i < t.Length; i++)
+                        {
+                            if (t[i].Vk != vk || t[i].Mods != mods) continue;
+                            eaten[vk] = true;
+                            PostMessage(target, WM_FIRE, new IntPtr(t[i].Id), IntPtr.Zero); // run it off the hook: hooks must return fast
+                            return new IntPtr(1);
+                        }
+                    }
+                }
+            }
+            return CallNextHookEx(hook, code, wParam, lParam);
         }
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == 0x0312) ControlHub.FireKeyboard(m.WParam.ToInt32());
+            if (m.Msg == WM_HOTKEY || m.Msg == WM_FIRE) ControlHub.FireKeyboard(m.WParam.ToInt32());
             base.WndProc(ref m);
         }
     }
