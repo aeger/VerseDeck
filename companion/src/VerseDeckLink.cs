@@ -41,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.9.1";
+        public const string Version = "2.9.2";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -183,7 +183,12 @@ namespace VerseDeckLink
             }
 
             bool first;
-            Mutex mutex = new Mutex(true, "VerseDeckLink.Singleton." + DataDir.ToLowerInvariant().GetHashCode(), out first);
+            // The name must be the same in every process. string.GetHashCode() is randomized per process on .NET Core, so
+            // it never matched and a second copy could start; a hash of the data folder's bytes is stable.
+            string dirKey;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                dirKey = BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(DataDir.ToLowerInvariant()))).Replace("-", "").Substring(0, 16);
+            Mutex mutex = new Mutex(true, "VerseDeckLink.Singleton." + dirKey, out first);
             if (!first)
             {
                 if (!noTray) MessageBox.Show(Name + " is already running. Look for its icon in the system tray.", Name);
