@@ -53,7 +53,18 @@
   var CHEVRON = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
   // Vehicles that drive (or hover) rather than fly, for the Ground view. Matched in display names, class names
   // (GRIN_PTV, TMBL_Cyclone_TR) and seat names (TMBL_Nova_Dashboard_Driver), so an underscore counts as a break.
-  var GROUND = /(^|[^a-z0-9])(ursa|cyclone|nova|ballista|centurion|spartan|storm|lynx|roc|mule|stv|ptv|utv|mtc|mdc|mxc|g12[ar]?|ranger|nox|dragonfly|pulse|x1|hoverquad)(?=[^a-z0-9]|$)/i;
+  var GROUND = /(^|[^a-z0-9])(ursa|cyclone|nova|ballista|centurion|spartan|storm|lynx|roc|mule|stv|ptv|utv|csv|mtc|mdc|mxc|g12[ar]?|ranger|nox|dragonfly|pulse|x1|hoverquad)(?=[^a-z0-9]|$)/i;
+  // More of them from Verse Deck Link, which reads the ground vehicle label in the UEX database (sent with the Trade catalog).
+  var groundRx = null, groundKey = '';
+  function setGround(words) {
+    var ok = [], i;
+    for (i = 0; words && i < words.length; i++) if (/^[a-z0-9]{3,20}$/.test(words[i])) ok.push(words[i]);
+    var key = ok.join('|');
+    if (key === groundKey) return;
+    groundKey = key;
+    groundRx = key ? new RegExp('(^|[^a-z0-9])(' + key + ')(?=[^a-z0-9]|$)', 'i') : null;
+  }
+  function isGround(s) { return GROUND.test(s) || !!(groundRx && groundRx.test(s)); }
 
   function esc(s) {
     return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -104,10 +115,22 @@
     if (key.bind !== undefined && key.bind !== null) return key.bind;
     return key.keys || key.suggest || '';
   }
+  // Keys the game presses itself (Star Citizen 5.0, through Verse Deck Link) work without a keybind.
+  var direct = {}, directKey = '';
+  function setActs(ids) {
+    var next = {}, key = (ids || []).join(',');
+    if (key === directKey) return;
+    directKey = key;
+    for (var i = 0; ids && i < ids.length; i++) next[ids[i]] = 1;
+    direct = next;
+    if (deck) { cache.groups = null; renderDeck(); }
+  }
+  /** True when a press can't do anything: no keybind, and the game doesn't take the action directly. */
+  function needsKey(key) { return !key.seq && !keyBind(key) && !direct[key.id]; }
   function bindLabel(key) {
     if (key.seq) return 'MACRO';
     var b = keyBind(key);
-    if (!b) return key.suggest ? 'SET UP' : 'UNBOUND';
+    if (!b) return direct[key.id] ? 'DIRECT' : key.suggest ? 'SET UP' : 'UNBOUND';
     return b.replace(/mouse1/g, 'LMB').replace(/mouse2/g, 'RMB').replace(/mouse3/g, 'MMB')
       .replace(/np_/g, 'NUM').replace(/lbracket/g, '[').replace(/rbracket/g, ']').replace(/backspace/g, 'BKSP')
       .replace(/comma/g, ',').replace(/period/g, '.').replace(/slash/g, '/')
@@ -303,14 +326,53 @@
   /** One key. `o` (optional): cls - extra classes, inner - replaces the icon and name, art / sub / pips - a big card. */
   function keyHtml(key, o) {
     o = o || {};
-    var unbound = !key.seq && !keyBind(key);
+    var unbound = needsKey(key);
     var body = o.inner !== undefined ? o.inner
       : (o.art ? VD.art.use(o.art) : icon(key.icon)) + '<span class="kl' + (/[^\s\/]{11,}/.test(key.label) ? ' long' : '') + '">' + esc(key.label) + '</span>' +
-        (o.sub ? '<span class="ksub">' + esc(o.sub) + '</span>' : '') + (o.pips ? '<span class="kpips"><i></i><i></i><i></i><i></i></span>' : '');
+        (AIR_KEYS[key.id] && o.art ? '<span class="kair">' + airWord(key.id) + '</span>' : '') +
+        (o.sub ? '<span class="ksub"' + (AIR_KEYS[key.id] ? ' data-def="' + esc(o.sub) + '"' : '') + '>' + esc((AIR_KEYS[key.id] && airSub()) || o.sub) + '</span>' : '') + (o.pips ? '<span class="kpips"><i></i><i></i><i></i><i></i></span>' : '');
     return '<button type="button" class="key' + (key.tone ? ' ' + esc(key.tone) : '') + (o.cls ? ' ' + o.cls : '') + (unbound ? ' unbound' : '') +
-      (latched[key.id] ? ' latched' : '') + (telSt[key.id] === true && !FLIPS[key.id] ? ' live-on' : '') + gearCls(key.id) + '" data-key="' + esc(key.id) + '">' +
+      (latched[key.id] ? ' latched' : '') + (telSt[key.id] === true && !FLIPS[key.id] ? ' live-on' : '') + gearCls(key.id) + (AIR_KEYS[key.id] ? airCls() : '') + '" data-key="' + esc(key.id) + '">' +
       '<span class="kp"></span><span class="kb">' + esc(bindLabel(key)) + '</span>' +
-      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : key.mode === 'latch' ? '<span class="kh">' + (latched[key.id] ? 'HELD' : 'TAP') + '</span>' : '') + body + gearChip(key.id) + '</button>';
+      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : key.mode === 'latch' ? '<span class="kh">' + (latched[key.id] ? 'HELD' : 'TAP') + '</span>' : '') + body + gearChip(key.id) +
+      (AIR_KEYS[key.id] && !o.art ? '<span class="kgs kair">' + airWord(key.id) + '</span>' : '') + '</button>';
+  }
+
+  /* ---------- the air where you stand, on the Suit keys ----------
+   * The mobiGlas figure and the helmet keys take the colour of the air: green safe, red none, amber breathable but
+   * extreme. Colour is about the air only: the game does not say whether the helmet is on, hence the word on each key. */
+  var AIR_KEYS = { 'suit.mobi': 1, 'suit.helmet': 1, 'suit.stow': 1 };
+  var air = { s: 'na', out: null }, airKey = 'na|';
+  /** { s: na / good / warn / bad, out: outside temperature or null } from the telemetry's `me`. Home's Helmet card uses it too. */
+  function airOf(me) {
+    var out = me && typeof me.out === 'number' && isFinite(me.out) ? me.out : null;
+    if (!me || typeof me.air !== 'boolean') return { s: 'na', out: out };
+    return { s: !me.air ? 'bad' : out !== null && (out >= 45 || out <= -20) ? 'warn' : 'good', out: out };
+  }
+  function airCls() { return air.s === 'na' ? '' : ' air-' + air.s; }
+  function airTemp() { return Math.round(air.out) + '\u00b0C'; }
+  function airWord(id) {
+    if (air.s === 'na') return '';
+    if (id === 'suit.mobi') return { good: 'SAFE', warn: 'HARSH', bad: 'UNSAFE' }[air.s];
+    return air.s === 'good' ? 'AIR OK' : air.s === 'bad' ? 'NO AIR' : airTemp();
+  }
+  function airSub() { return { na: '', good: 'Helmet can come off', warn: airTemp() + ' outside', bad: 'Keep helmet on' }[air.s]; }
+  function paintAir(t) {
+    var next = airOf(t && t.state === 'live' && t.data ? t.data.me : null);
+    var k = next.s + '|' + (next.s === 'warn' ? Math.round(next.out) : '');
+    if (k === airKey) return;
+    airKey = k;
+    air = next;
+    for (var id in AIR_KEYS) {
+      var els = keyEls(id);
+      for (var i = 0; i < els.length; i++) {
+        els[i].classList.remove('air-good', 'air-warn', 'air-bad');
+        if (air.s !== 'na') els[i].classList.add('air-' + air.s);
+        var w = els[i].querySelector('.kair'), sub = els[i].querySelector('.ksub[data-def]');
+        if (w) w.textContent = airWord(id);
+        if (sub) sub.textContent = airSub() || sub.getAttribute('data-def');
+      }
+    }
   }
 
   /* ---------- landing gear and VTOL, as the game reports them ----------
@@ -328,29 +390,62 @@
   }
   function gearCls(id) {
     var v = telGear[id];
+    if (id === 'flt.vtol' && vtol.dead[telShip]) return vtol.note === 'FAILED' ? ' gs-fail' : ' gs-none';
+    if (id === 'flt.vtol' && vtol.note === 'FAILED') return ' gs-fail';
     return !v ? '' : v === 'deployed' ? ' gs-down' : v === 'retracted' ? ' gs-up' : ' gs-moving';
   }
-  function gearChip(id) { var v = telGear[id]; return v ? '<span class="kgs">' + esc(GEAR_WORDS[id][v]) + '</span>' : ''; }
+  function gearText(id) {
+    if (id === 'flt.vtol' && vtol.note) return vtol.note;
+    if (id === 'flt.vtol' && vtol.dead[telShip]) return 'NO DATA';
+    return telGear[id] ? GEAR_WORDS[id][telGear[id]] : '';
+  }
+  function gearChip(id) { var v = gearText(id); return v ? '<span class="kgs">' + esc(v) + '</span>' : ''; }
+
+  /* Some ships send a VTOL reading that never moves (always on), or none. So every press is answered on the key (SENT or
+   * FAILED), and when the reading has not moved VTOL_WAIT after a press, that ship's reading is not believed: the key says
+   * NO DATA rather than a wrong ON or OFF, until the reading is seen to move. */
+  var VTOL_WAIT = 6000;
+  var vtol = { note: '', noteTimer: 0, judgeTimer: 0, movedAt: 0, dead: {} };
+  var telShip = '';   // class name of the ship in the telemetry
+  function vtolPressed(ok) {
+    vtol.note = ok ? 'SENT' : 'FAILED';
+    clearTimeout(vtol.noteTimer);
+    vtol.noteTimer = setTimeout(function () { vtol.note = ''; drawGear('flt.vtol'); }, 2500);
+    drawGear('flt.vtol');
+    if (!ok || !telShip) return;
+    var at = Date.now(), ship = telShip;
+    clearTimeout(vtol.judgeTimer);
+    vtol.judgeTimer = setTimeout(function () {
+      if (telShip !== ship || vtol.movedAt >= at) return;
+      vtol.dead[ship] = true;
+      drawGear('flt.vtol');
+      if (lastTel) applyTel(lastTel);
+    }, VTOL_WAIT);
+  }
   /** Repaints the gear and VTOL keys when what the game reports changes. */
-  function paintGear(next) {
-    var k = JSON.stringify(next);
+  function paintGear(next, ship) {
+    var k = ship + JSON.stringify(next);
     if (k === gearKey) return;
     gearKey = k;
-    var prev = telGear;
+    var prev = telGear, was = telShip;
     telGear = next;
-    for (var id in GEAR_FIELD) {
-      if (prev[id] === next[id]) continue;
-      var els = keyEls(id);
-      for (var i = 0; i < els.length; i++) {
-        var el = els[i];
-        el.classList.remove('gs-down', 'gs-up', 'gs-moving');
-        var c = gearCls(id);
-        if (c) el.classList.add(c.trim());
-        var chip = el.querySelector('.kgs');
-        if (!next[id]) { if (chip) chip.parentNode.removeChild(chip); continue; }
-        if (!chip) { chip = document.createElement('span'); chip.className = 'kgs'; el.appendChild(chip); }
-        chip.textContent = GEAR_WORDS[id][next[id]];
-      }
+    telShip = ship;
+    if (was === ship && prev['flt.vtol'] && next['flt.vtol'] && prev['flt.vtol'] !== next['flt.vtol']) {
+      vtol.movedAt = Date.now();
+      delete vtol.dead[ship];
+    }
+    for (var id in GEAR_FIELD) drawGear(id);
+  }
+  function drawGear(id) {
+    var els = keyEls(id), c = gearCls(id), txt = gearText(id);
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      el.classList.remove('gs-down', 'gs-up', 'gs-moving', 'gs-none', 'gs-fail');
+      if (c) el.classList.add(c.trim());
+      var chip = el.querySelector('.kgs');
+      if (!txt) { if (chip) chip.parentNode.removeChild(chip); continue; }
+      if (!chip) { chip = document.createElement('span'); chip.className = 'kgs'; el.appendChild(chip); }
+      chip.textContent = txt;
     }
   }
 
@@ -487,7 +582,7 @@
   function faceHtml(f, face, grp) {
     var key = f(face.id);
     var on = lastPick[grp] === face.id;
-    return '<g class="face' + (on ? ' on' : '') + (!keyBind(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '"><path class="fp" d="' + face.d + '"/>' +
+    return '<g class="face' + (on ? ' on' : '') + (needsKey(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '"><path class="fp" d="' + face.d + '"/>' +
       svgText('fl', face.x, face.y, face.name) + svgText('fb', face.x, face.y + 16, bindLabel(key)) + '</g>';
   }
   // MFD views in bezel order (four on top, four below), with the word on the glass and the page drawing.
@@ -551,7 +646,7 @@
       var key = f(EMOTES[i]);
       var a0 = (i - 0.5) * 2 * Math.PI / n + 0.012, a1 = (i + 0.5) * 2 * Math.PI / n - 0.012, am = i * 2 * Math.PI / n;
       var tx = c + 148 * Math.sin(am), ty = c - 148 * Math.cos(am);
-      out += '<g class="wdg' + (lastPick.emo === key.id ? ' on' : '') + (!keyBind(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '">' +
+      out += '<g class="wdg' + (lastPick.emo === key.id ? ' on' : '') + (needsKey(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '">' +
         '<path d="M' + pt(a0, R) + ' A' + R + ' ' + R + ' 0 0 1 ' + pt(a1, R) + ' L' + pt(a1, r) + ' A' + r + ' ' + r + ' 0 0 0 ' + pt(a0, r) + ' Z"/>' +
         svgText('wl', tx.toFixed(1), ty.toFixed(1), key.label.toUpperCase()) + svgText('wb', tx.toFixed(1), (ty + 17).toFixed(1), bindLabel(key)) + '</g>';
     }
@@ -1073,7 +1168,7 @@
   function seatContext(S) {
     if (!S.ship.inSeat) return 'foot';
     if (S.ship.telType === 'ground' || S.ship.telType === 'gravlev') return 'ground';
-    return GROUND.test((S.ship.name || '') + ' ' + (S.ship.cls || '') + ' ' + (S.ship.seat || '')) ? 'ground' : 'ship';
+    return isGround((S.ship.name || '') + ' ' + (S.ship.cls || '') + ' ' + (S.ship.seat || '')) ? 'ground' : 'ship';
   }
 
   /* ---------- touch ---------- */
@@ -1151,7 +1246,7 @@
     var on = function (v) { return v === 'deployed' || v === 'deploying'; };
     if (sh) {
       if (sh.gear) st['flt.gear'] = on(sh.gear);
-      if (sh.vtol) st['flt.vtol'] = on(sh.vtol);
+      if (sh.vtol && !vtol.dead[sh.cls]) st['flt.vtol'] = on(sh.vtol);
       if (sh.ifcs) {
         st['flt.decouple'] = !sh.ifcs.coupled; st['flt.cruise'] = !!sh.ifcs.cruise;
         st['flt.gsafe'] = !!sh.ifcs.gsafe; st['flt.esp'] = !!sh.ifcs.esp;
@@ -1176,8 +1271,11 @@
   }
 
   /** Applies a telemetry update to the keys on screen, touching only the keys whose state changed. */
+  var lastTel = null;
   function applyTel(t) {
-    paintGear(gearStates(t));
+    lastTel = t;
+    paintGear(gearStates(t), (t && t.state === 'live' && t.data && t.data.ship && t.data.ship.cls) || '');
+    paintAir(t);
     paintPower(t);
     var next = telStates(t);
     var key = JSON.stringify(next);
@@ -1299,6 +1397,7 @@
       els[i].classList.add(ok ? 'sent' : 'fail');
     }
     if (ok) markSent(id);
+    if (id === 'flt.vtol') vtolPressed(ok);
     var key = findKey(id);
     if (!ok && latched[id]) { delete latched[id]; for (var j = 0; j < els.length; j++) els[j].classList.remove('latched'); }
     text('decklast', (key ? key.label.toUpperCase() : '') + (ok ? ' SENT' : ' / ' + (message || 'FAILED').toUpperCase()));
@@ -1422,7 +1521,7 @@
       ship.inSeat = true;
       ship.telType = sh.type || '';
       ship.seat = me.seat || '';
-    } else if (me.move === 'seated' && me.seat && GROUND.test(me.seat)) {
+    } else if (me.move === 'seated' && me.seat && isGround(me.seat)) {
       // Seated with no vehicle frame, in a seat named after a ground vehicle: that vehicle, at the wheel.
       ship = {};
       for (var g in S.ship) ship[g] = S.ship[g];
@@ -1806,6 +1905,9 @@
     fx: fx,
     toast: toast,
     keyResult: keyResult,
+    setActs: setActs,
+    setGround: setGround,
+    airOf: airOf,
     dropLatches: dropLatches,
     /** For screens.js (the home page and the combat screen). */
     view: function () { return viewId; },

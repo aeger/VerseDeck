@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 12,
   "views": [
     {
       "id": "flight",
@@ -745,7 +745,7 @@
           "sc": "v_open_all_doors",
           "keys": "",
           "mode": "tap",
-          "map": "spaceship_general",
+          "map": "seat_general",
           "suggest": "lalt+np_5"
         },
         {
@@ -755,7 +755,7 @@
           "sc": "v_close_all_doors",
           "keys": "",
           "mode": "tap",
-          "map": "spaceship_general",
+          "map": "seat_general",
           "suggest": "lalt+end"
         },
         {
@@ -766,7 +766,7 @@
           "keys": "",
           "mode": "tap",
           "tone": "warn",
-          "map": "spaceship_general",
+          "map": "seat_general",
           "suggest": "ralt+delete"
         },
         {
@@ -776,7 +776,7 @@
           "sc": "v_unlock_all_doors",
           "keys": "",
           "mode": "tap",
-          "map": "spaceship_general",
+          "map": "seat_general",
           "suggest": "rctrl+pgup"
         }
       ]
@@ -1245,7 +1245,7 @@
           "sc": "v_toggle_all_doors",
           "keys": "",
           "mode": "tap",
-          "map": "vehicle_general",
+          "map": "seat_general",
           "suggest": "ralt+pgup"
         },
         {
@@ -1255,7 +1255,7 @@
           "sc": "v_toggle_all_doorlocks",
           "keys": "",
           "mode": "tap",
-          "map": "vehicle_general",
+          "map": "seat_general",
           "suggest": "ralt+pgdn"
         },
         {

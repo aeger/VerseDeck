@@ -198,14 +198,13 @@
       bar('FOOD', food === null ? null : food / 100, level(food)) + bar('WATER', water === null ? null : water / 100, level(water)));
 
     // Suit and air: can the helmet come off here, suit oxygen, outside temperature, gravity and pressure.
-    var air = s.me && typeof s.me.air === 'boolean' ? s.me.air : null;
+    var air = VD.ui.airOf(s.me).s;
     var out = s.nv('out'), g = s.nv('g'), press = s.nv('press'), o2 = s.nv('o2'), rad = s.nv('rad');
-    var harsh = out !== null && (out >= 45 || out <= -20);
-    var verdict = air === null ? ['na', 'Unknown', 'Needs live telemetry'] : !air ? ['bad', 'Keep it on', 'No breathable air here'] :
-      harsh ? ['warn', 'Air OK, harsh', 'Breathable, but ' + Math.round(out) + '&deg;C outside'] : ['good', 'Safe to remove', 'Breathable air'];
+    var verdict = air === 'na' ? ['na', 'Unknown', 'Needs live telemetry'] : air === 'bad' ? ['bad', 'Keep it on', 'No breathable air here'] :
+      air === 'warn' ? ['warn', 'Air OK, harsh', 'Breathable, but ' + Math.round(out) + '&deg;C outside'] : ['good', 'Safe to remove', 'Breathable air'];
     var airCard = card('hm-air ' + verdict[0], '<div class="k">HELMET</div><div class="hm-helm">' + HELMET + '<div class="hm-verdict ' + verdict[0] + '">' + verdict[1] + '</div>' +
       '<div class="sub">' + verdict[2] + (rad ? ' &middot; <span class="warn">radiation ' + rad + '</span>' : '') + '</div></div>' +
-      '<div class="hm-envs">' + kv('OUTSIDE', out === null ? '--' : Math.round(out), '&deg;C', harsh ? 'warn' : '') +
+      '<div class="hm-envs">' + kv('OUTSIDE', out === null ? '--' : Math.round(out), '&deg;C', out !== null && (out >= 45 || out <= -20) ? 'warn' : '') +
       kv('GRAVITY', g === null ? '--' : g.toFixed(2), 'G', '') + kv('PRESSURE', press === null ? '--' : press.toFixed(2), 'ATM', press !== null && press < 0.5 ? 'warn' : '') + '</div>' +
       bar('SUIT O2', o2, o2 !== null && o2 < 0.15 ? 'bad' : o2 !== null && o2 < 0.35 ? 'warn' : ''));
 

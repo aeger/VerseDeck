@@ -178,13 +178,15 @@
           if (msg.log) { compInfo.logFound = !!msg.log.found; compInfo.logPath = msg.log.path || ''; }
           if (msg.tel) env.tel = { state: msg.tel.state || 'off', data: msg.tel.data || null };
           if (msg.trade) env.trade = msg.trade;
-          if (msg.tradecat) env.tradeCat = msg.tradecat;
+          if (msg.tradecat) { env.tradeCat = msg.tradecat; VD.ui.setGround(msg.tradecat.ground); }
+          VD.ui.setActs(msg.acts && msg.acts.keys);
           if (msg.mining) env.mining = msg.mining;
           chooseSource();
           break;
         case 'tel': env.tel = { state: msg.state || 'off', data: msg.data || null }; break;
         case 'trade': env.trade = msg; break;
-        case 'tradecat': env.tradeCat = msg; break;
+        case 'tradecat': env.tradeCat = msg; VD.ui.setGround(msg.ground); break;
+        case 'acts': VD.ui.setActs(msg.keys); break;
         case 'mining': env.mining = msg; break;
         case 'deck': if (validDeck(msg.deck)) VD.ui.setDeck(msg.deck); break;
         case 'layout': takeLayout(msg.layout, false); break;
@@ -378,6 +380,8 @@
   /* ---------- keys ---------- */
   function onKey(key, phase) {
     if (env.link.demo) {
+      var ds = env.tel && env.tel.data && env.tel.data.ship;
+      if (phase !== 'up' && key.id === 'flt.vtol' && ds) setTimeout(function () { ds.vtol = ds.vtol === 'deployed' ? 'retracted' : 'deployed'; dirty = true; }, 1200);
       if (phase !== 'up') setTimeout(function () { VD.ui.keyResult(key.id, true, ''); }, 70);
       return;
     }

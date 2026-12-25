@@ -62,12 +62,42 @@ namespace VerseDeckLink
             {
                 lock (gate) { actions = null; fetched = DateTime.MinValue; }
                 State = "off";
+                Tell();
                 return;
             }
             ThreadPool.QueueUserWorkItem(_ => Refresh());
         }
 
+        static string told = "";
+
+        /// <summary>The deck actions that press through the game right now, so the deck does not ask for a keybind they don't need.</summary>
+        public static Dictionary<string, object> Message()
+        {
+            List<string> l = new List<string>();
+            if (App.Config.GameActions && TelemetryLink.State == "live" && App.Deck != null)
+                foreach (DeckKey k in App.Deck.All())
+                    lock (gate)
+                        if (actions != null && k.Seq == null && k.Mode != "hold" && k.Mode != "latch" && !string.IsNullOrEmpty(k.Sc) && actions.ContainsKey(k.Sc)) l.Add(k.Id);
+            l.Sort(StringComparer.Ordinal);
+            return new Dictionary<string, object> { { "t", "acts" }, { "keys", l } };
+        }
+
+        /// <summary>Sends that list to the widgets when it changed.</summary>
+        static void Tell()
+        {
+            Dictionary<string, object> m = Message();
+            string s = string.Join(",", ((List<string>)m["keys"]).ToArray());
+            lock (gate) { if (s == told) return; told = s; }
+            if (App.Server != null) App.Server.Broadcast(m);
+        }
+
         static void Refresh()
+        {
+            try { Learn(); }
+            finally { Tell(); }
+        }
+
+        static void Learn()
         {
             try
             {

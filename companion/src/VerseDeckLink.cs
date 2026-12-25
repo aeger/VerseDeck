@@ -41,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.9.4";
+        public const string Version = "2.10.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -511,6 +511,32 @@ namespace VerseDeckLink
             return Path.Combine(App.Config.GameFolder, @"user\client\0\Profiles\default\actionmaps.xml");
         }
 
+        // 5.0 moved every "all doors" action from spaceship_general and vehicle_general to seat_general. The game
+        // ignores binds left in the old maps and drops them the next time it saves the file.
+        const string DoorMap = "seat_general";
+        static readonly Regex DoorAction = new Regex("^v_(toggle|open|close|lock|unlock)_all_door", RegexOptions.Compiled);
+
+        /// <summary>True for a door action in an action map the game no longer reads it from.</summary>
+        static bool IsDead(XmlNode action)
+        {
+            XmlElement a = action as XmlElement, map = action.ParentNode as XmlElement;
+            return a != null && map != null && map.GetAttribute("name") != DoorMap && DoorAction.IsMatch(a.GetAttribute("name"));
+        }
+
+        /// <summary>Takes the dead door entries out, and an action map that is empty without them.</summary>
+        public static int RemoveDead(XmlDocument doc)
+        {
+            List<XmlNode> dead = new List<XmlNode>();
+            foreach (XmlNode a in doc.SelectNodes("//actionmap/action")) if (IsDead(a)) dead.Add(a);
+            foreach (XmlNode a in dead)
+            {
+                XmlNode map = a.ParentNode;
+                map.RemoveChild(a);
+                if (map.SelectSingleNode("action") == null && map.ParentNode != null) map.ParentNode.RemoveChild(map);
+            }
+            return dead.Count;
+        }
+
         /// <summary>True when the player's rebind file changed since the last load.</summary>
         public bool Changed()
         {
@@ -539,6 +565,7 @@ namespace VerseDeckLink
                     {
                         XmlAttribute nameAttr = action.Attributes["name"];
                         if (nameAttr == null) continue;
+                        if (IsDead(action)) continue;
                         string best = null, vbest = null;
                         foreach (XmlNode rb in action.SelectNodes("rebind"))
                         {
@@ -945,6 +972,8 @@ namespace VerseDeckLink
                 }
                 if (added.Count == 0) { LastOk = true; return "Nothing to do. Every deck key already has a key."; }
 
+                int dead = Binds.RemoveDead(doc);
+                if (dead > 0) App.Log("keybinds: took out " + dead + " door entries the game no longer reads (it moved them to seat_general)");
                 string backup = ActionMapsFile.Save(doc, file);
 
                 LastOk = true;
@@ -1753,7 +1782,7 @@ namespace VerseDeckLink
 
         private Dictionary<string, object> Hello()
         {
-            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message(), "trade", Trade.Message(), "tradecat", Trade.Catalog(), "mining", Mining.Message());
+            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message(), "trade", Trade.Message(), "tradecat", Trade.Catalog(), "mining", Mining.Message(), "acts", GameActions.Message());
         }
 
         private void Send(Client c, object message)

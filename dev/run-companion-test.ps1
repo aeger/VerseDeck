@@ -23,6 +23,9 @@ Copy-Item (Join-Path $root 'dev\fixtures\demo_game.log') (Join-Path $game 'Game.
    <action name="v_horn">
     <rebind input="kb1_rctrl+np_3"/>
    </action>
+   <action name="v_toggle_all_doors">
+    <rebind input="kb1_ralt+pgup"/>
+   </action>
   </actionmap>
   <actionmap name="lights_controller">
    <action name="v_lights">

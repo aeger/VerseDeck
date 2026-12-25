@@ -138,6 +138,8 @@ namespace VerseDeckLink
         static bool On(Availability a) { return a != null && a.Active; }
         static bool Enabled(Availability a) { return a != null && a.Enabled; }
 
+        static string lastVtol = "";
+
         static Dictionary<string, object> Summarise(TelemetryStreamResponse f)
         {
             Dictionary<string, object> d = new Dictionary<string, object>();
@@ -244,6 +246,11 @@ namespace VerseDeckLink
                         ship["landed"] = fl.State.IsLanded;
                         if (fl.State.HasGear) ship["gear"] = Name(fl.State.Gear);
                         if (fl.State.HasVtol) ship["vtol"] = Name(fl.State.Vtol);
+                        if (fl.State.HasTransformation) ship["xform"] = Name(fl.State.Transformation);
+                        // Some ships never change their VTOL reading. The log shows what each one sends around a press.
+                        string vt5 = v.ClassName + ": vtol " + (fl.State.HasVtol ? Name(fl.State.Vtol) ?? "unspecified" : "not sent") +
+                            ", transformation " + (fl.State.HasTransformation ? Name(fl.State.Transformation) ?? "unspecified" : "not sent");
+                        if (vt5 != lastVtol) { lastVtol = vt5; App.Log("telemetry: " + vt5); }
                     }
                     if (fl.Settings != null)
                     {

@@ -297,6 +297,11 @@ Keys then light up from what the game says, not from what was pressed last:
 - Landing Gear and VTOL show where they are: the key turns green when the gear is down (VTOL on), flashes
   amber while it moves, and stays plain when it is up. A chip on the key says DOWN, LOWERING, RAISING or UP
   (ON / OFF for VTOL).
+- VTOL also answers each press with SENT or FAILED. Some ships send a VTOL reading that never changes; there the
+  key says **NO DATA** after a press instead of a wrong ON or OFF, until the reading moves.
+- On the Suit panel the mobiGlas figure says SAFE, UNSAFE or HARSH (breathable, but extreme heat or cold), and the
+  helmet keys turn green, red with caution stripes, or amber to match. The colour is about the air where you stand;
+  the game does not report whether your helmet is on. With no reading the figure is grey.
 - The SCM / NAV switch and the light, light amp and scan switches follow the game.
 - The ticker shows your wallet balance, with the session's trade total in brackets.
 
@@ -338,6 +343,8 @@ Star Citizen has an action for each of these but gives none of them a key, so th
 to press until they are bound: the 12 emotes, the 7 shield face keys, 13 MFD keys, 4 weapon keys (guns mode,
 missile mode, staggered fire, arm fewer missiles) and the 2 ground vehicle door keys. Until then those keys
 show **SET UP**.
+
+While the game takes actions directly (5.0), a key without a keybind shows **DIRECT** and works as it is.
 
 **Set up missing keys in Star Citizen...** in the tray menu binds them. With the game closed it adds the
 keys to your `actionmaps.xml`. It shows the full list before it changes anything.

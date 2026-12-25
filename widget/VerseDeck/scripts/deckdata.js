@@ -129,7 +129,7 @@
   }
 
   var DECK = {
-    version: 11,
+    version: 12,
     // A view is one tab. `groups` are its slots: the block each one starts with (a slot can be
     // changed from the widget). `pinned` blocks are always shown and cannot be swapped out.
     views: [
@@ -226,10 +226,10 @@
         k('sys.lightamp', 'Light Amp', 'eye', 'v_light_amplification_toggle', 'ralt+l'),
         // Cycle Configuration: folds or swings the wings on ships that have more than one configuration.
         k('sys.wings', 'Wings', 'wings', 'v_transform_cycle', 'lalt+k'),
-        need('sys.dopen', 'Open Doors', 'dooropen', 'v_open_all_doors', 'spaceship_general', 'lalt+np_5'),
-        need('sys.dclose', 'Close Doors', 'doorclose', 'v_close_all_doors', 'spaceship_general', 'lalt+end'),
-        need('sys.dlock', 'Lock Doors', 'lock', 'v_lock_all_doors', 'spaceship_general', 'ralt+delete', { tone: 'warn' }),
-        need('sys.dunlock', 'Unlock Doors', 'unlocked', 'v_unlock_all_doors', 'spaceship_general', 'rctrl+pgup')
+        need('sys.dopen', 'Open Doors', 'dooropen', 'v_open_all_doors', 'seat_general', 'lalt+np_5'),
+        need('sys.dclose', 'Close Doors', 'doorclose', 'v_close_all_doors', 'seat_general', 'lalt+end'),
+        need('sys.dlock', 'Lock Doors', 'lock', 'v_lock_all_doors', 'seat_general', 'ralt+delete', { tone: 'warn' }),
+        need('sys.dunlock', 'Unlock Doors', 'unlocked', 'v_unlock_all_doors', 'seat_general', 'rctrl+pgup')
       ] },
       { id: 'gun', icon: 'weapon', kind: 'ship', label: 'Weapons', note: 'Ship guns and missiles', keys: [
         need('gun.guns', 'Guns Mode', 'weapon', 'v_set_guns_mode', 'seat_general', 'rctrl+end', { tone: 'warn' }),
@@ -289,8 +289,8 @@
         k('gnd.brake', 'Brake', 'brake', 'v_brake', 'x', { mode: 'hold' }),
         k('gnd.boost', 'Boost', 'boost', 'v_boost', 'lshift', { mode: 'hold' }),
         k('gnd.idle', 'Brake On Idle', 'brake', 'v_mgv_switch_brake_on_idle', 'c'),
-        need('gnd.doors', 'Doors', 'door', 'v_toggle_all_doors', 'vehicle_general', 'ralt+pgup'),
-        need('gnd.locks', 'Door Locks', 'lock', 'v_toggle_all_doorlocks', 'vehicle_general', 'ralt+pgdn'),
+        need('gnd.doors', 'Doors', 'door', 'v_toggle_all_doors', 'seat_general', 'ralt+pgup'),
+        need('gnd.locks', 'Door Locks', 'lock', 'v_toggle_all_doorlocks', 'seat_general', 'ralt+pgdn'),
         k('gnd.ports', 'Port Locks', 'lock', 'v_toggle_all_portlocks', 'ralt+k'),
         // Look Behind stays on until tapped again (a latch), like Free Camera on foot.
         k('gnd.lookback', 'Look Behind', 'eye', 'v_view_look_behind', 'comma', { mode: 'latch' }),

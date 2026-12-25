@@ -130,6 +130,9 @@ function build(lines) {
     assert.ok(xml.includes('<actionmap name="vehicle_mfd">') && xml.includes('<actionmap name="spaceship_defensive">'), 'new action maps are created');
     assert.ok(xml.includes('<action name="emote_cheer">') && (xml.match(/kb1_rctrl\+np_3"/g) || []).length === 1, 'a taken combo is not reused');
     assert.ok(xml.includes('js1_button12') && xml.includes('kb1_lalt+g') && xml.includes('kb1_rctrl+np_3'), 'existing rebinds are kept');
+    const seat = (xml.match(/<actionmap name="seat_general">[\s\S]*?<\/actionmap>/) || [''])[0];
+    assert.strictEqual((xml.match(/_all_door/g) || []).length, 6, 'each door action is in the file once');
+    assert.strictEqual((seat.match(/_all_door/g) || []).length, 6, 'the door keys go where 5.0 reads them, and the dead one is gone');
     assert.ok(xml.startsWith('<ActionMaps>'), 'no XML declaration or BOM is added');
     assert.strictEqual(fs.readdirSync(path.join(dataDir, 'backups')).length, 1, 'one backup');
     const deck2 = await waitFor(m => m.t === 'deck' && keyOf(m.deck, 'emo.wave').bind, 8000);

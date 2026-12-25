@@ -1762,3 +1762,31 @@ body {
 .key.wsel.on { border-color: var(--accent); box-shadow: inset 0 0 calc(var(--u) * 2.6) color-mix(in srgb, var(--accent) 40%, transparent); }
 .key.wcard.on svg.wart { fill: color-mix(in srgb, var(--kc) 35%, transparent); filter: drop-shadow(0 0 calc(var(--u) * 1.2) var(--kc)); }
 .key.wcard.on .kl::after { content: ' \25C0'; color: var(--accent); font-size: 0.7em; }
+
+/* ---------- 1.19: the air on the Suit keys, and a VTOL key that answers every press ----------
+   The mobiGlas figure and the helmet keys take the air's colour; caution stripes only when there is none. */
+.kair:empty { display: none; }
+.key.hero[class*="air-"] { --kc: var(--accent); }
+.key.air-good { --air: var(--good); }
+.key.air-warn { --air: var(--warn); }
+.key.air-bad { --air: var(--bad); }
+.key.hero[class*="air-"] svg.art { color: var(--air); filter: drop-shadow(0 0 calc(var(--u) * 1.2) color-mix(in srgb, var(--air) 60%, transparent)); }
+.key.hero .kair { font-size: calc(var(--fs-hero) * 0.9); font-weight: 700; letter-spacing: 0.1em; line-height: 1; color: var(--air); position: relative; z-index: 1;
+  text-shadow: 0 0 calc(var(--u) * 1.4) color-mix(in srgb, var(--air) 60%, transparent); }
+.key[class*="air-"]:not(.hero) { --kc: var(--air); --tint: 20%; --edge: color-mix(in srgb, var(--air) 80%, transparent); }
+.key.air-bad:not(.hero) { --tint: 34%;
+  background: repeating-linear-gradient(-45deg, #ffc933 0 calc(var(--u) * 0.9), #14110a calc(var(--u) * 0.9) calc(var(--u) * 1.8)) left bottom / 100% calc(var(--u) * 1.2) no-repeat border-box, var(--plate); }
+.key[class*="air-"]:not(.hero) .kgs { color: var(--air); }
+.key.gs-none .kgs { color: var(--warn); letter-spacing: 0.04em; }
+.key.gs-fail { --kc: var(--bad); }
+.key.gs-fail .kgs { color: var(--bad); }
+.key.gs-none .kh, .key.gs-fail .kh { display: none; }
+/* The big cards share the class name of the Data page's headline, whose -webkit-box display laid their text out in one line. */
+.key.hero { display: flex; }
+.key.hero .kl, .key.hero .kair, .key.hero .ksub { flex: 0 0 auto; align-self: flex-start; }
+.key.hero[class*="air-"] .ksub { letter-spacing: 0.08em; }
+/* Drawn as a plain key (small sizes), mobiGlas stays quieter than the helmet keys: no stripes. */
+.key.air-bad[data-key="suit.mobi"]:not(.hero) { background: var(--plate); --tint: 12%; }
+/* No reading: grey, never the green that means safe. */
+.key[data-key="suit.mobi"]:not([class*="air-"]) { --kc: var(--accent); }
+.key.hero[data-key="suit.mobi"]:not([class*="air-"]) svg.art { color: var(--dimmer); filter: none; }

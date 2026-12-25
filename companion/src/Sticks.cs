@@ -629,12 +629,13 @@ namespace VerseDeckLink
                 // The deck's own keys, when ones that used to be there are gone.
                 App.Binds.Reload();
                 App.Deck.Reload();
-                bool lostDeck = false;
-                foreach (string id in rec.DeckKeys) { DeckKey k = App.Deck.Find(id); if (k != null && string.IsNullOrEmpty(k.Bind)) lostDeck = true; }
-                if (lostDeck)
+                List<DeckKey> lostDeck = new List<DeckKey>();
+                foreach (string id in rec.DeckKeys) { DeckKey k = App.Deck.Find(id); if (k != null && string.IsNullOrEmpty(k.Bind)) lostDeck.Add(k); }
+                if (lostDeck.Count > 0)
                 {
                     string r = BindSetup.Apply();
                     App.Log("sticks: deck keys: " + r.Replace("\n", " | "));
+                    if (BindSetup.LastOk) NoteReadded(lostDeck);
                     if (BindSetup.LastOk) done.Add("re-added the deck's keys");
                     App.Binds.Reload();
                     App.Deck.Reload();
@@ -649,6 +650,27 @@ namespace VerseDeckLink
                 if (done.Count == 0) return "Nothing needed fixing.\n\n" + check.Text();
                 return "Fixed: " + string.Join("; ", done.ToArray()) + ".\n\n" + check.Text();
             }
+        }
+
+        /// <summary>
+        /// Remembers which deck keys were put back. One that was put back before and is gone again is being dropped by
+        /// the game (a patch moved or removed the action), which re-adding can't cure: say so instead of repeating it quietly.
+        /// </summary>
+        static void NoteReadded(List<DeckKey> lost)
+        {
+            try
+            {
+                string path = Path.Combine(App.DataDir, "sticks", Channel(App.Config.GameFolder) + ".readded.txt");
+                HashSet<string> before = new HashSet<string>(File.Exists(path) ? File.ReadAllLines(path) : new string[0]);
+                List<string> again = new List<string>();
+                foreach (DeckKey k in lost) if (!before.Add(k.Map + "|" + k.Sc) && !again.Contains(k.Label)) again.Add(k.Label);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                List<string> all = new List<string>(before);
+                all.Sort(StringComparer.Ordinal);
+                File.WriteAllLines(path, all.ToArray());
+                if (again.Count > 0) Alert("The game dropped deck keys again", string.Join(", ", again.ToArray()) + ". They were put back, but a game patch may have moved them.");
+            }
+            catch (Exception e) { App.Log("sticks: re-added list: " + e.Message); }
         }
 
         /// <summary>Saves the current binds as the record (after deliberate big changes).</summary>
