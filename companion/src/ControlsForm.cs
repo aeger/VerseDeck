@@ -91,7 +91,7 @@ namespace VerseDeckLink
             Label hint2 = new Label
             {
                 Left = 212, Top = 182, Width = 350, Height = 34, ForeColor = SystemColors.GrayText,
-                Text = "A keyboard combo is taken from the game while set. A stick button still reaches the game too."
+                Text = "Best from a Stream Deck or macro pad: F13 to F24, the game sees nothing. Ctrl, Alt, Shift and stick buttons still reach the game."
             };
             hk.Controls.AddRange(new Control[] { keys, change, clear, hint2 });
 
@@ -275,7 +275,7 @@ namespace VerseDeckLink
             KeyPreview = true;
 
             Label l = new Label { Text = what, Left = 16, Top = 14, Width = 390, Font = new Font("Segoe UI", 10f, FontStyle.Bold) };
-            Label l2 = new Label { Text = "Press a key combo (with Ctrl, Alt or Shift), or a button on a stick.", Left = 16, Top = 44, Width = 390 };
+            Label l2 = new Label { Text = "Press a key or key combo (F13 to F24 are best), or a button on a stick.", Left = 16, Top = 44, Width = 390 };
             shown = new Label { Left = 16, Top = 72, Width = 390, Height = 24, Font = new Font("Segoe UI", 11f), ForeColor = Color.FromArgb(0, 110, 190) };
             Button cancel = new Button { Text = "Cancel", Left = 324, Top = 110, Width = 80, DialogResult = DialogResult.Cancel, TabStop = false };
             Controls.AddRange(new Control[] { l, l2, shown, cancel });

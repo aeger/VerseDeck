@@ -41,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.9.3";
+        public const string Version = "2.9.4";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -337,6 +337,24 @@ namespace VerseDeckLink
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
 
+        /// <summary>Marks the keys this app sends, so its own keyboard hook can tell them from other software's.</summary>
+        public static readonly IntPtr OWN_TAG = new IntPtr(0x56444C4B);
+
+        [DllImport("user32.dll")]
+        static extern uint MapVirtualKey(uint code, uint type);
+
+        /// <summary>Releases one key by virtual key code.</summary>
+        public static void KeyUp(int vk)
+        {
+            INPUT[] input = new INPUT[1];
+            input[0].type = 1;
+            input[0].U.ki.wVk = (ushort)vk;
+            input[0].U.ki.wScan = (ushort)MapVirtualKey((uint)vk, 0);
+            input[0].U.ki.dwFlags = KEYUP | (vk == 0xA3 || vk == 0xA5 ? EXTENDED : 0); // right Ctrl, right Alt
+            input[0].U.ki.dwExtraInfo = OWN_TAG;
+            SendInput(1, input, Marshal.SizeOf(typeof(INPUT)));
+        }
+
         public const uint KEYUP = 0x0002, SCANCODE = 0x0008, EXTENDED = 0x0001;
         public const uint M_LEFTDOWN = 0x0002, M_LEFTUP = 0x0004, M_RIGHTDOWN = 0x0008, M_RIGHTUP = 0x0010,
             M_MIDDLEDOWN = 0x0020, M_MIDDLEUP = 0x0040, M_XDOWN = 0x0080, M_XUP = 0x0100, M_WHEEL = 0x0800;
@@ -459,6 +477,7 @@ namespace VerseDeckLink
             {
                 input[0].type = 1;
                 input[0].U.ki.wScan = k.Scan;
+                input[0].U.ki.dwExtraInfo = Native.OWN_TAG;
                 input[0].U.ki.dwFlags = Native.SCANCODE | (k.Extended ? Native.EXTENDED : 0) | (down ? 0 : Native.KEYUP);
             }
             Native.SendInput(1, input, Marshal.SizeOf(typeof(Native.INPUT)));

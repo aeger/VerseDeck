@@ -2,8 +2,8 @@
 //
 // The backbone is a list of commands. A feature registers its commands (an id, a label, what to do), and
 // the player gives each one a hotkey in the Controls window (tray menu). A hotkey is either
-//   * a keyboard combo, registered as a Windows global hotkey, so it works with the game in front and the
-//     game never sees that combo, or
+//   * a keyboard combo, caught before the game sees it (Ctrl/Alt/Shift do reach the game; F13 to F24 leave
+//     no trace at all), or
 //   * a stick button, read next to the game, so the game still gets the button as well.
 // Hotkeys and feature settings live in controls.json in the settings folder.
 //
@@ -177,10 +177,10 @@ namespace VerseDeckLink
             registered.Clear();
         }
 
-        internal static void FireKeyboard(int hid)
+        internal static void FireKeyboard(int hid, string from)
         {
             if (hid < 1 || hid > Commands.Count) return;
-            Run(Commands[hid - 1], "key");
+            Run(Commands[hid - 1], from + (App.Game != null && App.Game.IsFocusedNow() ? ", in game" : ""));
         }
 
         /// <summary>A stick button went down (called from the stick thread).</summary>
@@ -352,11 +352,16 @@ namespace VerseDeckLink
     }
 
     /// <summary>
-    /// Receives the keyboard hotkeys. Message-only window on the UI thread.
-    /// Star Citizen reads the keyboard with Raw Input and turns off app hotkeys while it is in front, so WM_HOTKEY
-    /// only arrives when the game is not focused. A low-level keyboard hook sees keys before the game does: it
-    /// spots a hotkey combo, keeps that key (down and up) from the game and fires the command. WM_HOTKEY stays as the
-    /// fallback if the hook cannot be set. Keys this app sends itself (injected) are never matched.
+    /// Receives the keyboard hotkeys. Message-only window on the UI thread, plus a low-level keyboard hook.
+    /// WM_HOTKEY does not arrive while the game is in front, so the hook does the work: it sees keys before the
+    /// game, spots a hotkey combo, keeps that key (down and up) from the game and fires the command. WM_HOTKEY stays as
+    /// the fallback.
+    ///   * The hook has its own thread: Windows silently drops a hook that answers too slowly, and the UI thread can
+    ///     be busy. It is also set again every 20 s, in case it was dropped anyway.
+    ///   * Keys sent by other software (Stream Deck, voice apps, macro pads) count like real keys. Only the keys this
+    ///     app sends itself are skipped; they carry Native.OWN_TAG.
+    ///   * Ctrl/Alt/Shift go down before the combo is known, so the game does see those. They are let go for the
+    ///     game as soon as the combo matches. A hotkey without them (F13 to F24) shows the game nothing at all.
     /// </summary>
     class HotkeyWindow : NativeWindow
     {
@@ -369,18 +374,29 @@ namespace VerseDeckLink
 
         delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
         [StructLayout(LayoutKind.Sequential)] struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public IntPtr extra; }
+        [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
         [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr mod, uint thread);
         [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
         [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern bool PostThreadMessage(uint thread, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr hWnd, uint min, uint max);
+        [DllImport("user32.dll")] static extern IntPtr SetTimer(IntPtr hWnd, IntPtr id, uint ms, IntPtr proc);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
 
-        const int WM_HOTKEY = 0x0312, WM_FIRE = 0x8000 + 41;
+        const int WM_HOTKEY = 0x0312, WM_TIMER = 0x0113, WM_FIRE = 0x8000 + 41, WM_LETGO = 0x8000 + 42;
         static HookProc proc;          // kept alive: the hook calls it for as long as the app runs
         static IntPtr hook = IntPtr.Zero;
-        static readonly bool[] eaten = new bool[256];   // keys whose down we kept from the game: keep their up too
         static IntPtr target;
+        static uint hookThread;
+
+        // Only touched on the hook thread.
+        static readonly bool[] eaten = new bool[256];     // keys whose down we kept from the game: keep their up too
+        static readonly uint[] eatenAt = new uint[256];
+        static readonly bool[] modDown = new bool[256];   // Ctrl/Alt/Shift/Win held by the player or other software (not by us)
+        static readonly bool[] letGo = new bool[256];     // of those, the ones already let go for the game
 
         public HotkeyWindow()
         {
@@ -388,40 +404,98 @@ namespace VerseDeckLink
             cp.Parent = new IntPtr(-3); // HWND_MESSAGE
             CreateHandle(cp);
             target = Handle;
+            Thread t = new Thread(HookLoop) { IsBackground = true, Name = "hotkeys", Priority = ThreadPriority.Highest };
+            t.Start();
+        }
+
+        static void HookLoop()
+        {
+            hookThread = GetCurrentThreadId();
             proc = OnKey;
             hook = SetWindowsHookEx(13 /* WH_KEYBOARD_LL */, proc, GetModuleHandle(null), 0);
             App.Log(hook == IntPtr.Zero ? "hotkey: keyboard hook failed (" + Marshal.GetLastWin32Error() + "), hotkeys only work outside the game"
                 : "hotkey: keyboard hook on (hotkeys work in game)");
+            SetTimer(IntPtr.Zero, IntPtr.Zero, 20000, IntPtr.Zero);
+            MSG m;
+            while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0)
+            {
+                if (m.message == WM_LETGO) LetGo();
+                else if (m.message == WM_TIMER)
+                {
+                    IntPtr fresh = SetWindowsHookEx(13, proc, GetModuleHandle(null), 0);
+                    if (fresh != IntPtr.Zero) { if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook); hook = fresh; }
+                }
+            }
         }
 
         static bool Down(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
+        static uint ModOf(int vk)
+        {
+            switch (vk)
+            {
+                case 0x12: case 0xA4: case 0xA5: return 1;
+                case 0x11: case 0xA2: case 0xA3: return 2;
+                case 0x10: case 0xA0: case 0xA1: return 4;
+                case 0x5B: case 0x5C: return 8;
+            }
+            return 0;
+        }
+
+        static readonly int[] modKeys = { 0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C };
+
+        static uint HeldMods()
+        {
+            uint mods = 0;
+            foreach (int vk in modKeys)
+            {
+                if (!modDown[vk]) continue;
+                if (!letGo[vk] && !Down(vk)) { modDown[vk] = false; continue; } // its release was missed (lock screen)
+                mods |= ModOf(vk);
+            }
+            return mods;
+        }
+
+        /// <summary>Releases the combo's Ctrl/Alt/Shift for the game while the player still holds them. The real
+        /// release later still goes through, so nothing can stay stuck.</summary>
+        static void LetGo()
+        {
+            foreach (int vk in modKeys)
+            {
+                if (!modDown[vk] || letGo[vk] || ModOf(vk) == 8) continue; // a lone Win release would open the Start menu
+                letGo[vk] = true;
+                Native.KeyUp(vk);
+            }
+        }
+
         static IntPtr OnKey(int code, IntPtr wParam, IntPtr lParam)
         {
-            if (code >= 0)
+            if (code < 0) return CallNextHookEx(hook, code, wParam, lParam);
+            KBDLLHOOKSTRUCT k = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
+            if (k.extra == Native.OWN_TAG) return CallNextHookEx(hook, code, wParam, lParam);
+            int msg = wParam.ToInt32(), vk = (int)(k.vkCode & 0xFF);
+            bool down = msg == 0x0100 || msg == 0x0104;
+            if (ModOf(vk) != 0) { modDown[vk] = down; letGo[vk] = false; }
+            else if (!down)
             {
-                KBDLLHOOKSTRUCT k = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
-                int msg = wParam.ToInt32(), vk = (int)(k.vkCode & 0xFF);
-                bool injected = (k.flags & 0x10) != 0;
-                if (msg == 0x0101 || msg == 0x0105) // key up
+                if (eaten[vk]) { eaten[vk] = false; return new IntPtr(1); }
+            }
+            else
+            {
+                // Auto-repeat of a hotkey key: fire once, keep the rest from the game too. After a longer gap it is a
+                // new press whose release was missed.
+                if (eaten[vk] && k.time - eatenAt[vk] < 1500) { eatenAt[vk] = k.time; return new IntPtr(1); }
+                eaten[vk] = false;
+                Entry[] t = Table;
+                for (int i = 0; i < t.Length; i++)
                 {
-                    if (eaten[vk]) { eaten[vk] = false; return new IntPtr(1); }
-                }
-                else if ((msg == 0x0100 || msg == 0x0104) && !injected)
-                {
-                    if (eaten[vk]) return new IntPtr(1); // auto-repeat of a hotkey key: fire once, keep the rest from the game too
-                    Entry[] t = Table;
-                    if (t.Length > 0)
-                    {
-                        uint mods = (Down(0x12) ? 1u : 0) | (Down(0x11) ? 2u : 0) | (Down(0x10) ? 4u : 0) | (Down(0x5B) || Down(0x5C) ? 8u : 0);
-                        for (int i = 0; i < t.Length; i++)
-                        {
-                            if (t[i].Vk != vk || t[i].Mods != mods) continue;
-                            eaten[vk] = true;
-                            PostMessage(target, WM_FIRE, new IntPtr(t[i].Id), IntPtr.Zero); // run it off the hook: hooks must return fast
-                            return new IntPtr(1);
-                        }
-                    }
+                    if (t[i].Vk != vk || t[i].Mods != HeldMods()) continue;
+                    eaten[vk] = true;
+                    eatenAt[vk] = k.time;
+                    // Run it off the hook: hooks must return fast.
+                    PostMessage(target, WM_FIRE, new IntPtr(t[i].Id), new IntPtr((k.flags & 0x10) != 0 ? 1 : 0));
+                    if (t[i].Mods != 0) PostThreadMessage(hookThread, WM_LETGO, IntPtr.Zero, IntPtr.Zero);
+                    return new IntPtr(1);
                 }
             }
             return CallNextHookEx(hook, code, wParam, lParam);
@@ -429,11 +503,11 @@ namespace VerseDeckLink
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_HOTKEY || m.Msg == WM_FIRE) ControlHub.FireKeyboard(m.WParam.ToInt32());
+            if (m.Msg == WM_FIRE) ControlHub.FireKeyboard(m.WParam.ToInt32(), m.LParam != IntPtr.Zero ? "key from software" : "key");
+            else if (m.Msg == WM_HOTKEY) ControlHub.FireKeyboard(m.WParam.ToInt32(), "key via Windows");
             base.WndProc(ref m);
         }
     }
-
     // ------------------------------------------------------------------ sticks, read next to the game
     /// <summary>
     /// Reads every stick through winmm at 50 Hz while something needs it (auto afterburner, a stick hotkey,
