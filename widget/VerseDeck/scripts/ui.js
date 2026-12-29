@@ -406,6 +406,7 @@
    * NO DATA rather than a wrong ON or OFF, until the reading is seen to move. */
   var VTOL_WAIT = 6000;
   var vtol = { note: '', noteTimer: 0, judgeTimer: 0, movedAt: 0, dead: {} };
+  var vtolSet = false;   // Link knows VTOL from what it last sent, so there is no reading to doubt
   var telShip = '';   // class name of the ship in the telemetry
   function vtolPressed(ok) {
     vtol.note = ok ? 'SENT' : 'FAILED';
@@ -416,20 +417,22 @@
     var at = Date.now(), ship = telShip;
     clearTimeout(vtol.judgeTimer);
     vtol.judgeTimer = setTimeout(function () {
-      if (telShip !== ship || vtol.movedAt >= at) return;
+      if (telShip !== ship || vtolSet || vtol.movedAt >= at) return;
       vtol.dead[ship] = true;
       drawGear('flt.vtol');
       if (lastTel) applyTel(lastTel);
     }, VTOL_WAIT);
   }
   /** Repaints the gear and VTOL keys when what the game reports changes. */
-  function paintGear(next, ship) {
-    var k = ship + JSON.stringify(next);
+  function paintGear(next, ship, set) {
+    var k = ship + JSON.stringify(next) + (set ? 1 : 0);
     if (k === gearKey) return;
     gearKey = k;
     var prev = telGear, was = telShip;
     telGear = next;
     telShip = ship;
+    vtolSet = set;
+    if (set) delete vtol.dead[ship];
     if (was === ship && prev['flt.vtol'] && next['flt.vtol'] && prev['flt.vtol'] !== next['flt.vtol']) {
       vtol.movedAt = Date.now();
       delete vtol.dead[ship];
@@ -1274,7 +1277,8 @@
   var lastTel = null;
   function applyTel(t) {
     lastTel = t;
-    paintGear(gearStates(t), (t && t.state === 'live' && t.data && t.data.ship && t.data.ship.cls) || '');
+    paintGear(gearStates(t), (t && t.state === 'live' && t.data && t.data.ship && t.data.ship.cls) || '',
+      !!(t && t.state === 'live' && t.data && t.data.ship && t.data.ship.vtolSet));
     paintAir(t);
     paintPower(t);
     var next = telStates(t);

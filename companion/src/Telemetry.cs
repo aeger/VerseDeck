@@ -23,7 +23,15 @@ namespace VerseDeckLink
 {
     static class TelemetryLink
     {
-        public const string Address = "http://127.0.0.1:2942";
+        public static string Address
+        {
+            get
+            {
+                // Tests (dry run) use their own port, so a running game never takes part in them.
+                string test = App.DryRun ? Environment.GetEnvironmentVariable("VERSEDECK_TEST_TELEMETRY") : null;
+                return string.IsNullOrEmpty(test) ? "http://127.0.0.1:2942" : test;
+            }
+        }
         /// <summary>off (game not running), connecting, live, unavailable (the game is not serving it),
         /// passphrase (the game refused the passphrase, or none was sent).</summary>
         public static volatile string State = "off";
@@ -245,7 +253,10 @@ namespace VerseDeckLink
                     {
                         ship["landed"] = fl.State.IsLanded;
                         if (fl.State.HasGear) ship["gear"] = Name(fl.State.Gear);
-                        if (fl.State.HasVtol) ship["vtol"] = Name(fl.State.Vtol);
+                        bool vtolSet;
+                        string vtol = Vtol.Observe(v.ClassName, fl.State.HasVtol ? Name(fl.State.Vtol) : null, out vtolSet);
+                        if (vtol != null) ship["vtol"] = vtol;
+                        if (vtolSet) ship["vtolSet"] = true;   // what was last asked for, not a reading
                         if (fl.State.HasTransformation) ship["xform"] = Name(fl.State.Transformation);
                         // Some ships never change their VTOL reading. The log shows what each one sends around a press.
                         string vt5 = v.ClassName + ": vtol " + (fl.State.HasVtol ? Name(fl.State.Vtol) ?? "unspecified" : "not sent") +

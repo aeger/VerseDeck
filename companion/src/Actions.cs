@@ -16,6 +16,65 @@ using VerseDeckLink.Telemetry;
 
 namespace VerseDeckLink
 {
+    /// <summary>Whether VTOL is on. Many ships send no VTOL reading (5.0.205), or one that never moves, so the deck
+    /// sends the game's own VTOL on and VTOL off instead of the toggle and remembers which, per ship. A reading that
+    /// moves is believed over that. The VTOL button on a stick is followed too.</summary>
+    static class Vtol
+    {
+        public const string Toggle = "v_vtol_toggle", On = "v_vtol_on", Off = "v_vtol_off";
+        const double ForgetAfter = 120; // seconds without the ship: it may have been stored or lost since
+
+        static readonly object gate = new object();
+        static string ship, reading;
+        static bool? set;
+        static DateTime seen = DateTime.MinValue;
+
+        /// <summary>Called with every telemetry frame that has a ship. Returns the state to show, or null when unknown;
+        /// wasSet = it is what was last asked for, not a reading.</summary>
+        public static string Observe(string cls, string now, out bool wasSet)
+        {
+            lock (gate)
+            {
+                DateTime t = DateTime.UtcNow;
+                if (cls != ship || (t - seen).TotalSeconds > ForgetAfter) { ship = cls; set = null; reading = now; }
+                else if (now != reading)
+                {
+                    if (now != null && reading != null) set = null; // it moves, so it can be believed
+                    if (now != null) reading = now;
+                }
+                seen = t;
+                wasSet = set.HasValue;
+                return Shown();
+            }
+        }
+
+        static string Shown() { return set.HasValue ? (set.Value ? "deployed" : "retracted") : reading; }
+
+        static bool Aboard { get { return ship != null && (DateTime.UtcNow - seen).TotalSeconds < 5; } }
+
+        /// <summary>What a press should ask for: off when VTOL is on, otherwise on.</summary>
+        public static bool WantOn()
+        {
+            lock (gate) { string s = Aboard ? Shown() : null; return s != "deployed" && s != "deploying"; }
+        }
+
+        public static void Sent(bool on) { lock (gate) if (Aboard) set = on; }
+
+        /// <summary>VTOL was toggled some other way. When it was not known before, it still is not.</summary>
+        public static void Flipped(string by)
+        {
+            bool now;
+            lock (gate)
+            {
+                if (!Aboard) return;
+                string s = Shown();
+                if (s == null) return;
+                set = now = s != "deployed" && s != "deploying";
+            }
+            App.Log("vtol: toggled from the " + by + ", now " + (now ? "on" : "off"));
+        }
+    }
+
     static class GameActions
     {
         /// <summary>What the press came to.</summary>

@@ -53,6 +53,10 @@ namespace VerseDeckLink
             return engine;
         }
 
+        // One buffer per thread, kept between reads. A new one each time (many MB, every few seconds) made .NET hold
+        // on to hundreds of MB between collections.
+        [ThreadStatic] static byte[] pixels;
+
         /// <summary>The words in one part of a picture, in the picture's own pixels. `scale` enlarges small text first.</summary>
         public static List<Word> Ocr(Bitmap src, Rectangle r, double scale)
         {
@@ -62,7 +66,9 @@ namespace VerseDeckLink
             double lim = OcrEngine.MaxImageDimension;
             if (r.Width * scale > lim || r.Height * scale > lim) scale = Math.Min(lim / r.Width, lim / r.Height);
             int w = Math.Max(16, (int)(r.Width * scale)), h = Math.Max(16, (int)(r.Height * scale));
-            byte[] px;
+            int size = w * h * 4;
+            if (pixels == null || pixels.Length < size) pixels = new byte[size];
+            byte[] px = pixels;
             using (Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb))
             {
                 using (Graphics g = Graphics.FromImage(bmp))
@@ -71,11 +77,10 @@ namespace VerseDeckLink
                     g.DrawImage(src, new Rectangle(0, 0, w, h), r, GraphicsUnit.Pixel);
                 }
                 BitmapData d = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
-                px = new byte[w * h * 4];
                 for (int y = 0; y < h; y++) Marshal.Copy(d.Scan0 + y * d.Stride, px, y * w * 4, w * 4);
                 bmp.UnlockBits(d);
             }
-            using (SoftwareBitmap sb = SoftwareBitmap.CreateCopyFromBuffer(px.AsBuffer(), BitmapPixelFormat.Bgra8, w, h, BitmapAlphaMode.Premultiplied))
+            using (SoftwareBitmap sb = SoftwareBitmap.CreateCopyFromBuffer(px.AsBuffer(0, size), BitmapPixelFormat.Bgra8, w, h, BitmapAlphaMode.Premultiplied))
             {
                 OcrResult res = Engine().RecognizeAsync(sb).AsTask().GetAwaiter().GetResult();
                 foreach (OcrLine line in res.Lines)

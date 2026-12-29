@@ -41,6 +41,7 @@ $cfg = @{ port = $port; gameFolder = $game; requireGameFocus = $true; refocusGam
 # a deck.json from release 1.0 must be migrated
 Copy-Item (Join-Path $root 'dev\fixtures\deck.v1.json') (Join-Path $data 'deck.json')
 
+$env:VERSEDECK_TEST_TELEMETRY = 'http://127.0.0.1:47990' # nothing listens there: a running game must not answer the test
 $exeArgs = @('--no-tray', '--dry-run', '--data', "`"$data`"")
 if ($Mode -eq 'testmode') { $exeArgs += '--test-mode' }
 $p = Start-Process -FilePath (Join-Path $root 'companion\VerseDeckLink.exe') -ArgumentList $exeArgs -PassThru -WindowStyle Hidden

@@ -297,8 +297,10 @@ Keys then light up from what the game says, not from what was pressed last:
 - Landing Gear and VTOL show where they are: the key turns green when the gear is down (VTOL on), flashes
   amber while it moves, and stays plain when it is up. A chip on the key says DOWN, LOWERING, RAISING or UP
   (ON / OFF for VTOL).
-- VTOL also answers each press with SENT or FAILED. Some ships send a VTOL reading that never changes; there the
-  key says **NO DATA** after a press instead of a wrong ON or OFF, until the reading moves.
+- VTOL also answers each press with SENT or FAILED. Many ships send no VTOL reading, or one that never changes, so
+  the deck asks the game for VTOL on or VTOL off (not the toggle) and shows what it asked for. It follows the VTOL
+  button on your stick too. Until the first press in a ship it may show nothing, and if you change VTOL some other
+  way (the keyboard) it can be wrong until the next press. A reading that does change is always used instead.
 - On the Suit panel the mobiGlas figure says SAFE, UNSAFE or HARSH (breathable, but extreme heat or cold), and the
   helmet keys turn green, red with caution stripes, or amber to match. The colour is about the air where you stand;
   the game does not report whether your helmet is on. With no reading the figure is grey.

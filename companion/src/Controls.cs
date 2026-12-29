@@ -552,7 +552,30 @@ namespace VerseDeckLink
             t.Start();
         }
 
-        static bool Needed() { return AutoAfterburner.Enabled || WindowOpen || ControlHub.CaptureJoy != null || ControlHub.AnyJoyBinds(); }
+        /// <summary>In a ship with VTOL on a stick button: the deck's VTOL key follows that button.</summary>
+        static bool VtolOnStick()
+        {
+            if (TelemetryLink.State != "live") return false;
+            if ((DateTime.UtcNow - vtolChecked).TotalSeconds < 5) return vtolBound;
+            vtolChecked = DateTime.UtcNow;
+            vtolBound = false;
+            foreach (KeyValuePair<string, List<string>> kv in Side().Uses)
+                if (kv.Value.Contains(Vtol.Toggle) || kv.Value.Contains(Vtol.On) || kv.Value.Contains(Vtol.Off)) vtolBound = true;
+            return vtolBound;
+        }
+        static bool vtolBound;
+        static DateTime vtolChecked = DateTime.MinValue;
+
+        static void VtolButton(string vidPid, int button)
+        {
+            List<string> uses = GameUses(vidPid, button);
+            if (!App.Game.IsFocusedNow()) return;
+            if (uses.Contains(Vtol.Toggle)) Vtol.Flipped("stick");
+            else if (uses.Contains(Vtol.On)) Vtol.Sent(true);
+            else if (uses.Contains(Vtol.Off)) Vtol.Sent(false);
+        }
+
+        static bool Needed() { return VtolOnStick() || AutoAfterburner.Enabled || WindowOpen || ControlHub.CaptureJoy != null || ControlHub.AnyJoyBinds(); }
 
         public static List<Dev> Snapshot() { lock (gate) return new List<Dev>(devs); }
 
@@ -566,7 +589,7 @@ namespace VerseDeckLink
         {
             Dictionary<string, uint> prevButtons = new Dictionary<string, uint>();
             DateTime lastScan = DateTime.MinValue;
-            bool wasNeeded = false;
+            bool wasNeeded = false, lost = false;
             while (true)
             {
                 try
@@ -579,9 +602,9 @@ namespace VerseDeckLink
                         Thread.Sleep(250);
                         continue;
                     }
-                    if (!wasNeeded || (DateTime.UtcNow - lastScan).TotalSeconds > 5) { Scan(); lastScan = DateTime.UtcNow; }
+                    if (!wasNeeded || (DateTime.UtcNow - lastScan).TotalSeconds > 5) { Scan(lost); lastScan = DateTime.UtcNow; }
                     wasNeeded = true;
-                    bool lost = false;
+                    lost = false;
                     foreach (Dev d in Snapshot())
                     {
                         JOYINFOEX p = new JOYINFOEX();
@@ -596,9 +619,8 @@ namespace VerseDeckLink
                         if (!known) continue; // first read: buttons already down are not presses
                         uint down = p.dwButtons & ~before;
                         for (int b = 0; b < 32 && down != 0; b++)
-                            if ((down & (1u << b)) != 0) { down &= ~(1u << b); ControlHub.JoyButton(d.VidPid, b + 1); }
+                            if ((down & (1u << b)) != 0) { down &= ~(1u << b); ControlHub.JoyButton(d.VidPid, b + 1); VtolButton(d.VidPid, b + 1); }
                     }
-                    if (lost) lastScan = DateTime.MinValue;
                     AutoAfterburner.Tick();
                 }
                 catch (Exception e) { App.Log("sticks-in: " + e.Message); Thread.Sleep(1000); }
@@ -606,8 +628,19 @@ namespace VerseDeckLink
             }
         }
 
-        static void Scan()
+        // Asking winmm about the last ids (14 and 15 here) makes Windows look at every USB device again and leaves about
+        // 40 registry keys open each time (seen on Windows 11 26300). So Link looks for sticks only when it may matter:
+        // at the start, while the Controls window is open, and every 30 s while a stick is missing. Reading the sticks
+        // already found costs nothing.
+        static DateTime lastFull = DateTime.MinValue;
+        static int mostSeen;
+
+        static void Scan(bool lost)
         {
+            int have = Snapshot().Count;
+            double since = (DateTime.UtcNow - lastFull).TotalSeconds;
+            if (lastFull != DateTime.MinValue && !(WindowOpen && since > 5) && !((lost || have < mostSeen) && since > 30)) return;
+            lastFull = DateTime.UtcNow;
             List<Dev> found = new List<Dev>();
             HashSet<string> seen = new HashSet<string>();
             for (int i = 0; i < 16; i++)
@@ -629,6 +662,7 @@ namespace VerseDeckLink
                 d.Buttons = p.dwButtons;
                 found.Add(d);
             }
+            mostSeen = Math.Max(mostSeen, found.Count);
             lock (gate) devs = found;
         }
 

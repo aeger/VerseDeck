@@ -41,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.10.0";
+        public const string Version = "2.11.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -1142,11 +1142,19 @@ namespace VerseDeckLink
             // 5.0: a tap or long press of an action the game takes goes through the game itself: no focus, no keybind.
             // A long press becomes a tap (the game does the action at once, as CIG's StarDeck sends it) unless
             // the game lists the action as holdable. Hold and latch keys stay on the keyboard.
+            if (job.Type == "press" && key.Sc == Vtol.Toggle && GameActions.Takes(Vtol.On) && GameActions.Takes(Vtol.Off))
+            {
+                string why;
+                bool on = Vtol.WantOn();
+                GameActions.Outcome o = GameActions.Press(on ? Vtol.On : Vtol.Off, 0, out why);
+                if (o == GameActions.Outcome.Done) { Vtol.Sent(on); job.Reply(true, null); return; }
+                if (o == GameActions.Outcome.Refused) { job.Reply(false, why); return; }
+            }
             if (job.Type == "press" && key.Mode != "hold" && key.Mode != "latch" && GameActions.Takes(key.Sc))
             {
                 string why;
                 GameActions.Outcome o = GameActions.Press(key.Sc, key.Mode == "long" ? key.HoldMs : 0, out why);
-                if (o == GameActions.Outcome.Done) { job.Reply(true, null); return; }
+                if (o == GameActions.Outcome.Done) { if (key.Sc == Vtol.Toggle) Vtol.Flipped("deck"); job.Reply(true, null); return; }
                 if (o == GameActions.Outcome.Refused) { job.Reply(false, why); return; }
             }
 
