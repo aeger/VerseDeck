@@ -51,8 +51,20 @@
   var infoHtml = { feed: '', nav: '', ops: '', rig: '', trade: '' };
   var tradeArm = 0;       // when Clear hold was tapped once (a second tap within 4 s clears)
   var CHEVRON = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
-  // Vehicles that drive (or hover) rather than fly, for the Ground view.
-  var GROUND = /\b(ursa|cyclone|nova|ballista|centurion|spartan|storm|lynx|roc|mule|stv|ptv|g12[ar]?|ranger|nox|dragonfly|pulse|x1|hoverquad)\b/i;
+  // Vehicles that drive (or hover) rather than fly, for the Ground view. Matched in display names, class names
+  // (GRIN_PTV, TMBL_Cyclone_TR) and seat names (TMBL_Nova_Dashboard_Driver), so an underscore counts as a break.
+  var GROUND = /(^|[^a-z0-9])(ursa|cyclone|nova|ballista|centurion|spartan|storm|lynx|roc|mule|stv|ptv|utv|csv|mtc|mdc|mxc|g12[ar]?|ranger|nox|dragonfly|pulse|x1|hoverquad)(?=[^a-z0-9]|$)/i;
+  // More of them from Verse Deck Link, which reads the ground vehicle label in the UEX database (sent with the Trade catalog).
+  var groundRx = null, groundKey = '';
+  function setGround(words) {
+    var ok = [], i;
+    for (i = 0; words && i < words.length; i++) if (/^[a-z0-9]{3,20}$/.test(words[i])) ok.push(words[i]);
+    var key = ok.join('|');
+    if (key === groundKey) return;
+    groundKey = key;
+    groundRx = key ? new RegExp('(^|[^a-z0-9])(' + key + ')(?=[^a-z0-9]|$)', 'i') : null;
+  }
+  function isGround(s) { return GROUND.test(s) || !!(groundRx && groundRx.test(s)); }
 
   function esc(s) {
     return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -103,10 +115,22 @@
     if (key.bind !== undefined && key.bind !== null) return key.bind;
     return key.keys || key.suggest || '';
   }
+  // Keys the game presses itself (Star Citizen 5.0, through Verse Deck Link) work without a keybind.
+  var direct = {}, directKey = '';
+  function setActs(ids) {
+    var next = {}, key = (ids || []).join(',');
+    if (key === directKey) return;
+    directKey = key;
+    for (var i = 0; ids && i < ids.length; i++) next[ids[i]] = 1;
+    direct = next;
+    if (deck) { cache.groups = null; renderDeck(); }
+  }
+  /** True when a press can't do anything: no keybind, and the game doesn't take the action directly. */
+  function needsKey(key) { return !key.seq && !keyBind(key) && !direct[key.id]; }
   function bindLabel(key) {
     if (key.seq) return 'MACRO';
     var b = keyBind(key);
-    if (!b) return key.suggest ? 'SET UP' : 'UNBOUND';
+    if (!b) return direct[key.id] ? 'DIRECT' : key.suggest ? 'SET UP' : 'UNBOUND';
     return b.replace(/mouse1/g, 'LMB').replace(/mouse2/g, 'RMB').replace(/mouse3/g, 'MMB')
       .replace(/np_/g, 'NUM').replace(/lbracket/g, '[').replace(/rbracket/g, ']').replace(/backspace/g, 'BKSP')
       .replace(/comma/g, ',').replace(/period/g, '.').replace(/slash/g, '/')
@@ -302,14 +326,53 @@
   /** One key. `o` (optional): cls - extra classes, inner - replaces the icon and name, art / sub / pips - a big card. */
   function keyHtml(key, o) {
     o = o || {};
-    var unbound = !key.seq && !keyBind(key);
+    var unbound = needsKey(key);
     var body = o.inner !== undefined ? o.inner
       : (o.art ? VD.art.use(o.art) : icon(key.icon)) + '<span class="kl' + (/[^\s\/]{11,}/.test(key.label) ? ' long' : '') + '">' + esc(key.label) + '</span>' +
-        (o.sub ? '<span class="ksub">' + esc(o.sub) + '</span>' : '') + (o.pips ? '<span class="kpips"><i></i><i></i><i></i><i></i></span>' : '');
+        (AIR_KEYS[key.id] && o.art ? '<span class="kair">' + airWord(key.id) + '</span>' : '') +
+        (o.sub ? '<span class="ksub"' + (AIR_KEYS[key.id] ? ' data-def="' + esc(o.sub) + '"' : '') + '>' + esc((AIR_KEYS[key.id] && airSub()) || o.sub) + '</span>' : '') + (o.pips ? '<span class="kpips"><i></i><i></i><i></i><i></i></span>' : '');
     return '<button type="button" class="key' + (key.tone ? ' ' + esc(key.tone) : '') + (o.cls ? ' ' + o.cls : '') + (unbound ? ' unbound' : '') +
-      (latched[key.id] ? ' latched' : '') + (telSt[key.id] === true && !FLIPS[key.id] ? ' live-on' : '') + gearCls(key.id) + '" data-key="' + esc(key.id) + '">' +
+      (latched[key.id] ? ' latched' : '') + (telSt[key.id] === true && !FLIPS[key.id] ? ' live-on' : '') + gearCls(key.id) + (AIR_KEYS[key.id] ? airCls() : '') + '" data-key="' + esc(key.id) + '">' +
       '<span class="kp"></span><span class="kb">' + esc(bindLabel(key)) + '</span>' +
-      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : key.mode === 'latch' ? '<span class="kh">' + (latched[key.id] ? 'HELD' : 'TAP') + '</span>' : '') + body + gearChip(key.id) + '</button>';
+      (key.confirm || key.mode === 'hold' ? '<span class="kh">HOLD</span>' : key.mode === 'latch' ? '<span class="kh">' + (latched[key.id] ? 'HELD' : 'TAP') + '</span>' : '') + body + gearChip(key.id) +
+      (AIR_KEYS[key.id] && !o.art ? '<span class="kgs kair">' + airWord(key.id) + '</span>' : '') + '</button>';
+  }
+
+  /* ---------- the air where you stand, on the Suit keys ----------
+   * The mobiGlas figure and the helmet keys take the colour of the air: green safe, red none, amber breathable but
+   * extreme. Colour is about the air only: the game does not say whether the helmet is on, hence the word on each key. */
+  var AIR_KEYS = { 'suit.mobi': 1, 'suit.helmet': 1, 'suit.stow': 1 };
+  var air = { s: 'na', out: null }, airKey = 'na|';
+  /** { s: na / good / warn / bad, out: outside temperature or null } from the telemetry's `me`. Home's Helmet card uses it too. */
+  function airOf(me) {
+    var out = me && typeof me.out === 'number' && isFinite(me.out) ? me.out : null;
+    if (!me || typeof me.air !== 'boolean') return { s: 'na', out: out };
+    return { s: !me.air ? 'bad' : out !== null && (out >= 45 || out <= -20) ? 'warn' : 'good', out: out };
+  }
+  function airCls() { return air.s === 'na' ? '' : ' air-' + air.s; }
+  function airTemp() { return Math.round(air.out) + '\u00b0C'; }
+  function airWord(id) {
+    if (air.s === 'na') return '';
+    if (id === 'suit.mobi') return { good: 'SAFE', warn: 'HARSH', bad: 'UNSAFE' }[air.s];
+    return air.s === 'good' ? 'AIR OK' : air.s === 'bad' ? 'NO AIR' : airTemp();
+  }
+  function airSub() { return { na: '', good: 'Helmet can come off', warn: airTemp() + ' outside', bad: 'Keep helmet on' }[air.s]; }
+  function paintAir(t) {
+    var next = airOf(t && t.state === 'live' && t.data ? t.data.me : null);
+    var k = next.s + '|' + (next.s === 'warn' ? Math.round(next.out) : '');
+    if (k === airKey) return;
+    airKey = k;
+    air = next;
+    for (var id in AIR_KEYS) {
+      var els = keyEls(id);
+      for (var i = 0; i < els.length; i++) {
+        els[i].classList.remove('air-good', 'air-warn', 'air-bad');
+        if (air.s !== 'na') els[i].classList.add('air-' + air.s);
+        var w = els[i].querySelector('.kair'), sub = els[i].querySelector('.ksub[data-def]');
+        if (w) w.textContent = airWord(id);
+        if (sub) sub.textContent = airSub() || sub.getAttribute('data-def');
+      }
+    }
   }
 
   /* ---------- landing gear and VTOL, as the game reports them ----------
@@ -327,29 +390,65 @@
   }
   function gearCls(id) {
     var v = telGear[id];
+    if (id === 'flt.vtol' && vtol.dead[telShip]) return vtol.note === 'FAILED' ? ' gs-fail' : ' gs-none';
+    if (id === 'flt.vtol' && vtol.note === 'FAILED') return ' gs-fail';
     return !v ? '' : v === 'deployed' ? ' gs-down' : v === 'retracted' ? ' gs-up' : ' gs-moving';
   }
-  function gearChip(id) { var v = telGear[id]; return v ? '<span class="kgs">' + esc(GEAR_WORDS[id][v]) + '</span>' : ''; }
+  function gearText(id) {
+    if (id === 'flt.vtol' && vtol.note) return vtol.note;
+    if (id === 'flt.vtol' && vtol.dead[telShip]) return 'NO DATA';
+    return telGear[id] ? GEAR_WORDS[id][telGear[id]] : '';
+  }
+  function gearChip(id) { var v = gearText(id); return v ? '<span class="kgs">' + esc(v) + '</span>' : ''; }
+
+  /* Some ships send a VTOL reading that never moves (always on), or none. So every press is answered on the key (SENT or
+   * FAILED), and when the reading has not moved VTOL_WAIT after a press, that ship's reading is not believed: the key says
+   * NO DATA rather than a wrong ON or OFF, until the reading is seen to move. */
+  var VTOL_WAIT = 6000;
+  var vtol = { note: '', noteTimer: 0, judgeTimer: 0, movedAt: 0, dead: {} };
+  var vtolSet = false;   // Link knows VTOL from what it last sent, so there is no reading to doubt
+  var telShip = '';   // class name of the ship in the telemetry
+  function vtolPressed(ok) {
+    vtol.note = ok ? 'SENT' : 'FAILED';
+    clearTimeout(vtol.noteTimer);
+    vtol.noteTimer = setTimeout(function () { vtol.note = ''; drawGear('flt.vtol'); }, 2500);
+    drawGear('flt.vtol');
+    if (!ok || !telShip) return;
+    var at = Date.now(), ship = telShip;
+    clearTimeout(vtol.judgeTimer);
+    vtol.judgeTimer = setTimeout(function () {
+      if (telShip !== ship || vtolSet || vtol.movedAt >= at) return;
+      vtol.dead[ship] = true;
+      drawGear('flt.vtol');
+      if (lastTel) applyTel(lastTel);
+    }, VTOL_WAIT);
+  }
   /** Repaints the gear and VTOL keys when what the game reports changes. */
-  function paintGear(next) {
-    var k = JSON.stringify(next);
+  function paintGear(next, ship, set) {
+    var k = ship + JSON.stringify(next) + (set ? 1 : 0);
     if (k === gearKey) return;
     gearKey = k;
-    var prev = telGear;
+    var prev = telGear, was = telShip;
     telGear = next;
-    for (var id in GEAR_FIELD) {
-      if (prev[id] === next[id]) continue;
-      var els = keyEls(id);
-      for (var i = 0; i < els.length; i++) {
-        var el = els[i];
-        el.classList.remove('gs-down', 'gs-up', 'gs-moving');
-        var c = gearCls(id);
-        if (c) el.classList.add(c.trim());
-        var chip = el.querySelector('.kgs');
-        if (!next[id]) { if (chip) chip.parentNode.removeChild(chip); continue; }
-        if (!chip) { chip = document.createElement('span'); chip.className = 'kgs'; el.appendChild(chip); }
-        chip.textContent = GEAR_WORDS[id][next[id]];
-      }
+    telShip = ship;
+    vtolSet = set;
+    if (set) delete vtol.dead[ship];
+    if (was === ship && prev['flt.vtol'] && next['flt.vtol'] && prev['flt.vtol'] !== next['flt.vtol']) {
+      vtol.movedAt = Date.now();
+      delete vtol.dead[ship];
+    }
+    for (var id in GEAR_FIELD) drawGear(id);
+  }
+  function drawGear(id) {
+    var els = keyEls(id), c = gearCls(id), txt = gearText(id);
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      el.classList.remove('gs-down', 'gs-up', 'gs-moving', 'gs-none', 'gs-fail');
+      if (c) el.classList.add(c.trim());
+      var chip = el.querySelector('.kgs');
+      if (!txt) { if (chip) chip.parentNode.removeChild(chip); continue; }
+      if (!chip) { chip = document.createElement('span'); chip.className = 'kgs'; el.appendChild(chip); }
+      chip.textContent = txt;
     }
   }
 
@@ -455,7 +554,7 @@
   }
   /** The two-column panel: a big card, a switch and one large key on the left, two labelled groups on the right. */
   function panel(f, o) {
-    return '<div class="sk sk-two"><div class="skc">' + hero(f(o.hero), o.art, o.sub) + label(o.leftLabel) +
+    return '<div class="sk sk-two' + (o.cls ? ' ' + o.cls : '') + '"><div class="skc">' + hero(f(o.hero), o.art, o.sub) + label(o.leftLabel) +
       (o.seg ? seg(f(o.seg), o.segs) : keyHtml(f(o.wide), { cls: 'wide' })) +
       (o.big2 ? '<div class="sk-bigs">' + keyHtml(f(o.big), { cls: 'big' }) + keyHtml(f(o.big2), { cls: 'big' }) + '</div>' : keyHtml(f(o.big), { cls: 'big' })) + '</div>' +
       '<div class="skc">' + label(o.gridLabel) + '<div class="sk-land">' + keyHtml(f(o.tall), { cls: 'tall' }) + keysOf(f, o.grid) + '</div>' +
@@ -469,30 +568,26 @@
     { id: 'shd.left', name: 'LEFT', d: 'M53 118 A150 150 0 0 0 53 282 L86 260 A110 110 0 0 1 86 140 Z', x: 92, y: 198 },
     { id: 'shd.right', name: 'RIGHT', d: 'M307 118 A150 150 0 0 1 307 282 L274 260 A110 110 0 0 0 274 140 Z', x: 268, y: 198 }
   ];
-  // Weapon slots round the figure, with a line to where the item is carried.
-  var SLOTS = [
-    { id: 'wpn.primary', x: 4, y: 40, lead: 'M112 72 H128 L145 86', pin: [145, 86] },
-    { id: 'wpn.secondary', x: 248, y: 40, lead: 'M248 72 H232 L205 82', pin: [205, 82] },
-    { id: 'wpn.gadget', x: 4, y: 298, lead: 'M112 330 H128 L146 199', pin: [146, 199] },
-    { id: 'wpn.sidearm', x: 248, y: 298, lead: 'M248 330 H236 L224 245', pin: [224, 245] }
+  // The weapon rack: one card per carried slot, each with a drawing of what sits there.
+  var RACK = [
+    { id: 'wpn.primary', d: 'Back slot', art: '<path d="M4 18h58l6-4h22l4 3h18l6 3-6 3H96l-5 3H70l-4 9h-9l2-9H44l-5 6H27l2-6H4z"/><path d="M70 14V9h14v5"/>' },
+    { id: 'wpn.secondary', d: 'Second long gun', art: '<path d="M6 19h64l4-3h34l6 3-6 3H76l-4 2H54l-6 10H36l5-10H20l-4 4H6z"/><path d="M78 16v-4h20v4"/>' },
+    { id: 'wpn.sidearm', d: 'Hip holster', art: '<path d="M34 10h52l4 3v6H66l-2 3h-6l-4 14H40l5-17H34z"/><path d="M58 22a4 4 0 0 0 6 0"/>' },
+    { id: 'wpn.gadget', d: 'Multitool, medgun, grenade', art: '<path d="M30 14h26l6 4h18l4 4-4 4H62l-6 4H42l-3 8h-9l3-8h-3z"/><circle cx="96" cy="22" r="8"/><path d="M96 10v-3h4"/>' }
   ];
+  function rackCard(f, sl) {
+    var key = f(sl.id);
+    return keyHtml(key, { cls: 'wsel wcard' + (lastPick.wpn === key.id ? ' on' : ''), inner:
+      '<svg class="wart" viewBox="0 0 120 44" aria-hidden="true">' + sl.art + '</svg>' +
+      '<span class="kl">' + esc(key.label) + '</span><span class="ksub">' + esc(sl.d) + '</span>' });
+  }
 
   function faceHtml(f, face, grp) {
     var key = f(face.id);
     var on = lastPick[grp] === face.id;
-    return '<g class="face' + (on ? ' on' : '') + (!keyBind(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '"><path class="fp" d="' + face.d + '"/>' +
+    return '<g class="face' + (on ? ' on' : '') + (needsKey(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '"><path class="fp" d="' + face.d + '"/>' +
       svgText('fl', face.x, face.y, face.name) + svgText('fb', face.x, face.y + 16, bindLabel(key)) + '</g>';
   }
-  function slotHtml(f, sl, grp) {
-    var key = f(sl.id);
-    var on = lastPick[grp] === sl.id ? ' on' : '';
-    return '<path class="lead' + on + '" data-for="' + esc(key.id) + '" d="' + sl.lead + '"/><circle class="pin' + on + '" data-for="' + esc(key.id) + '" cx="' + sl.pin[0] + '" cy="' + sl.pin[1] + '" r="4"/>' +
-      '<g class="slot' + on + (!keyBind(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '"><rect x="' + sl.x + '" y="' + sl.y + '" width="108" height="64" rx="5"/>' +
-      svgText('sb', sl.x + 8, sl.y + 15, bindLabel(key)) +
-      '<svg class="si" x="' + (sl.x + 44) + '" y="' + (sl.y + 17) + '" width="20" height="20" viewBox="0 0 24 24">' + (VD.icons[key.icon] || VD.icons.hud) + '</svg>' +
-      svgText('sl', sl.x + 54, sl.y + 55, key.label.toUpperCase()) + '</g>';
-  }
-
   // MFD views in bezel order (four on top, four below), with the word on the glass and the page drawing.
   var MFD_VIEWS = ['mfd.self', 'mfd.target', 'mfd.scan', 'mfd.comms', 'mfd.ifcs', 'mfd.config', 'mfd.diag', 'mfd.power'];
   var MFD_PAGE = {
@@ -554,12 +649,47 @@
       var key = f(EMOTES[i]);
       var a0 = (i - 0.5) * 2 * Math.PI / n + 0.012, a1 = (i + 0.5) * 2 * Math.PI / n - 0.012, am = i * 2 * Math.PI / n;
       var tx = c + 148 * Math.sin(am), ty = c - 148 * Math.cos(am);
-      out += '<g class="wdg' + (lastPick.emo === key.id ? ' on' : '') + (!keyBind(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '">' +
+      out += '<g class="wdg' + (lastPick.emo === key.id ? ' on' : '') + (needsKey(key) ? ' unbound' : '') + '" data-key="' + esc(key.id) + '">' +
         '<path d="M' + pt(a0, R) + ' A' + R + ' ' + R + ' 0 0 1 ' + pt(a1, R) + ' L' + pt(a1, r) + ' A' + r + ' ' + r + ' 0 0 0 ' + pt(a0, r) + ' Z"/>' +
         svgText('wl', tx.toFixed(1), ty.toFixed(1), key.label.toUpperCase()) + svgText('wb', tx.toFixed(1), (ty + 17).toFixed(1), bindLabel(key)) + '</g>';
     }
     return '<svg class="wheel" viewBox="0 0 440 440" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + out +
       '<circle class="hub" cx="220" cy="220" r="64"/>' + svgText('wh', 220, 215, 'EMOTE') + svgText('wn', 220, 238, n + ' SLOTS') + '</svg>';
+  }
+
+  // The salvage heads from behind: two heads on their arms, beams down to the hull, the gap between them marked.
+  var SALV_GAP = '<svg class="svg-gap" viewBox="0 0 200 120" aria-hidden="true">' +
+    '<path class="hull" d="M8 104h184"/><path class="hull dim" d="M8 112h184"/>' +
+    '<path class="arm" d="M100 8v14M100 22L52 34M100 22l48 12"/>' +
+    '<rect class="head" x="40" y="32" width="24" height="16" rx="3"/><rect class="head" x="136" y="32" width="24" height="16" rx="3"/>' +
+    '<path class="beam" d="M46 48l-4 56M58 48l4 56M142 48l-4 56M154 48l4 56"/>' +
+    '<path class="gap" d="M60 78h80M68 72l-8 6 8 6M132 72l8 6-8 6"/></svg>';
+
+  // The power groups the game reports, for the Power lamp board.
+  var PW_GROUPS = [
+    { id: 'plant', name: 'Power plant', icon: 'power' }, { id: 'engines', name: 'Engines', icon: 'thruster' },
+    { id: 'weapons', name: 'Weapons', icon: 'weapon' }, { id: 'shields', name: 'Shields', icon: 'shield' },
+    { id: 'coolers', name: 'Coolers', icon: 'cooler' }, { id: 'life', name: 'Life support', icon: 'life' },
+    { id: 'gravity', name: 'Gravity', icon: 'gravity' }, { id: 'sensors', name: 'Sensors', icon: 'scan' }
+  ];
+  var pwSt = {};   // power group -> true / false while the game reports it
+  function pwCls(id) { return id in pwSt ? (pwSt[id] ? ' on' : ' off') : ''; }
+  function pwWord(id) { return id in pwSt ? (pwSt[id] ? 'ON' : 'OFF') : '&ndash;'; }
+  function lamp(id) { return '<i class="pw-dot' + pwCls(id) + '" data-pw="' + id + '"></i>'; }
+  /** Light the power lamps from telemetry: on, off, or blank when the game does not say. */
+  function paintPower(t) {
+    var p = t && t.state === 'live' && t.data && t.data.ship && t.data.ship.power, next = {};
+    if (p) for (var i = 0; i < PW_GROUPS.length; i++) { var id = PW_GROUPS[i].id; if (typeof p[id] === 'boolean') next[id] = p[id]; }
+    if (JSON.stringify(next) === JSON.stringify(pwSt)) return;
+    pwSt = next;
+    var els = document.querySelectorAll('[data-pw]');
+    for (var j = 0; j < els.length; j++) {
+      var g = els[j].getAttribute('data-pw');
+      els[j].classList.toggle('on', pwSt[g] === true);
+      els[j].classList.toggle('off', pwSt[g] === false);
+      var b = els[j].querySelector('b');
+      if (b) b.innerHTML = pwWord(g);
+    }
   }
 
   var STYLED = {
@@ -588,7 +718,8 @@
         keyHtml(f('mine.laser'), { cls: 'scene', inner: VD.art.use('mine-scene', 'sc') + '<span class="kl">' + esc(f('mine.laser').label) + '</span><span class="ksub">Tap the rock</span>' }) + '</div>' +
         '<div class="mn-info">' + miningHtml(mining) + '</div></div>';
     },
-    // Salvage: a nudge pad for each head either side of the hull plate with its two beams, cut and spacing keys below.
+    // Salvage: a nudge pad for each head at the sides; in the middle the beam console - the two beams as big keys either
+    // side of a drawing of the heads and the gap between them, with the spacing keys under it - and the cut keys below.
     salv: function (f) {
       var ids = ['salv.mode', 'salv.gimbal', 'salv.reset', 'salv.focus', 'salv.beaml', 'salv.beamr', 'salv.fracture', 'salv.disint', 'salv.wider', 'salv.narrow', 'salv.axis',
         'salv.lup', 'salv.ldown', 'salv.lleft', 'salv.lright', 'salv.rup', 'salv.rdown', 'salv.rleft', 'salv.rright'];
@@ -599,17 +730,21 @@
           '<span class="hmid">' + icon('nudge') + '</span>' + hat('salv.' + side + 'right', 'r') + hat('salv.' + side + 'down', 'd') + '</div>' +
           keyHtml(f(extra), { cls: 'wide' }) + '</div>';
       };
+      var beam = function (id, side) { var k = f(id); return keyHtml(k, { cls: 'svbeam ' + side, inner: icon('beam') + lbl(k) + '<span class="ksub">' + (side === 'l' ? 'Left head' : 'Right head') + '</span>' }); };
+      var step = function (id, sign) { var k = f(id); return keyHtml(k, { cls: 'svstep', inner: '<span class="big">' + sign + '</span>' + lbl(k) }); };
       return '<div class="sk sk-sv">' + pad('l', 'Left head', 'salv.focus') +
         '<div class="skc"><div class="sk-strip three">' + keysOf(f, ['salv.mode', 'salv.gimbal', 'salv.reset'], 'wide') + '</div>' +
-        '<div class="sk-plate">' + VD.art.use('salvage-scene', 'sc') +
-        keyHtml(f('salv.beaml'), { cls: 'head l' }) + keyHtml(f('salv.beamr'), { cls: 'head r' }) + '</div>' +
-        '<div class="sk-row">' + keysOf(f, ['salv.fracture', 'salv.disint', 'salv.narrow', 'salv.wider']) + '</div></div>' +
+        '<div class="sv-console">' + beam('salv.beaml', 'l') +
+        '<div class="sv-gap"><div class="sv-draw">' + SALV_GAP + '<span class="cap">Beam spacing</span></div>' +
+        '<div class="sv-steps">' + step('salv.narrow', '&minus;') + step('salv.wider', '+') + '</div></div>' +
+        beam('salv.beamr', 'r') + '</div>' +
+        '<div class="sk-pair cut">' + keysOf(f, ['salv.fracture', 'salv.disint']) + '</div></div>' +
         pad('r', 'Right head', 'salv.axis') + '</div>';
     },
     // Head tracking and voice: the tracking switch as the big card, Recenter under it, Push To Talk as the big key.
     foip: function (f) {
       if (!all(f, ['foip.track', 'foip.recenter', 'foip.ptt', 'foip.recal', 'foip.camera', 'foip.hold', 'foip.self', 'foip.lookahead', 'foip.prox', 'foip.channel', 'foip.chat', 'foip.link'])) return null;
-      return panel(f, { hero: 'foip.track', sub: 'Tobii / webcam', leftLabel: 'Tracking', wide: 'foip.recenter', big: 'foip.ptt',
+      return panel(f, { cls: 'sk-foip', hero: 'foip.track', sub: 'Tobii / webcam', leftLabel: 'Tracking', wide: 'foip.recenter', big: 'foip.ptt',
         gridLabel: 'Face & camera', tall: 'foip.recal', grid: ['foip.camera', 'foip.hold', 'foip.self', 'foip.lookahead'],
         rowLabel: 'Voice', row: ['foip.prox', 'foip.channel', 'foip.chat', 'foip.link'] });
     },
@@ -632,21 +767,29 @@
         '<span class="hmid">' + icon('screen') + '</span>' + hat('mfd.right', 'r') + hat('mfd.down', 'd') + '</div>' +
         label('Quick action') + '<div class="sk-guard">' + keyHtml(f('mfd.repair'), { cls: 'wide' }) + '</div></div></div>';
     },
-    // A mixing desk: a breaker for all power, then one channel strip per system (max, more, on / off).
+    // Power: the master switches, a skinny strip per system with raise / lower / on-off, and a lamp board of every
+    // power group the game reports (it says on or off, not how many pips, so the lamps are the live part).
     pwr: function (f) {
-      if (!all(f, ['pwr.all', 'pwr.thr', 'pwr.shd', 'pwr.wpn', 'pwr.wpnup', 'pwr.engup', 'pwr.shdup', 'pwr.reset', 'pwr.wpnmax', 'pwr.engmax', 'pwr.shdmax', 'pwr.screen'])) return null;
-      var ch = function (name, ic, max, up, tog) {
-        return '<div class="sk-ch"><div class="chh">' + icon(ic) + esc(name) + '</div><i class="rail"></i>' +
-          keyHtml(f(max), { cls: 'warn', inner: '<span class="kl">Max</span>' }) +
-          keyHtml(f(up), { inner: '<span class="plus">+</span><span class="kl">More</span>' }) +
-          keyHtml(f(tog), { cls: 'go', inner: icon('power') + '<span class="kl">On / Off</span>' }) + '</div>';
+      if (!all(f, ['pwr.all', 'pwr.ready', 'pwr.thr', 'pwr.shd', 'pwr.wpn', 'pwr.wpnup', 'pwr.engup', 'pwr.shdup', 'pwr.reset', 'pwr.wpndn', 'pwr.engdn', 'pwr.shddn', 'pwr.screen'])) return null;
+      var ch = function (name, ic, pw, up, dn, tog) {
+        return '<div class="pw-ch"><div class="chh">' + icon(ic) + '<span>' + esc(name) + '</span>' + lamp(pw) + '</div>' +
+          keyHtml(f(up), { cls: 'pw-step', inner: icon('up') + '<span class="kl">More</span>' }) +
+          keyHtml(f(dn), { cls: 'pw-step', inner: icon('down') + '<span class="kl">Less</span>' }) +
+          keyHtml(f(tog), { cls: 'pw-tog', inner: icon('power') + '<span class="kl">On / Off</span>' }) + '</div>';
       };
+      var board = '';
+      for (var i = 0; i < PW_GROUPS.length; i++) {
+        var g = PW_GROUPS[i];
+        board += '<div class="pw-lamp' + pwCls(g.id) + '" data-pw="' + g.id + '">' + icon(g.icon) + '<span class="nm">' + esc(g.name) + '</span><b>' + pwWord(g.id) + '</b></div>';
+      }
       return '<div class="sk sk-pwr"><div class="skc">' + label('Master') +
-        keyHtml(f('pwr.all'), { cls: 'breaker', inner: '<span class="lever"><i>On</i></span>' + lbl(f('pwr.all')) }) +
-        keyHtml(f('pwr.reset'), { cls: 'wide' }) + keyHtml(f('pwr.screen'), { cls: 'wide' }) + '</div>' +
-        '<div class="skc">' + label('Channels') + '<div class="sk-chans">' +
-        ch('Weapons', 'weapon', 'pwr.wpnmax', 'pwr.wpnup', 'pwr.wpn') + ch('Engines', 'thruster', 'pwr.engmax', 'pwr.engup', 'pwr.thr') +
-        ch('Shields', 'shield', 'pwr.shdmax', 'pwr.shdup', 'pwr.shd') + '</div></div></div>';
+        keyHtml(f('pwr.all'), { cls: 'breaker', inner: '<span class="lever"><i>All</i></span>' + lbl(f('pwr.all')) }) +
+        keyHtml(f('pwr.ready'), { cls: 'pw-ready', inner: icon('power') + lbl(f('pwr.ready')) + '<span class="ksub">Everything on</span>' }) +
+        '<div class="sk-pair">' + keysOf(f, ['pwr.reset', 'pwr.screen']) + '</div></div>' +
+        '<div class="skc">' + label('Channels') + '<div class="pw-chans">' +
+        ch('Weapons', 'weapon', 'weapons', 'pwr.wpnup', 'pwr.wpndn', 'pwr.wpn') + ch('Engines', 'thruster', 'engines', 'pwr.engup', 'pwr.engdn', 'pwr.thr') +
+        ch('Shields', 'shield', 'shields', 'pwr.shdup', 'pwr.shddn', 'pwr.shd') + '</div></div>' +
+        '<div class="skc">' + label('Systems') + '<div class="pw-board">' + board + '</div></div></div>';
     },
     // A reticle to lock, the cycle keys as a contact list, round launch buttons for countermeasures.
     tgt: function (f) {
@@ -694,7 +837,7 @@
     },
     // A vehicle dashboard: a start button, Brake and Boost as pedals (held like the real thing), cabin switches.
     gnd: function (f) {
-      if (!all(f, ['gnd.ready', 'gnd.power', 'gnd.lights', 'gnd.brake', 'gnd.boost', 'gnd.idle', 'gnd.doors', 'gnd.locks', 'gnd.ports', 'gnd.cam', 'gnd.lookback', 'gnd.exit'])) return null;
+      if (!all(f, ['gnd.ready', 'gnd.power', 'gnd.lights', 'gnd.brake', 'gnd.boost', 'gnd.idle', 'gnd.doors', 'gnd.locks', 'gnd.ports', 'gnd.lookback', 'gnd.exit'])) return null;
       var pedal = function (id, c) { var k = f(id); return keyHtml(k, { cls: 'pedal ' + c, inner: icon(k.icon) + lbl(k) }); };
       return '<div class="sk sk-gnd"><div class="skc">' + label('Ignition') +
         rnd(f('gnd.ready'), { cls: 'ign', inner: icon('power') + lbl(f('gnd.ready')) + '<small>Start</small>' }) +
@@ -702,7 +845,7 @@
         '<div class="skc">' + label('Drive') + '<div class="sk-pedals">' + pedal('gnd.brake', 'brk') + pedal('gnd.boost', 'bst') + '</div>' +
         keyHtml(f('gnd.idle'), { cls: 'wide' }) + '</div>' +
         '<div class="skc">' + label('Cabin') + '<div class="sk-cabin">' +
-        keysOf(f, ['gnd.lights', 'gnd.cam', 'gnd.doors', 'gnd.lookback', 'gnd.locks', 'gnd.ports']) + '</div></div></div>';
+        keysOf(f, ['gnd.lights', 'gnd.lookback', 'gnd.doors', 'gnd.locks']) + keyHtml(f('gnd.ports'), { cls: 'span2' }) + '</div></div></div>';
     },
     // The emote wheel.
     emo: function (f) {
@@ -735,15 +878,15 @@
         '<use class="figure" href="#vd-ship-wire" x="130" y="118" width="100" height="164"/>' + faces + '</svg></div>' +
         '<div class="skc">' + label('Power') + keysOf(f, ['shd.more', 'shd.less']) + '<div class="sk-pair">' + keysOf(f, ['shd.max', 'shd.min']) + '</div></div></div>';
     },
+    // Loadout: the weapon rack as four big cards in the middle (the one picked last lit), actions and hands either side.
     wpn: function (f) {
       if (!all(f, ['wpn.primary', 'wpn.secondary', 'wpn.sidearm', 'wpn.gadget', 'wpn.melee', 'wpn.unarmed', 'wpn.reload', 'wpn.holster', 'wpn.firemode'])) return null;
-      var slots = '';
-      for (var i = 0; i < SLOTS.length; i++) slots += slotHtml(f, SLOTS[i], 'wpn');
-      return '<div class="sk sk-three"><div class="skc">' + label('Actions') + keysOf(f, ['wpn.reload', 'wpn.holster', 'wpn.firemode']) + '</div>' +
-        '<div class="sk-radar"><svg viewBox="0 0 360 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
-        '<g class="ring"><circle cx="180" cy="200" r="150"/><circle cx="180" cy="200" r="110" stroke-dasharray="4 6"/><path d="M180 40 V360"/></g>' +
-        '<use class="figure" href="#vd-suit-wire" x="105" y="40" width="150" height="320"/>' + slots + '</svg></div>' +
-        '<div class="skc">' + label('Hands') + keysOf(f, ['wpn.melee', 'wpn.unarmed']) + '</div></div>';
+      var cards = '';
+      for (var i = 0; i < RACK.length; i++) cards += rackCard(f, RACK[i]);
+      var hand = function (id) { var k = f(id); return keyHtml(k, { cls: 'wsel' + (lastPick.wpn === id ? ' on' : '') }); };
+      return '<div class="sk sk-three sk-wpn"><div class="skc">' + label('Actions') + keysOf(f, ['wpn.reload', 'wpn.holster', 'wpn.firemode']) + '</div>' +
+        '<div class="skc">' + label('Weapon rack') + '<div class="wrack">' + cards + '</div></div>' +
+        '<div class="skc">' + label('Hands') + hand('wpn.melee') + hand('wpn.unarmed') + '</div></div>';
     }
   };
 
@@ -1028,10 +1171,13 @@
   function seatContext(S) {
     if (!S.ship.inSeat) return 'foot';
     if (S.ship.telType === 'ground' || S.ship.telType === 'gravlev') return 'ground';
-    return GROUND.test((S.ship.name || '') + ' ' + (S.ship.cls || '')) ? 'ground' : 'ship';
+    return isGround((S.ship.name || '') + ' ' + (S.ship.cls || '') + ' ' + (S.ship.seat || '')) ? 'ground' : 'ship';
   }
 
   /* ---------- touch ---------- */
+  /** True while a finger is on any key; automatic screen changes wait, so a held key is never pulled away. */
+  function anyHeld() { for (var k in held) if (held[k]) return true; return false; }
+
   function release(el, key, cancelled) {
     var h = held[key.id];
     if (!h) return;
@@ -1103,14 +1249,14 @@
     var on = function (v) { return v === 'deployed' || v === 'deploying'; };
     if (sh) {
       if (sh.gear) st['flt.gear'] = on(sh.gear);
-      if (sh.vtol) st['flt.vtol'] = on(sh.vtol);
+      if (sh.vtol && !vtol.dead[sh.cls]) st['flt.vtol'] = on(sh.vtol);
       if (sh.ifcs) {
         st['flt.decouple'] = !sh.ifcs.coupled; st['flt.cruise'] = !!sh.ifcs.cruise;
         st['flt.gsafe'] = !!sh.ifcs.gsafe; st['flt.esp'] = !!sh.ifcs.esp;
         if ('lightamp' in sh.ifcs) st['sys.lightamp'] = !!sh.ifcs.lightamp;
       }
       if (sh.power) {
-        st['flt.ready'] = st['pwr.all'] = st['gnd.ready'] = st['gnd.power'] = !!sh.power.plant;
+        st['flt.ready'] = st['pwr.all'] = st['pwr.ready'] = st['gnd.ready'] = st['gnd.power'] = !!sh.power.plant;
         st['pwr.wpn'] = st['gun.pwr'] = !!sh.power.weapons;
         st['pwr.thr'] = !!sh.power.engines;
         st['pwr.shd'] = st['shd.pwr'] = !!sh.power.shields;
@@ -1128,8 +1274,13 @@
   }
 
   /** Applies a telemetry update to the keys on screen, touching only the keys whose state changed. */
+  var lastTel = null;
   function applyTel(t) {
-    paintGear(gearStates(t));
+    lastTel = t;
+    paintGear(gearStates(t), (t && t.state === 'live' && t.data && t.data.ship && t.data.ship.cls) || '',
+      !!(t && t.state === 'live' && t.data && t.data.ship && t.data.ship.vtolSet));
+    paintAir(t);
+    paintPower(t);
     var next = telStates(t);
     var key = JSON.stringify(next);
     if (key === telKey) return;
@@ -1250,6 +1401,7 @@
       els[i].classList.add(ok ? 'sent' : 'fail');
     }
     if (ok) markSent(id);
+    if (id === 'flt.vtol') vtolPressed(ok);
     var key = findKey(id);
     if (!ok && latched[id]) { delete latched[id]; for (var j = 0; j < els.length; j++) els[j].classList.remove('latched'); }
     text('decklast', (key ? key.label.toUpperCase() : '') + (ok ? ' SENT' : ' / ' + (message || 'FAILED').toUpperCase()));
@@ -1288,11 +1440,11 @@
       list = box.querySelectorAll('.sk-knob');
       for (i = 0; i < list.length; i++) list[i].classList.toggle('msl', id === 'gun.missiles');
     }
-    var grp = /^shd\.(fwd|back|left|right)$/.test(id) ? 'shd' : /^wpn\.(primary|secondary|sidearm|gadget)$/.test(id) ? 'wpn' :
+    var grp = /^shd\.(fwd|back|left|right)$/.test(id) ? 'shd' : /^wpn\.(primary|secondary|sidearm|gadget|melee|unarmed)$/.test(id) ? 'wpn' :
       /^gun\.(guns|missiles)$/.test(id) ? 'gun' : EMOTES.indexOf(id) >= 0 ? 'emo' : '';
     if (!grp) return;
     lastPick[grp] = id;
-    list = box.querySelectorAll(grp === 'shd' ? '.face' : grp === 'gun' ? '.key.det' : grp === 'emo' ? '.wdg, .key.emo' : '.slot, .lead, .pin');
+    list = box.querySelectorAll(grp === 'shd' ? '.face' : grp === 'gun' ? '.key.det' : grp === 'emo' ? '.wdg, .key.emo' : '.key.wsel');
     for (i = 0; i < list.length; i++) list[i].classList.toggle('on', (list[i].getAttribute('data-key') || list[i].getAttribute('data-for')) === id);
   }
 
@@ -1372,6 +1524,16 @@
       if (rec && rec.cls !== S.ship.cls) for (var r in rec) ship[r] = rec[r];
       ship.inSeat = true;
       ship.telType = sh.type || '';
+      ship.seat = me.seat || '';
+    } else if (me.move === 'seated' && me.seat && isGround(me.seat)) {
+      // Seated with no vehicle frame, in a seat named after a ground vehicle: that vehicle, at the wheel.
+      ship = {};
+      for (var g in S.ship) ship[g] = S.ship[g];
+      var vr = VD.names && VD.names.ship ? VD.names.ship(me.seat.split(/_(?:SCItem|Seat|Dashboard)/i)[0]) : null;
+      if (vr && vr.mfr && vr.cls !== S.ship.cls) for (var q in vr) ship[q] = vr[q];
+      ship.inSeat = true;
+      ship.telType = '';
+      ship.seat = me.seat;
     } else if (me.move === 'onfoot' || me.move === 'eva') {
       if (!S.ship.inSeat) return S;
       ship = {};
@@ -1470,15 +1632,21 @@
       else if (viewId === 'data') setView(viewFor(ctx) || viewFor('ship'), false);
     }
     if (deck && deckShown && has) {
-      var free = !fullPage(viewId) && pickSlot < 0 && now - userPickedAt > 4000;
+      var busy = pickSlot >= 0 || now - userPickedAt <= 4000 || anyHeld();
+      var free = !fullPage(viewId) && !busy;
       if (lastCtx === null) {
         if (free) setView(viewFor(ctx) || viewId, false);
-      } else if (ctx !== lastCtx && env.settings.autoPage && free) {
-        // Taking or leaving a seat changes the view, unless the current one already suits it.
-        var v = currentView();
-        if (v && v.context !== ctx) setView(viewFor(ctx) || viewId, false);
-      }
-      lastCtx = ctx;
+        lastCtx = ctx;
+      } else if (ctx !== lastCtx && env.settings.autoPage) {
+        // Taking or leaving a seat changes the view, unless the current one already suits it. While a finger is
+        // on a key, a tab was just tapped or the block list is open, the change waits instead of being lost.
+        if (busy) { /* try again on the next render */ }
+        else {
+          var v = currentView();
+          if (!fullPage(viewId) && v && v.context !== ctx) setView(viewFor(ctx) || viewId, false);
+          lastCtx = ctx;
+        }
+      } else lastCtx = ctx;
     }
     if (!has) lastCtx = null;
     var cur = currentView();
@@ -1741,9 +1909,13 @@
     fx: fx,
     toast: toast,
     keyResult: keyResult,
+    setActs: setActs,
+    setGround: setGround,
+    airOf: airOf,
     dropLatches: dropLatches,
     /** For screens.js (the home page and the combat screen). */
     view: function () { return viewId; },
+    anyHeld: anyHeld,
     here: function () { return hereView; },
     views: function () { return deck ? deck.views : []; },
     tabs: function () { cache.vtabs = null; renderTabs(); },

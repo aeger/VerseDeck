@@ -103,6 +103,9 @@
     recenter: '<circle cx="12" cy="12" r="3"/><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     lookahead: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><path d="M12 9l3 3-3 3"/>',
     channel: '<path d="M4 9h16M4 15h16"/><path d="M8 5l-2 14M16 5l2 14"/>',
+    cooler: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
+    life: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M5 12h4l1.5-3 2 6 1.5-3H19"/>',
+    gravity: '<path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 20h16"/><path d="M6 17.5h12"/>',
     jump: '<ellipse cx="15" cy="12" rx="5" ry="8"/><ellipse cx="15" cy="12" rx="2" ry="4"/><path d="M2 12h9"/><path d="M8 9l3 3-3 3"/>'
   };
 
@@ -126,13 +129,14 @@
   }
 
   var DECK = {
-    version: 8,
+    version: 12,
     // A view is one tab. `groups` are its slots: the block each one starts with (a slot can be
     // changed from the widget). `pinned` blocks are always shown and cannot be swapped out.
     views: [
       { id: 'flight', label: 'Flight', short: 'FLT', context: 'ship', groups: ['flt', 'pwr', 'tgt', 'sys'], pinned: ['emr'] },
       { id: 'work', label: 'Industry', short: 'IND', context: 'ship', groups: ['mine', 'salv', 'pwr', 'sys'], pinned: ['emr'] },
-      { id: 'ground', label: 'Ground', short: 'GND', context: 'ground', groups: ['gnd', 'tgt', 'sys', 'nav'], pinned: ['emr'] },
+      // Two big blocks a page, like Flight: driving and cabin first, guns and comms next. Targeting is in the block list.
+      { id: 'ground', label: 'Ground', short: 'GND', context: 'ground', groups: ['gnd', 'sys', 'gun', 'com'], pinned: ['emr'] },
       { id: 'foot', label: 'On Foot', short: 'FOOT', context: 'foot', groups: ['suit', 'wpn', 'emo', 'com', 'feed'] }
     ],
     groups: [
@@ -154,6 +158,7 @@
       ] },
       { id: 'pwr', icon: 'power', kind: 'ship', label: 'Power', note: 'Engineering', keys: [
         k('pwr.all', 'Power All', 'power', 'v_power_toggle', 'u', { tone: 'go' }),
+        k('pwr.ready', 'Flight Ready', 'power', 'v_flightready', 'ralt+r', { tone: 'go' }),
         k('pwr.thr', 'Thrusters', 'thruster', 'v_power_toggle_thrusters', 'i'),
         k('pwr.shd', 'Shields', 'shield', 'v_power_toggle_shields', 'o'),
         k('pwr.wpn', 'Weapons', 'weapon', 'v_power_toggle_weapons', 'p'),
@@ -161,9 +166,9 @@
         k('pwr.engup', 'Engines +', 'thruster', 'v_engineering_assignment_engine_increase', 'f6'),
         k('pwr.shdup', 'Shields +', 'shield', 'v_engineering_assignment_shields_increase', 'f7'),
         k('pwr.reset', 'Reset Power', 'reset', 'v_engineering_assignment_reset', 'f8'),
-        k('pwr.wpnmax', 'Weapons Max', 'weapon', 'v_engineering_assignment_weapons_max', 'f5', { mode: 'long', holdMs: 600 }),
-        k('pwr.engmax', 'Engines Max', 'thruster', 'v_engineering_assignment_engine_max', 'f6', { mode: 'long', holdMs: 600 }),
-        k('pwr.shdmax', 'Shields Max', 'shield', 'v_engineering_assignment_shields_max', 'f7', { mode: 'long', holdMs: 600 }),
+        k('pwr.wpndn', 'Weapons -', 'weapon', 'v_engineering_assignment_weapons_decrease', 'lalt+f5'),
+        k('pwr.engdn', 'Engines -', 'thruster', 'v_engineering_assignment_engine_decrease', 'lalt+f6'),
+        k('pwr.shddn', 'Shields -', 'shield', 'v_engineering_assignment_shields_decrease', 'lalt+f7'),
         // The ship's power routing screen (the MFD Resource Network view), next to the power controls.
         need('pwr.screen', 'Power Screen', 'system', 'v_mfd_select_view_resource_network_short', 'vehicle_mfd', 'rctrl+home')
       ] },
@@ -221,10 +226,10 @@
         k('sys.lightamp', 'Light Amp', 'eye', 'v_light_amplification_toggle', 'ralt+l'),
         // Cycle Configuration: folds or swings the wings on ships that have more than one configuration.
         k('sys.wings', 'Wings', 'wings', 'v_transform_cycle', 'lalt+k'),
-        need('sys.dopen', 'Open Doors', 'dooropen', 'v_open_all_doors', 'spaceship_general', 'lalt+np_5'),
-        need('sys.dclose', 'Close Doors', 'doorclose', 'v_close_all_doors', 'spaceship_general', 'lalt+end'),
-        need('sys.dlock', 'Lock Doors', 'lock', 'v_lock_all_doors', 'spaceship_general', 'ralt+delete', { tone: 'warn' }),
-        need('sys.dunlock', 'Unlock Doors', 'unlocked', 'v_unlock_all_doors', 'spaceship_general', 'rctrl+pgup')
+        need('sys.dopen', 'Open Doors', 'dooropen', 'v_open_all_doors', 'seat_general', 'lalt+np_5'),
+        need('sys.dclose', 'Close Doors', 'doorclose', 'v_close_all_doors', 'seat_general', 'lalt+end'),
+        need('sys.dlock', 'Lock Doors', 'lock', 'v_lock_all_doors', 'seat_general', 'ralt+delete', { tone: 'warn' }),
+        need('sys.dunlock', 'Unlock Doors', 'unlocked', 'v_unlock_all_doors', 'seat_general', 'rctrl+pgup')
       ] },
       { id: 'gun', icon: 'weapon', kind: 'ship', label: 'Weapons', note: 'Ship guns and missiles', keys: [
         need('gun.guns', 'Guns Mode', 'weapon', 'v_set_guns_mode', 'seat_general', 'rctrl+end', { tone: 'warn' }),
@@ -284,14 +289,16 @@
         k('gnd.brake', 'Brake', 'brake', 'v_brake', 'x', { mode: 'hold' }),
         k('gnd.boost', 'Boost', 'boost', 'v_boost', 'lshift', { mode: 'hold' }),
         k('gnd.idle', 'Brake On Idle', 'brake', 'v_mgv_switch_brake_on_idle', 'c'),
-        need('gnd.doors', 'Doors', 'door', 'v_toggle_all_doors', 'vehicle_general', 'ralt+pgup'),
-        need('gnd.locks', 'Door Locks', 'lock', 'v_toggle_all_doorlocks', 'vehicle_general', 'ralt+pgdn'),
+        need('gnd.doors', 'Doors', 'door', 'v_toggle_all_doors', 'seat_general', 'ralt+pgup'),
+        need('gnd.locks', 'Door Locks', 'lock', 'v_toggle_all_doorlocks', 'seat_general', 'ralt+pgdn'),
         k('gnd.ports', 'Port Locks', 'lock', 'v_toggle_all_portlocks', 'ralt+k'),
-        k('gnd.cam', 'Camera', 'camera', 'v_view_cycle_fwd', 'f4'),
-        k('gnd.lookback', 'Look Behind', 'camera', 'v_view_look_behind', 'comma', { mode: 'hold' }),
+        // Look Behind stays on until tapped again (a latch), like Free Camera on foot.
+        k('gnd.lookback', 'Look Behind', 'eye', 'v_view_look_behind', 'comma', { mode: 'latch' }),
         k('gnd.exit', 'Exit Seat', 'exit', 'pl_exit', 'y', { mode: 'long', holdMs: 700, tone: 'warn' })
       ] },
       { id: 'emr', icon: 'danger', kind: 'ship', label: 'Danger', note: '', keys: [
+        // How the game reads these (defaultProfile.xml, 4.10): Eject fires on press, Self Destruct after 0.5 s held,
+        // Emergency Exit on a release within 0.25 s. So only Self Destruct is held; the others are a plain tap after the confirm.
         k('emr.eject', 'Eject', 'eject', 'v_eject', 'ralt+y', { confirm: true, tone: 'bad' }),
         k('emr.destruct', 'Self Destruct', 'danger', 'v_self_destruct', 'backspace', { confirm: true, mode: 'long', holdMs: 1500, tone: 'bad' }),
         k('emr.exit', 'Emergency Exit', 'exit', 'v_emergency_exit', 'lshift+u', { confirm: true, tone: 'warn' })

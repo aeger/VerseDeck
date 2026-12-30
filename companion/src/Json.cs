@@ -1,4 +1,4 @@
-// A small stand-in for System.Web.Script.Serialization.JavaScriptSerializer, which .NET 9 does not have.
+// A small stand-in for System.Web.Script.Serialization.JavaScriptSerializer, which modern .NET does not have.
 // Same shapes as before: objects become Dictionary<string, object>, arrays ArrayList, whole numbers int
 // (long when larger), other numbers decimal. Serialize writes dictionaries, lists, strings, numbers and bools.
 

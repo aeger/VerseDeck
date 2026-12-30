@@ -4,7 +4,8 @@
 //   * listens on localhost for the widget (WebSocket),
 //   * presses the keys the widget asks for, as ordinary keyboard/mouse input (or a vJoy button for the
 //     few actions the game won't let you bind to a key),
-//   * forwards the interesting lines of Star Citizen's Game.log to the widget.
+//   * forwards the interesting lines of Star Citizen's Game.log to the widget,
+//   * runs hotkeys and stick helpers such as auto afterburner (Controls.cs), reading the sticks next to the game.
 // It never reads or writes game memory. The only game files it touches are Game.log and
 // actionmaps.xml, which it reads. It writes actionmaps.xml in one case only: when you choose
 // "Set up missing keys" it adds key binds for deck keys the game ships without one, and the stick guard
@@ -40,7 +41,7 @@ namespace VerseDeckLink
 {
     static class App
     {
-        public const string Version = "2.6.1";
+        public const string Version = "2.11.0";
         public const string Name = "Verse Deck Link";
         public static string DataDir;
         public static bool DryRun;
@@ -92,6 +93,7 @@ namespace VerseDeckLink
             bool testMode = false;
             bool setupBinds = false;
             bool record = false;
+            bool showControls = false;
             string sticks = null;
             string data = null;
             string tradeLog = null, tradeShip = null, tradeFrom = "", tradeTo = "", tradePick = "";
@@ -105,8 +107,10 @@ namespace VerseDeckLink
                 else if (args[i] == "--test-mode") testMode = true;
                 else if (args[i] == "--setup-binds") setupBinds = true;
                 else if (args[i] == "--record") record = true;
+                else if (args[i] == "--show-controls") showControls = true;
                 else if (args[i] == "--check-sticks") sticks = "check";
                 else if (args[i] == "--fix-sticks") sticks = "fix";
+                else if (args[i] == "--sync-sticks") sticks = "sync";
                 else if (args[i] == "--data" && i + 1 < args.Length) data = args[++i];
                 else if (args[i] == "--trade-check") { tradeCheck = true; if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) tradeLog = args[++i]; }
                 else if (args[i] == "--ship" && i + 1 < args.Length) tradeShip = args[++i];
@@ -165,6 +169,7 @@ namespace VerseDeckLink
                 string outText;
                 bool good = true;
                 if (sticks == "fix") outText = Sticks.Repair(out good);
+                else if (sticks == "sync") outText = Sticks.SyncNow();
                 else
                 {
                     string err;
@@ -178,7 +183,12 @@ namespace VerseDeckLink
             }
 
             bool first;
-            Mutex mutex = new Mutex(true, "VerseDeckLink.Singleton." + DataDir.ToLowerInvariant().GetHashCode(), out first);
+            // The name must be the same in every process. string.GetHashCode() is randomized per process on .NET Core, so
+            // it never matched and a second copy could start; a hash of the data folder's bytes is stable.
+            string dirKey;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                dirKey = BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(DataDir.ToLowerInvariant()))).Replace("-", "").Substring(0, 16);
+            Mutex mutex = new Mutex(true, "VerseDeckLink.Singleton." + dirKey, out first);
             if (!first)
             {
                 if (!noTray) MessageBox.Show(Name + " is already running. Look for its icon in the system tray.", Name);
@@ -210,6 +220,7 @@ namespace VerseDeckLink
             TelemetryLink.Start();
             Trade.Start();
             Mining.Start();
+            ControlHub.Start();
             if (!noTray && !DryRun && data == null) ThreadPool.QueueUserWorkItem(_ => Install.Ensure()); // not for test runs
             ThreadPool.QueueUserWorkItem(_ => { try { Sticks.StartupCheck(); } catch (Exception e) { Log("sticks: " + e.Message); } });
             if (record) Recorder.Start();
@@ -221,9 +232,12 @@ namespace VerseDeckLink
             else
             {
                 Application.EnableVisualStyles();
-                Application.Run(new Tray());
+                Tray tray = new Tray();
+                if (showControls) ControlsForm.ShowOrFocus();
+                Application.Run(tray);
             }
             Input.ReleaseAll();
+            AutoAfterburner.Release("exit");
             VJoy.Release();
             Recorder.Stop();
             GC.KeepAlive(mutex);
@@ -241,6 +255,10 @@ namespace VerseDeckLink
         public bool TestMode = false;
         public int TapMs = 60;
         public bool AutoFixSticks = true;
+        /// <summary>Star Citizen 5.0 telemetry passphrase; empty = read it from user.cfg or the game profile.</summary>
+        public string TelemetryPassphrase = "";
+        /// <summary>Press deck keys through the game's telemetry service when it takes the action (5.0).</summary>
+        public bool GameActions = true;
 
         static string FilePath { get { return Path.Combine(App.DataDir, "config.json"); } }
 
@@ -258,6 +276,8 @@ namespace VerseDeckLink
                     if (d.ContainsKey("refocusGame")) c.RefocusGame = Convert.ToBoolean(d["refocusGame"]);
                     if (d.ContainsKey("tapMs")) c.TapMs = Math.Max(20, Math.Min(500, Convert.ToInt32(d["tapMs"])));
                     if (d.ContainsKey("autoFixSticks")) c.AutoFixSticks = Convert.ToBoolean(d["autoFixSticks"]);
+                    if (d.ContainsKey("gameActions")) c.GameActions = Convert.ToBoolean(d["gameActions"]);
+                    if (d.ContainsKey("telemetryPassphrase")) c.TelemetryPassphrase = Convert.ToString(d["telemetryPassphrase"]) ?? "";
                 }
                 else c.Save();
             }
@@ -276,7 +296,9 @@ namespace VerseDeckLink
                 sb.AppendLine("  \"requireGameFocus\": " + (RequireGameFocus ? "true" : "false") + ",");
                 sb.AppendLine("  \"refocusGame\": " + (RefocusGame ? "true" : "false") + ",");
                 sb.AppendLine("  \"tapMs\": " + TapMs + ",");
-                sb.AppendLine("  \"autoFixSticks\": " + (AutoFixSticks ? "true" : "false"));
+                sb.AppendLine("  \"autoFixSticks\": " + (AutoFixSticks ? "true" : "false") + ",");
+                sb.AppendLine("  \"gameActions\": " + (GameActions ? "true" : "false") + ",");
+                sb.AppendLine("  \"telemetryPassphrase\": " + App.Json().Serialize(TelemetryPassphrase ?? ""));
                 sb.AppendLine("}");
                 File.WriteAllText(FilePath, sb.ToString());
             }
@@ -314,6 +336,24 @@ namespace VerseDeckLink
         public static extern bool CloseHandle(IntPtr h);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
+
+        /// <summary>Marks the keys this app sends, so its own keyboard hook can tell them from other software's.</summary>
+        public static readonly IntPtr OWN_TAG = new IntPtr(0x56444C4B);
+
+        [DllImport("user32.dll")]
+        static extern uint MapVirtualKey(uint code, uint type);
+
+        /// <summary>Releases one key by virtual key code.</summary>
+        public static void KeyUp(int vk)
+        {
+            INPUT[] input = new INPUT[1];
+            input[0].type = 1;
+            input[0].U.ki.wVk = (ushort)vk;
+            input[0].U.ki.wScan = (ushort)MapVirtualKey((uint)vk, 0);
+            input[0].U.ki.dwFlags = KEYUP | (vk == 0xA3 || vk == 0xA5 ? EXTENDED : 0); // right Ctrl, right Alt
+            input[0].U.ki.dwExtraInfo = OWN_TAG;
+            SendInput(1, input, Marshal.SizeOf(typeof(INPUT)));
+        }
 
         public const uint KEYUP = 0x0002, SCANCODE = 0x0008, EXTENDED = 0x0001;
         public const uint M_LEFTDOWN = 0x0002, M_LEFTUP = 0x0004, M_RIGHTDOWN = 0x0008, M_RIGHTUP = 0x0010,
@@ -437,6 +477,7 @@ namespace VerseDeckLink
             {
                 input[0].type = 1;
                 input[0].U.ki.wScan = k.Scan;
+                input[0].U.ki.dwExtraInfo = Native.OWN_TAG;
                 input[0].U.ki.dwFlags = Native.SCANCODE | (k.Extended ? Native.EXTENDED : 0) | (down ? 0 : Native.KEYUP);
             }
             Native.SendInput(1, input, Marshal.SizeOf(typeof(Native.INPUT)));
@@ -470,6 +511,32 @@ namespace VerseDeckLink
             return Path.Combine(App.Config.GameFolder, @"user\client\0\Profiles\default\actionmaps.xml");
         }
 
+        // 5.0 moved every "all doors" action from spaceship_general and vehicle_general to seat_general. The game
+        // ignores binds left in the old maps and drops them the next time it saves the file.
+        const string DoorMap = "seat_general";
+        static readonly Regex DoorAction = new Regex("^v_(toggle|open|close|lock|unlock)_all_door", RegexOptions.Compiled);
+
+        /// <summary>True for a door action in an action map the game no longer reads it from.</summary>
+        static bool IsDead(XmlNode action)
+        {
+            XmlElement a = action as XmlElement, map = action.ParentNode as XmlElement;
+            return a != null && map != null && map.GetAttribute("name") != DoorMap && DoorAction.IsMatch(a.GetAttribute("name"));
+        }
+
+        /// <summary>Takes the dead door entries out, and an action map that is empty without them.</summary>
+        public static int RemoveDead(XmlDocument doc)
+        {
+            List<XmlNode> dead = new List<XmlNode>();
+            foreach (XmlNode a in doc.SelectNodes("//actionmap/action")) if (IsDead(a)) dead.Add(a);
+            foreach (XmlNode a in dead)
+            {
+                XmlNode map = a.ParentNode;
+                map.RemoveChild(a);
+                if (map.SelectSingleNode("action") == null && map.ParentNode != null) map.ParentNode.RemoveChild(map);
+            }
+            return dead.Count;
+        }
+
         /// <summary>True when the player's rebind file changed since the last load.</summary>
         public bool Changed()
         {
@@ -498,6 +565,7 @@ namespace VerseDeckLink
                     {
                         XmlAttribute nameAttr = action.Attributes["name"];
                         if (nameAttr == null) continue;
+                        if (IsDead(action)) continue;
                         string best = null, vbest = null;
                         foreach (XmlNode rb in action.SelectNodes("rebind"))
                         {
@@ -904,6 +972,8 @@ namespace VerseDeckLink
                 }
                 if (added.Count == 0) { LastOk = true; return "Nothing to do. Every deck key already has a key."; }
 
+                int dead = Binds.RemoveDead(doc);
+                if (dead > 0) App.Log("keybinds: took out " + dead + " door entries the game no longer reads (it moved them to seat_general)");
                 string backup = ActionMapsFile.Save(doc, file);
 
                 LastOk = true;
@@ -993,7 +1063,7 @@ namespace VerseDeckLink
     // ------------------------------------------------------------------ input worker
     class InputWorker
     {
-        class Job { public string Type, Button; public Action<bool, string> Reply; }
+        class Job { public string Type, Button; public Action<bool, string> Reply; public Action Work; }
 
         BlockingCollection<Job> queue = new BlockingCollection<Job>();
         Dictionary<string, List<KeyDef>> held = new Dictionary<string, List<KeyDef>>();
@@ -1012,6 +1082,15 @@ namespace VerseDeckLink
         {
             if (queue.Count > 12) { reply(false, "busy"); return; }
             Job j = new Job(); j.Type = type; j.Button = button; j.Reply = reply;
+            queue.Add(j);
+        }
+
+        /// <summary>Queues key work from elsewhere (a hotkey), so it never overlaps a deck key. Needs the game in front.</summary>
+        public void EnqueueWork(string name, Action work)
+        {
+            if (queue.Count > 12) { App.Log(name + ": busy"); return; }
+            Job j = new Job(); j.Type = "work"; j.Button = name; j.Work = work;
+            j.Reply = delegate (bool ok, string err) { if (!ok) App.Log(name + ": " + err); };
             queue.Add(j);
         }
 
@@ -1040,6 +1119,13 @@ namespace VerseDeckLink
 
         void Handle(Job job)
         {
+            if (job.Work != null)
+            {
+                string why = CheckTarget();
+                if (why != null) { job.Reply(false, why); return; }
+                job.Work();
+                return;
+            }
             DeckKey key = App.Deck.Find(job.Button);
             if (job.Type == "up") { Release(job.Button); return; }
             if (key == null) { job.Reply(false, "unknown_button"); return; }
@@ -1051,6 +1137,25 @@ namespace VerseDeckLink
                 job.Reply(true, null);
                 RunSequence(key.Seq);
                 return;
+            }
+
+            // 5.0: a tap or long press of an action the game takes goes through the game itself: no focus, no keybind.
+            // A long press becomes a tap (the game does the action at once, as CIG's StarDeck sends it) unless
+            // the game lists the action as holdable. Hold and latch keys stay on the keyboard.
+            if (job.Type == "press" && key.Sc == Vtol.Toggle && GameActions.Takes(Vtol.On) && GameActions.Takes(Vtol.Off))
+            {
+                string why;
+                bool on = Vtol.WantOn();
+                GameActions.Outcome o = GameActions.Press(on ? Vtol.On : Vtol.Off, 0, out why);
+                if (o == GameActions.Outcome.Done) { Vtol.Sent(on); job.Reply(true, null); return; }
+                if (o == GameActions.Outcome.Refused) { job.Reply(false, why); return; }
+            }
+            if (job.Type == "press" && key.Mode != "hold" && key.Mode != "latch" && GameActions.Takes(key.Sc))
+            {
+                string why;
+                GameActions.Outcome o = GameActions.Press(key.Sc, key.Mode == "long" ? key.HoldMs : 0, out why);
+                if (o == GameActions.Outcome.Done) { if (key.Sc == Vtol.Toggle) Vtol.Flipped("deck"); job.Reply(true, null); return; }
+                if (o == GameActions.Outcome.Refused) { job.Reply(false, why); return; }
             }
 
             List<KeyDef> combo = Keys2.Combo(key.Bind);
@@ -1073,8 +1178,11 @@ namespace VerseDeckLink
             Thread.Sleep(25);
         }
 
+        public bool AnyHeld { get { lock (heldLock) return held.Count > 0; } }
+
         static void Press(List<KeyDef> combo)
         {
+            AutoAfterburner.Yield(); // no stray Shift from auto afterburner inside a deck combo
             foreach (KeyDef k in combo) { Keys2.Send(k, true); Thread.Sleep(k.Modifier ? 18 : 6); }
         }
 
@@ -1133,9 +1241,36 @@ namespace VerseDeckLink
             }
         }
 
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+
+        /// <summary>
+        /// Opens chat with the game's chat key (Enter unless rebound), types `text` and sends it with Enter.
+        /// Waits first until the hotkey's Ctrl/Alt/Shift/Win are let go, so they don't mix into the typing.
+        /// </summary>
+        public static void TypeInChat(string text)
+        {
+            int[] mods = { 0x10, 0x11, 0x12, 0x5B, 0x5C }; // shift, ctrl, alt, left/right win
+            for (int i = 0; i < 75; i++)
+            {
+                bool any = false;
+                foreach (int vk in mods) if ((GetAsyncKeyState(vk) & 0x8000) != 0) any = true;
+                if (!any) break;
+                Thread.Sleep(20);
+            }
+            List<KeyDef> open = Keys2.Combo(App.Binds.Resolve("focus_on_chat_textinput", "")) ?? Keys2.Combo("enter");
+            List<KeyDef> send = Keys2.Combo("enter");
+            Press(open); Thread.Sleep(App.Config.TapMs); Lift(open);
+            Thread.Sleep(250); // the chat box takes a moment to take typing
+            TypeText(text);
+            Thread.Sleep(60);
+            Press(send); Thread.Sleep(App.Config.TapMs); Lift(send);
+            App.Log("chat: sent " + text);
+        }
+
         static void TypeText(string text)
         {
             KeyDef shift = Keys2.Find("lshift");
+            AutoAfterburner.Yield();
             foreach (char raw in text)
             {
                 char c = raw;
@@ -1591,6 +1726,14 @@ namespace VerseDeckLink
             case "ping":
                 Send(c, Obj("t", "pong"));
                 break;
+            case "perf":
+                App.Log("widget " + Convert.ToString(dictionary.ContainsKey("text") ? dictionary["text"] : ""));
+                break;
+            case "boot":
+                // How long the widget took to hear from iCUE and to reach this app, in ms from page start.
+                App.Log("widget start: iCUE ready " + Convert.ToString(dictionary.ContainsKey("icue") ? dictionary["icue"] : "?") +
+                    " ms, link " + Convert.ToString(dictionary.ContainsKey("link") ? dictionary["link"] : "?") + " ms");
+                break;
             case "sub":
                 c.WantsLog = dictionary.ContainsKey("log") && Convert.ToBoolean(dictionary["log"]);
                 if (c.WantsLog)
@@ -1647,7 +1790,7 @@ namespace VerseDeckLink
 
         private Dictionary<string, object> Hello()
         {
-            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message(), "trade", Trade.Message(), "tradecat", Trade.Catalog(), "mining", Mining.Message());
+            return Obj("t", "hello", "v", 1, "app", App.Name, "ver", App.Version, "deck", App.Deck.ForWidget(), "layout", App.Layout.ForWidget(), "game", Obj("running", App.Game.Running, "focused", App.Game.Focused), "log", Obj("found", App.Tail.Found, "path", App.Tail.CurrentPath), "rebinds", App.Binds.OverrideCount, "testMode", App.Config.TestMode, "tel", TelemetryLink.Message(), "trade", Trade.Message(), "tradecat", Trade.Catalog(), "mining", Mining.Message(), "acts", GameActions.Message());
         }
 
         private void Send(Client c, object message)
@@ -2080,8 +2223,11 @@ namespace VerseDeckLink
         private ToolStripMenuItem autostart;
 
         private ToolStripMenuItem testMode;
+        private ToolStripMenuItem gameActs;
 
         private ToolStripMenuItem recordItem;
+
+        private ToolStripMenuItem afterburnerItem;
 
         private static ToolStripMenuItem Item(string text, EventHandler click)
         {
@@ -2135,7 +2281,7 @@ namespace VerseDeckLink
             {
                 MessageBox.Show(Sticks.SaveCurrentAsGood(), App.Name);
             }));
-            autoFix = Item("Fix stick binds automatically when the game exits", (object param0, EventArgs param1) =>
+            autoFix = Item("Fix stick binds automatically", (object param0, EventArgs param1) =>
             {
                 App.Config.AutoFixSticks = !App.Config.AutoFixSticks;
                 App.Config.Save();
@@ -2148,6 +2294,16 @@ namespace VerseDeckLink
             contextMenu.Items.Add(Item("Open settings folder", (object param0, EventArgs param1) =>
             {
                 Open("explorer.exe", "\"" + App.DataDir + "\"");
+            }));
+            contextMenu.Items.Add(new ToolStripSeparator());
+            afterburnerItem = Item("Auto afterburner", (object param0, EventArgs param1) =>
+            {
+                AutoAfterburner.SetEnabled(!AutoAfterburner.Enabled, false);
+            });
+            contextMenu.Items.Add(afterburnerItem);
+            contextMenu.Items.Add(Item("Controls and hotkeys...", (object param0, EventArgs param1) =>
+            {
+                ControlsForm.ShowOrFocus();
             }));
             contextMenu.Items.Add(new ToolStripSeparator());
             recordItem = Item("Record session (Scroll Lock = capture burst)", (object param0, EventArgs param1) =>
@@ -2169,13 +2325,21 @@ namespace VerseDeckLink
             {
                 App.Config.TestMode = !App.Config.TestMode;
             });
+            gameActs = Item("Press keys through the game when it allows (5.0)", (object param0, EventArgs param1) =>
+            {
+                App.Config.GameActions = !App.Config.GameActions;
+                App.Config.Save();
+                App.Log("game actions " + (App.Config.GameActions ? "on" : "off") + " (tray menu)");
+            });
             contextMenu.Items.Add(autostart);
+            contextMenu.Items.Add(gameActs);
             contextMenu.Items.Add(testMode);
             contextMenu.Items.Add(new ToolStripSeparator());
             contextMenu.Items.Add(Item("Exit", (object param0, EventArgs param1) =>
             {
                 icon.Visible = false;
                 App.Input.ReleaseAll();
+                AutoAfterburner.Release("exit");
                 Recorder.Stop();
                 ExitThread();
             }));
@@ -2189,6 +2353,7 @@ namespace VerseDeckLink
             icon.ContextMenuStrip = contextMenu;
             icon.Visible = true;
             current = this;
+            ControlHub.AttachWindow();
             if (!File.Exists(Path.Combine(App.Config.GameFolder, "Game.log")))
             {
                 Balloon("Running. Game.log was not found yet. If Star Citizen is installed somewhere else, right-click this icon and set the folder.");
@@ -2285,10 +2450,16 @@ namespace VerseDeckLink
             menuItem.Text = text;
             status3.Text = (App.Tail.Found ? ("Log: " + App.Tail.CurrentPath) : "Log: Game.log not found");
             string ts = TelemetryLink.State;
-            status4.Text = ts == "live" ? "Telemetry: live from the game" : ts == "unavailable" ? "Telemetry: the game is not serving it" : ts == "connecting" ? "Telemetry: connecting" : "Telemetry: off (game not running)";
+            string acts = !App.Config.GameActions ? "" : GameActions.State == "on" ? ", presses " + GameActions.Count + " actions" : GameActions.State == "disabled" ? ", actions off in game" : "";
+            status4.Text = ts == "live" ? "Telemetry: live from the game" + acts
+                : ts == "passphrase" ? (TelemetryLink.PassSource == "none" ? "Telemetry: no passphrase found (Options > Comms > Game Telemetry)" : "Telemetry: the game refused the passphrase (" + TelemetryLink.PassSource + ")")
+                : ts == "unavailable" ? (TelemetryLink.PassSource == "none" ? "Telemetry: not on (set Game Telemetry to Yes in Options > Comms)" : "Telemetry: the game is not serving it")
+                : ts == "connecting" ? "Telemetry: connecting" : "Telemetry: off (game not running)";
             status5.Text = Sticks.Status;
             autoFix.Checked = App.Config.AutoFixSticks;
             testMode.Checked = App.Config.TestMode;
+            gameActs.Checked = App.Config.GameActions;
+            afterburnerItem.Checked = AutoAfterburner.Enabled;
             recordItem.Checked = Recorder.Running;
             recordItem.Text = Recorder.Running ? ("Recording session: " + Recorder.Frames + " frames (click to stop)") : "Record session (Scroll Lock = capture burst)";
             using (RegistryKey registryKey = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run"))

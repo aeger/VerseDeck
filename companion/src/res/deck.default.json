@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 12,
   "views": [
     {
       "id": "flight",
@@ -38,9 +38,9 @@
       "context": "ground",
       "groups": [
         "gnd",
-        "tgt",
         "sys",
-        "nav"
+        "gun",
+        "com"
       ],
       "pinned": [
         "emr"
@@ -202,6 +202,15 @@
           "tone": "go"
         },
         {
+          "id": "pwr.ready",
+          "label": "Flight Ready",
+          "icon": "power",
+          "sc": "v_flightready",
+          "keys": "ralt+r",
+          "mode": "tap",
+          "tone": "go"
+        },
+        {
           "id": "pwr.thr",
           "label": "Thrusters",
           "icon": "thruster",
@@ -258,31 +267,28 @@
           "mode": "tap"
         },
         {
-          "id": "pwr.wpnmax",
-          "label": "Weapons Max",
+          "id": "pwr.wpndn",
+          "label": "Weapons -",
           "icon": "weapon",
-          "sc": "v_engineering_assignment_weapons_max",
-          "keys": "f5",
-          "mode": "long",
-          "holdMs": 600
+          "sc": "v_engineering_assignment_weapons_decrease",
+          "keys": "lalt+f5",
+          "mode": "tap"
         },
         {
-          "id": "pwr.engmax",
-          "label": "Engines Max",
+          "id": "pwr.engdn",
+          "label": "Engines -",
           "icon": "thruster",
-          "sc": "v_engineering_assignment_engine_max",
-          "keys": "f6",
-          "mode": "long",
-          "holdMs": 600
+          "sc": "v_engineering_assignment_engine_decrease",
+          "keys": "lalt+f6",
+          "mode": "tap"
         },
         {
-          "id": "pwr.shdmax",
-          "label": "Shields Max",
+          "id": "pwr.shddn",
+          "label": "Shields -",
           "icon": "shield",
-          "sc": "v_engineering_assignment_shields_max",
-          "keys": "f7",
-          "mode": "long",
-          "holdMs": 600
+          "sc": "v_engineering_assignment_shields_decrease",
+          "keys": "lalt+f7",
+          "mode": "tap"
         },
         {
           "id": "pwr.screen",
@@ -739,7 +745,7 @@
           "sc": "v_open_all_doors",
           "keys": "",
           "mode": "tap",
-          "map": "spaceship_general",
+          "map": "seat_general",
           "suggest": "lalt+np_5"
         },
         {
@@ -749,7 +755,7 @@
           "sc": "v_close_all_doors",
           "keys": "",
           "mode": "tap",
-          "map": "spaceship_general",
+          "map": "seat_general",
           "suggest": "lalt+end"
         },
         {
@@ -760,7 +766,7 @@
           "keys": "",
           "mode": "tap",
           "tone": "warn",
-          "map": "spaceship_general",
+          "map": "seat_general",
           "suggest": "ralt+delete"
         },
         {
@@ -770,7 +776,7 @@
           "sc": "v_unlock_all_doors",
           "keys": "",
           "mode": "tap",
-          "map": "spaceship_general",
+          "map": "seat_general",
           "suggest": "rctrl+pgup"
         }
       ]
@@ -1239,7 +1245,7 @@
           "sc": "v_toggle_all_doors",
           "keys": "",
           "mode": "tap",
-          "map": "vehicle_general",
+          "map": "seat_general",
           "suggest": "ralt+pgup"
         },
         {
@@ -1249,7 +1255,7 @@
           "sc": "v_toggle_all_doorlocks",
           "keys": "",
           "mode": "tap",
-          "map": "vehicle_general",
+          "map": "seat_general",
           "suggest": "ralt+pgdn"
         },
         {
@@ -1261,20 +1267,12 @@
           "mode": "tap"
         },
         {
-          "id": "gnd.cam",
-          "label": "Camera",
-          "icon": "camera",
-          "sc": "v_view_cycle_fwd",
-          "keys": "f4",
-          "mode": "tap"
-        },
-        {
           "id": "gnd.lookback",
           "label": "Look Behind",
-          "icon": "camera",
+          "icon": "eye",
           "sc": "v_view_look_behind",
           "keys": "comma",
-          "mode": "hold"
+          "mode": "latch"
         },
         {
           "id": "gnd.exit",

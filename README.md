@@ -83,7 +83,7 @@ Wings and the door keys.
 ## Install
 
 Needs iCUE 5.52 or newer, Windows 10 or 11, and for the tray app the
-[.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) (x64). There are two files, both built from this repo
+[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64). There are two files, both built from this repo
 (see [Building from source](#building-from-source)):
 
 | File | What it is |
@@ -196,7 +196,7 @@ bars shrink back to plain titles and the keys get a little taller.
 | Block | What is in it |
 | --- | --- |
 | Flight | Flight ready, gear, SCM / NAV, quantum, decoupled, cruise, G-Safe, ESP, VTOL, landing, docking, exit seat |
-| Power | Power toggles, weapon / engine / shield power up and max, reset, the power screen (MFD Resource Network) |
+| Power | Power All, Flight Ready, thruster / shield / weapon power toggles, weapon / engine / shield power up and down, reset, the power screen (MFD Resource Network) |
 | Targeting | Hostile, attacker, reticle lock, unlock, friendly, all, sub-target, pin, decoy, noise, gimbals, hail |
 | Weapons | Guns and missile mode, gimbals, aim mode, staggered fire, missile count, countermeasures, weapons power |
 | Shields | Raise a shield face (top, front, bottom, left, right, back), reset, shields power, more / less / max / min |
@@ -204,7 +204,7 @@ bars shrink back to plain titles and the keys get a little taller.
 | Systems | mobiGlas, star map, lights, scan mode, ping, light amplification, Wings (cycle configuration), open / close / lock / unlock doors |
 | Mining | Mining mode, fire and switch laser, modules 1-3, jettison; the drawn panel adds the scanner readout (see Mining readout) |
 | Salvage | Salvage mode, gimbal and reset, focus, left / right beam, fracture, disintegrate, beam spacing and axis; the drawn panel adds a nudge pad for each head |
-| Ground | Engine, power, lights, brake, boost, brake on idle, doors, locks, camera, exit seat |
+| Ground | Engine, power, lights, brake, boost, brake on idle, doors, locks, look behind (tap on, tap off), exit seat |
 | FOIP / Tobii | Head tracking on / off, recenter, pause tracking, webcam, recalibrate face, view self, look ahead, push to talk, proximity talk, voice channel, chat, CommLink |
 | Suit, Loadout, Emotes, Comms | On-foot controls |
 | Navigation, Contract, Rig, Event Feed | Data instead of keys |
@@ -214,22 +214,26 @@ bars shrink back to plain titles and the keys get a little taller.
 drawn as a panel of its own:
 
 - **Flight** and **Suit** get a big card with a drawing plus labelled groups.
-- **Power** is a mixing desk: a breaker for Power All, then a channel strip each for weapons, engines and
-  shields (max, more, on / off).
+- **Power** has Power All and Flight Ready side by side as the master switches, a skinny strip each for
+  weapons, engines and shields (more, less, on / off), and a lamp board for the eight power groups the game
+  reports (power plant, engines, weapons, shields, coolers, life support, gravity, sensors). The lamps and the
+  dot on each strip are live from telemetry; the game reports on / off only, not how many pips are assigned.
 - **Targeting** puts the cycle keys in a contact list coloured by what they pick (hostile, attacker,
   friendly, all), beside a lock reticle and round Decoy and Noise buttons.
 - **Weapons** has a Guns / Missiles selector knob, a missile rack between Arm Fewer and Arm More, and flare
   tubes for the countermeasures.
-- **Shields** puts the four faces as arcs round your ship; **Loadout** puts the weapon slots round your
-  character, each with a line to where that item is carried.
+- **Shields** puts the four faces as arcs round your ship. **Loadout** is a weapon rack: four big cards
+  (primary, secondary, sidearm, gadget) between the action keys and the hand keys.
 - **MFD** is a cockpit screen in its bezel: the view keys sit round the glass, and the glass shows the view
   sent last.
 - **Systems** is an overhead panel with flip switches for lights, light amp and scan mode, a Ping button and
   mobiGlas / Star Map tiles.
-- **Mining** puts the module rack beside the rock: tap the rock to fire the laser. **Salvage** has the two
-  beam keys either side of a hull plate and a nudge pad for each head (left and right). The nudge pads only
+- **Mining** puts the module rack beside the rock: tap the rock to fire the laser. **Salvage** has a beam console
+  in the middle (big Left / Right Beam keys either side of a drawing of the heads, with Spacing - / + under it)
+  and a nudge pad for each head (left and right). The nudge pads only
   appear on the drawn panel, not in Grid mode.
-- **Ground** is a dashboard: a start button, Brake and Boost as pedals you hold, and the cabin keys.
+- **Ground** is a dashboard: a start button, Brake and Boost as pedals you hold, and the cabin keys. The
+  Ground tab shows Ground + Systems on its first page and Weapons + Comms on the second.
 - **Emotes** is a grid of big tiles, one per emote. **Comms** has Accept / Decline as a call card, a big Push
   To Talk and Request Rescue under a hazard cover.
 
@@ -293,6 +297,13 @@ Keys then light up from what the game says, not from what was pressed last:
 - Landing Gear and VTOL show where they are: the key turns green when the gear is down (VTOL on), flashes
   amber while it moves, and stays plain when it is up. A chip on the key says DOWN, LOWERING, RAISING or UP
   (ON / OFF for VTOL).
+- VTOL also answers each press with SENT or FAILED. Many ships send no VTOL reading, or one that never changes, so
+  the deck asks the game for VTOL on or VTOL off (not the toggle) and shows what it asked for. It follows the VTOL
+  button on your stick too. Until the first press in a ship it may show nothing, and if you change VTOL some other
+  way (the keyboard) it can be wrong until the next press. A reading that does change is always used instead.
+- On the Suit panel the mobiGlas figure says SAFE, UNSAFE or HARSH (breathable, but extreme heat or cold), and the
+  helmet keys turn green, red with caution stripes, or amber to match. The colour is about the air where you stand;
+  the game does not report whether your helmet is on. With no reading the figure is grey.
 - The SCM / NAV switch and the light, light amp and scan switches follow the game.
 - The ticker shows your wallet balance, with the session's trade total in brackets.
 
@@ -305,6 +316,25 @@ server.game.telemetry.enabled = 1
 server.game.telemetry.debug.displayinfo = 1
 ```
 
+From 5.0 the game also wants a passphrase from every program that reads it. In the game, open **Options >
+Comms, FOIP, VR & Head Tracking** and set **Game Telemetry** to **Yes**. The game then makes a passphrase and
+saves it in your profile, and Verse Deck Link reads it from there, so there is nothing to copy. If you set your
+own with `server.game.telemetry.passphrase` in `user.cfg`, Verse Deck Link reads that instead. To paste one by
+hand, put it in `telemetryPassphrase` in `%APPDATA%\VerseDeckLink\config.json`. If you click **Regenerate** in
+the game, Verse Deck Link picks up the new one on its next try. The tray menu says when the game refused the
+passphrase or none was found. Verse Deck Link never writes the passphrase to its log.
+
+From 5.0 the game can also take key presses straight from Verse Deck Link. In the same options, set **Game
+Telemetry Actions** to **Yes** (or add `server.game.telemetry.trigger.actions.enabled = 1` to `user.cfg`). A
+deck key whose action the game lists, about 200 of them (Eject, Self Destruct, gear, coupled, SCM / NAV, power,
+doors, quantum and more), is then pressed by the game itself. The game window does not need to be in front, and
+the action does not need a keybind. If the game blocks the action, for example in a menu, the key flashes "the
+game blocked it". Everything else, and hold, latch and multi-step keys, still goes through the keyboard as
+before. A long-press key such as Self Destruct or quantum engage becomes one press, as in CIG's own StarDeck:
+the deck's hold-to-confirm is the guard. To turn this off, untick **Press keys through the game when it allows
+(5.0)** in the tray menu. The tray menu also shows how many actions the game takes, and `link.log` has a "game
+action" line for each press.
+
 CIG is still adding to it, so some states only arrive on PTU for now (quantum, lights, doors). On LIVE the deck
 reads SCM / NAV from the cockpit warning panel data instead. Keys
 the game does not report keep working as before. The tray menu shows whether telemetry is live.
@@ -315,6 +345,8 @@ Star Citizen has an action for each of these but gives none of them a key, so th
 to press until they are bound: the 12 emotes, the 7 shield face keys, 13 MFD keys, 4 weapon keys (guns mode,
 missile mode, staggered fire, arm fewer missiles) and the 2 ground vehicle door keys. Until then those keys
 show **SET UP**.
+
+While the game takes actions directly (5.0), a key without a keybind shows **DIRECT** and works as it is.
 
 **Set up missing keys in Star Citizen...** in the tray menu binds them. With the game closed it adds the
 keys to your `actionmaps.xml`. It shows the full list before it changes anything.
@@ -403,10 +435,41 @@ nothing. Loading a saved control profile in game can also wipe binds. Verse Deck
 - It checks that Windows can see each stick.
 - When the game exits, it moves the binds to the right number, puts back binds that were wiped, puts back
   per-stick settings such as inverted axes, and re-adds the deck's own keys. The old file is backed up first.
-  Start the game again afterwards. Untick **Fix stick binds automatically when the game exits** in the tray
-  menu to do this by hand with **Check sticks...** instead.
+  Start the game again afterwards. Untick **Fix stick binds automatically** in the tray to stop automatic
+  writes to joystick profiles, including cross-channel sync. Diagnostics still run; use **Check sticks...**
+  to fix binds by hand.
+- With automatic repair on, it keeps every game folder (LIVE, PTU, EPTU) in step. When
+  the game reports its order at launch, the folders that aren't running are fixed straight away. Before
+  launch, it reads the order the game will pick from DirectInput (checked every 10 seconds) and fixes every
+  folder as soon as Windows renumbers the sticks, for example after a replug. It waits until every stick with
+  binds is back, so a replug doesn't shuffle binds back and forth. If that order ever disagrees with what
+  the game reports, the check before launch turns itself off until the next start. `--sync-sticks` does it once
+  from the command line.
 - After rebinding a lot on purpose, use **Save current stick binds as the good set** so a big change isn't
   taken for a wipe.
+
+### Controls and hotkeys
+
+**Controls and hotkeys...** in the tray menu opens a small window with the tray's own features and a hotkey
+list. Changes apply at once and are kept in `%APPDATA%\VerseDeckLink\controls.json`.
+
+- **Hotkeys.** Select a command, choose **Change...** and press either a key combo or a button on a stick.
+  A keyboard hotkey works with the game in front, but the game no longer gets that combo, so the window warns
+  if Star Citizen uses it. A stick button still reaches the game as well, and the window lists what the
+  button does in game. Windows lets the tray see the first 32 buttons of each stick.
+- **Auto afterburner.** While the stick is pushed past the engage point (95% forward unless you change it) for
+  a moment (150 ms), it holds the game's afterburner key (Left Shift unless you rebound it). It lets go once
+  the stick comes back below the release point (90%). The gap stops it flickering on and off at the edge. By
+  default it watches whichever stick axis is bound to forward/back thrust; you can pick another stick and
+  axis, and **Reverse** flips which end counts as forward. The **Stick now** meter shows the reading. It
+  only acts with the game in front, and when telemetry is on, only in the pilot seat, not landed and not in
+  quantum travel. It lets go while the deck presses a key, so deck combos never pick up a stray Shift. Turn it on or off
+  with the checkbox, **Auto afterburner** in the tray menu, or a hotkey. The hotkey plays a short rising or
+  falling tone.
+- **Show location.** A hotkey for `/showlocation`, which apps such as Verse Guide read to update your
+  position. It waits until you let go of the hotkey's Ctrl/Alt/Shift, opens chat with the game's chat key
+  (Enter unless you rebound it), types `/showlocation` and presses Enter. It waits for any deck key that's in
+  progress and only types with the game in front.
 
 ### Recording a session
 
@@ -484,9 +547,12 @@ Live state from the game).
 - The widget makes no internet requests. Its only connection is to the tray app on the same PC.
 - Verse Deck Link reads `Game.log` and `actionmaps.xml`, and sends ordinary keyboard and mouse input, the
   same way a macro keyboard does. It does not read or change game memory.
-- The only game file it ever writes is `actionmaps.xml`: when you run the key setup, and when the stick guard
-  fixes joystick binds after the game exits (it can be turned off). Each time it saves a backup first.
+- The only game file it ever writes is `actionmaps.xml`: when you run key setup or manually fix or sync
+  joystick binds, or when the stick guard repairs binds automatically. Automatic repairs can run before
+  launch, at launch in other installed channels, or after exit. Each write saves a backup first.
 - It can press buttons on a vJoy virtual joystick, for the few actions the game won't bind to a key.
+- It reads your sticks (axes and buttons) for hotkeys and auto afterburner, next to the game. It never
+  hides a stick from the game or changes what the game reads.
 - For the Trade block it downloads public price, terminal and vehicle lists from UEX (api.uexcorp.space). It
   sends nothing about you: no name, location or wallet.
 - It also reads Star Citizen's own telemetry stream, which the game serves on this PC only
@@ -512,9 +578,9 @@ powershell -ExecutionPolicy Bypass -File dev/make-dist.ps1 -Version 1.8.0
 - `npm install` fetches Corsair's widget packager. It is only needed once.
 - `gen-companion-res.js` copies the deck and the log markers from the widget into the tray app, so run it
   after changing `deckdata.js` or `parser.js`.
-- The companion is a .NET 9 Windows app (`companion/VerseDeckLink.csproj`). Building it needs the .NET 9 SDK;
-  running it needs the .NET 9 Desktop Runtime. `build.ps1` publishes one `VerseDeckLink.exe` into `companion/`.
-- `make-dist.ps1` writes the widget, the tray app, this README and a source zip to `dist/`.
+- The companion is a .NET 10 Windows app (`companion/VerseDeckLink.csproj`). Building it needs the .NET 10 SDK;
+  running it needs the .NET 10 Desktop Runtime (x64). `build.ps1` publishes one `VerseDeckLink.exe` into `companion/`.
+- `make-dist.ps1` writes the widget, the tray app, this README, the MIT license and a source zip to `dist/`.
 - `dev/make-screenshots.ps1` retakes the pictures in `docs/images` from the widget's demo mode.
 
 Tests:
@@ -527,6 +593,14 @@ powershell -ExecutionPolicy Bypass -File dev/run-widget-link-test.ps1
 
 The tray app runs in dry-run mode in all three, so no keys are pressed. The last one drives the widget in
 headless Edge against the tray app on port 47823, so quit Verse Deck Link first.
+
+On Windows, the joystick launch regression test uses disposable LIVE, PTU, and EPTU profiles. Run both
+settings without starting the tray app or game:
+
+```
+dotnet run --project dev/stick-sync-test -- false
+dotnet run --project dev/stick-sync-test -- true
+```
 
 `dev/fixtures/demo_game.log` is the example log from
 [sc-log-tracker](https://github.com/DefaultHahn/sc-log-tracker) (MIT licence).

@@ -11,6 +11,9 @@
 //     when a stick's binds sit under another number,
 //   * after the game exits (it saves actionmaps.xml then), moves the binds back to the right number,
 //     puts back binds that were wiped, and re-adds the deck's own keys. The old file is backed up first.
+//   * keeps every channel (LIVE, PTU, EPTU) in step: when the game reports an order at launch, the channels
+//     that aren't running get it at once, and before launch it reads the order the game will pick from
+//     DirectInput and fixes all channels whenever Windows renumbers the sticks.
 // When nothing is wrong after a session, the record is refreshed, so rebinding in game is kept.
 
 using System;
@@ -61,15 +64,20 @@ namespace VerseDeckLink
             return m.Success ? m.Groups[1].Value : s;
         }
 
-        static string Channel() { return new DirectoryInfo(App.Config.GameFolder.TrimEnd('\\')).Name; }
-        public static string RecordPath { get { return Path.Combine(App.DataDir, "sticks", Channel() + ".json"); } }
+        static string Channel(string folder) { return new DirectoryInfo(folder.TrimEnd('\\')).Name; }
+        static string RecordPathFor(string folder) { return Path.Combine(App.DataDir, "sticks", Channel(folder) + ".json"); }
+        public static string RecordPath { get { return RecordPathFor(App.Config.GameFolder); } }
+        static string MapsFor(string folder) { return Path.Combine(folder, @"user\client\0\Profiles\default\actionmaps.xml"); }
 
-        public static Record LoadRecord()
+        public static Record LoadRecord() { return LoadRecord(App.Config.GameFolder); }
+
+        static Record LoadRecord(string folder)
         {
+            string path = RecordPathFor(folder);
             try
             {
-                if (!File.Exists(RecordPath)) return null;
-                Dictionary<string, object> d = App.Json().Deserialize<Dictionary<string, object>>(File.ReadAllText(RecordPath));
+                if (!File.Exists(path)) return null;
+                Dictionary<string, object> d = App.Json().Deserialize<Dictionary<string, object>>(File.ReadAllText(path));
                 Record r = new Record();
                 r.Taken = d.ContainsKey("taken") ? Convert.ToString(d["taken"]) : "";
                 foreach (object o in (ArrayList)d["devices"])
@@ -91,7 +99,9 @@ namespace VerseDeckLink
             catch (Exception e) { App.Log("sticks: record unreadable (" + e.Message + ")"); return null; }
         }
 
-        static void SaveRecord(Record r)
+        static void SaveRecord(Record r) { SaveRecord(r, App.Config.GameFolder); }
+
+        static void SaveRecord(Record r, string folder)
         {
             List<object> devs = new List<object>();
             foreach (Dev d in r.Devices)
@@ -108,11 +118,12 @@ namespace VerseDeckLink
             }
             Dictionary<string, object> root = new Dictionary<string, object>();
             root["taken"] = r.Taken;
-            root["file"] = Binds.ActionMapsPath();
+            root["file"] = MapsFor(folder);
             root["devices"] = devs;
             root["deckKeys"] = r.DeckKeys;
-            Directory.CreateDirectory(Path.GetDirectoryName(RecordPath));
-            File.WriteAllText(RecordPath, App.Json().Serialize(root));
+            string path = RecordPathFor(folder);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, App.Json().Serialize(root));
         }
 
         // ------------------------------------------------------------ actionmaps.xml
@@ -165,7 +176,10 @@ namespace VerseDeckLink
             return m;
         }
 
-        static Record Snapshot(FileModel m)
+        static Record Snapshot(FileModel m) { return Snapshot(m, null); }
+
+        /// <summary>`deckKeys` null: take the deck's keys from the loaded deck (the current channel only).</summary>
+        static Record Snapshot(FileModel m, List<string> deckKeys)
         {
             Record r = new Record();
             r.Taken = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
@@ -190,7 +204,8 @@ namespace VerseDeckLink
                 foreach (XmlAttribute at in rb.Attributes) if (at.Name != "input") extra[at.Name] = at.Value;
                 d.Extra[am.GetAttribute("name") + "|" + a.GetAttribute("name") + "|" + x.Groups[2].Value] = extra;
             }
-            if (App.Deck != null)
+            if (deckKeys != null) r.DeckKeys.AddRange(deckKeys);
+            else if (App.Deck != null)
                 foreach (DeckKey k in App.Deck.All())
                     if (k.Map.Length > 0 && !string.IsNullOrEmpty(k.Bind)) r.DeckKeys.Add(k.Id);
             r.DeckKeys.Sort(StringComparer.Ordinal);
@@ -201,11 +216,13 @@ namespace VerseDeckLink
         static readonly Regex Connected = new Regex(@"Connected joystick(\d+):\s*(.+?)\s*$");
 
         /// <summary>Product -> js number, as the game listed them at its last launch. Empty when not found.</summary>
-        static Dictionary<string, int> LogOrder(out DateTime written)
+        static Dictionary<string, int> LogOrder(out DateTime written) { return LogOrder(App.Config.GameFolder, out written); }
+
+        static Dictionary<string, int> LogOrder(string folder, out DateTime written)
         {
             Dictionary<string, int> order = new Dictionary<string, int>();
             written = DateTime.MinValue;
-            string log = Path.Combine(App.Config.GameFolder, "Game.log");
+            string log = Path.Combine(folder, "Game.log");
             try
             {
                 if (!File.Exists(log)) return order;
@@ -264,6 +281,81 @@ namespace VerseDeckLink
         {
             Match m = Regex.Match(product ?? "", @"\{([0-9A-Fa-f]{4})([0-9A-Fa-f]{4})-");
             return m.Success ? m.Groups[2].Value.ToUpperInvariant() + ":" + m.Groups[1].Value.ToUpperInvariant() : null;
+        }
+
+        // ------------------------------------------------------------ the order the game will pick, from DirectInput
+        // The game lists joysticks in DirectInput's order (its product strings are DirectInput's name plus
+        // guidProduct). Gamepads are left out: the game reads those through XInput. Checked against Game.log on
+        // 2026-12-18: same four devices, same order.
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DIDEVICEINSTANCEW
+        {
+            public uint dwSize;
+            public Guid guidInstance, guidProduct;
+            public uint dwDevType;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string tszInstanceName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string tszProductName;
+            public Guid guidFFDriver;
+            public ushort wUsagePage, wUsage;
+        }
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DIEnumCallback(IntPtr instance, IntPtr context);
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DIEnumDevices(IntPtr self, uint devType, DIEnumCallback cb, IntPtr context, uint flags);
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate uint DIRelease(IntPtr self);
+        [DllImport("dinput8.dll")] static extern int DirectInput8Create(IntPtr hinst, uint version, ref Guid iid, out IntPtr di, IntPtr outer);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+
+        /// <summary>Product -> js number the game would give each joystick if it started now. Null on failure.</summary>
+        static Dictionary<string, int> WindowsOrder()
+        {
+            Guid iid = new Guid("BF798031-483A-4DA2-AA99-5D64ED369700"); // IID_IDirectInput8W
+            IntPtr di;
+            if (DirectInput8Create(GetModuleHandle(null), 0x0800, ref iid, out di, IntPtr.Zero) != 0 || di == IntPtr.Zero) return null;
+            Dictionary<string, int> order = new Dictionary<string, int>();
+            try
+            {
+                IntPtr vt = Marshal.ReadIntPtr(di);
+                DIEnumDevices enumDevices = Marshal.GetDelegateForFunctionPointer<DIEnumDevices>(Marshal.ReadIntPtr(vt, 4 * IntPtr.Size));
+                DIEnumCallback cb = delegate (IntPtr p, IntPtr ctx)
+                {
+                    DIDEVICEINSTANCEW d = Marshal.PtrToStructure<DIDEVICEINSTANCEW>(p);
+                    if ((d.dwDevType & 0xFF) == 0x15) return 1; // DI8DEVTYPE_GAMEPAD
+                    order[d.tszProductName + "  {" + d.guidProduct.ToString().ToUpperInvariant() + "}"] = order.Count + 1;
+                    return 1;
+                };
+                int hr = enumDevices(di, 4 /* DI8DEVCLASS_GAMECTRL */, cb, IntPtr.Zero, 1 /* DIEDFL_ATTACHEDONLY */);
+                GC.KeepAlive(cb);
+                return hr == 0 ? order : null;
+            }
+            finally { Marshal.GetDelegateForFunctionPointer<DIRelease>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(di), 2 * IntPtr.Size))(di); }
+        }
+
+        /// <summary>The order keyed by the record's own product strings (matched on guidProduct when the names differ).</summary>
+        static Dictionary<string, int> Rekey(Dictionary<string, int> order, Record rec)
+        {
+            Dictionary<string, int> o = new Dictionary<string, int>();
+            foreach (KeyValuePair<string, int> kv in order)
+            {
+                string key = kv.Key, vp = VidPid(kv.Key);
+                bool exact = rec.Devices.Exists(delegate (Dev d) { return d.Product == kv.Key; });
+                if (!exact && vp != null)
+                {
+                    List<Dev> same = rec.Devices.FindAll(delegate (Dev d) { return VidPid(d.Product) == vp; });
+                    int inOrder = 0;
+                    foreach (string k in order.Keys) if (VidPid(k) == vp) inOrder++;
+                    if (same.Count == 1 && inOrder == 1) key = same[0].Product;
+                }
+                o[key] = kv.Value;
+            }
+            return o;
+        }
+
+        public static string OrderText(Dictionary<string, int> order)
+        {
+            List<KeyValuePair<string, int>> l = new List<KeyValuePair<string, int>>(order);
+            l.Sort(delegate (KeyValuePair<string, int> a, KeyValuePair<string, int> b) { return a.Value.CompareTo(b.Value); });
+            List<string> parts = new List<string>();
+            foreach (KeyValuePair<string, int> kv in l) parts.Add("js" + kv.Value + " " + ShortName(kv.Key));
+            return string.Join(", ", parts.ToArray());
         }
 
         // ------------------------------------------------------------ check
@@ -537,12 +629,13 @@ namespace VerseDeckLink
                 // The deck's own keys, when ones that used to be there are gone.
                 App.Binds.Reload();
                 App.Deck.Reload();
-                bool lostDeck = false;
-                foreach (string id in rec.DeckKeys) { DeckKey k = App.Deck.Find(id); if (k != null && string.IsNullOrEmpty(k.Bind)) lostDeck = true; }
-                if (lostDeck)
+                List<DeckKey> lostDeck = new List<DeckKey>();
+                foreach (string id in rec.DeckKeys) { DeckKey k = App.Deck.Find(id); if (k != null && string.IsNullOrEmpty(k.Bind)) lostDeck.Add(k); }
+                if (lostDeck.Count > 0)
                 {
                     string r = BindSetup.Apply();
                     App.Log("sticks: deck keys: " + r.Replace("\n", " | "));
+                    if (BindSetup.LastOk) NoteReadded(lostDeck);
                     if (BindSetup.LastOk) done.Add("re-added the deck's keys");
                     App.Binds.Reload();
                     App.Deck.Reload();
@@ -559,6 +652,27 @@ namespace VerseDeckLink
             }
         }
 
+        /// <summary>
+        /// Remembers which deck keys were put back. One that was put back before and is gone again is being dropped by
+        /// the game (a patch moved or removed the action), which re-adding can't cure: say so instead of repeating it quietly.
+        /// </summary>
+        static void NoteReadded(List<DeckKey> lost)
+        {
+            try
+            {
+                string path = Path.Combine(App.DataDir, "sticks", Channel(App.Config.GameFolder) + ".readded.txt");
+                HashSet<string> before = new HashSet<string>(File.Exists(path) ? File.ReadAllLines(path) : new string[0]);
+                List<string> again = new List<string>();
+                foreach (DeckKey k in lost) if (!before.Add(k.Map + "|" + k.Sc) && !again.Contains(k.Label)) again.Add(k.Label);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                List<string> all = new List<string>(before);
+                all.Sort(StringComparer.Ordinal);
+                File.WriteAllLines(path, all.ToArray());
+                if (again.Count > 0) Alert("The game dropped deck keys again", string.Join(", ", again.ToArray()) + ". They were put back, but a game patch may have moved them.");
+            }
+            catch (Exception e) { App.Log("sticks: re-added list: " + e.Message); }
+        }
+
         /// <summary>Saves the current binds as the record (after deliberate big changes).</summary>
         public static string SaveCurrentAsGood()
         {
@@ -571,6 +685,116 @@ namespace VerseDeckLink
                 int n = 0;
                 foreach (Dev d in r.Devices) n += d.Real().Count;
                 return "Saved " + n + " joystick binds on " + r.Devices.Count + " devices as the record.";
+            }
+        }
+
+        // ------------------------------------------------------------ every channel
+        /// <summary>LIVE, PTU, EPTU, ... : the game folders next to the current one that have a keybind file.</summary>
+        static List<string> Channels()
+        {
+            List<string> list = new List<string>();
+            try
+            {
+                DirectoryInfo root = new DirectoryInfo(App.Config.GameFolder.TrimEnd('\\')).Parent;
+                if (root == null || !root.Exists) return list;
+                foreach (DirectoryInfo d in root.GetDirectories())
+                    if (File.Exists(MapsFor(d.FullName))) list.Add(d.FullName);
+            }
+            catch (Exception e) { App.Log("sticks: channels: " + e.Message); }
+            return list;
+        }
+
+        /// <summary>
+        /// Moves the stick binds in every channel's keybind file (except `skip`, the one running) to the numbers in
+        /// `order`, so the next channel launched has working sticks from the start. Only renumbers; wiped binds and
+        /// the deck's keys are left to the after-exit repair of the channel that was played. Returns what changed.
+        /// </summary>
+        static List<string> SyncChannels(Dictionary<string, int> order, string from, string skip)
+        {
+            List<string> changed = new List<string>();
+            if (order == null || order.Count == 0) return changed;
+            lock (gate)
+            {
+                foreach (string folder in Channels())
+                {
+                    string ch = Channel(folder);
+                    if (skip != null && string.Equals(folder.TrimEnd('\\'), skip.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) continue;
+                    try
+                    {
+                        string file = MapsFor(folder);
+                        FileModel m = Read(file);
+                        Record rec = LoadRecord(folder);
+                        if (rec == null)
+                        {
+                            rec = Snapshot(m, new List<string>());
+                            SaveRecord(rec, folder);
+                            App.Log("sticks: " + ch + ": no record yet, saved its current binds as the record");
+                        }
+                        Report rep = Analyze(m, rec, Rekey(order, rec), false);
+                        if (rep.Blocked) { App.Log("sticks: " + ch + ": left alone (" + string.Join(" ", rep.Problems.ToArray()) + ")"); continue; }
+                        if (rep.Moves.Count == 0) continue;
+                        rep.Restore.Clear();
+                        List<string> done = Fix(m, rec, rep);
+                        string backup = ActionMapsFile.Save(m.Doc, file);
+                        SaveRecord(Snapshot(Read(file), rec.DeckKeys), folder);
+                        string what = ch + ": " + string.Join("; ", done.ToArray());
+                        App.Log("sticks: " + what + " (order from " + from + "), backup " + backup);
+                        changed.Add(what);
+                    }
+                    catch (Exception e) { App.Log("sticks: " + ch + ": " + e.Message); }
+                }
+            }
+            return changed;
+        }
+
+        static string lastWindowsOrder, waitLogged;
+        static int windowsSeen;
+        static bool windowsActed, windowsUntrusted;
+        static DateTime nextWindowsCheck;
+
+        /// <summary>
+        /// Before launch: when Windows' joystick order changes (a replug, a driver or vJoy change), fixes every
+        /// channel at once. Waits until the order has held for two checks and every stick with binds is back,
+        /// so unplugging and replugging a stick doesn't shuffle binds back and forth.
+        /// </summary>
+        static void PreLaunchCheck(bool now)
+        {
+            if (windowsUntrusted || (!now && DateTime.UtcNow < nextWindowsCheck)) return;
+            lock (gate)
+            {
+            nextWindowsCheck = DateTime.UtcNow.AddSeconds(10);
+            Dictionary<string, int> order = WindowsOrder();
+            if (order == null) return;
+            string text = OrderText(order);
+            if (text != lastWindowsOrder) { lastWindowsOrder = text; windowsSeen = 1; windowsActed = false; }
+            else windowsSeen++;
+            if (windowsActed || (!now && windowsSeen < 2)) return; // once per new order, after it has held 10 s
+            HashSet<string> missing = new HashSet<string>();
+            foreach (string folder in Channels())
+            {
+                Record rec = LoadRecord(folder);
+                if (rec == null) continue;
+                Dictionary<string, int> o = Rekey(order, rec);
+                foreach (Dev d in rec.Devices) if (d.IsStick && !o.ContainsKey(d.Product)) missing.Add(d.Name);
+            }
+            if (missing.Count > 0)
+            {
+                string wait = "sticks: Windows order " + text + "; waiting for " + string.Join(", ", new List<string>(missing).ToArray());
+                if (wait != waitLogged) App.Log(wait);
+                waitLogged = wait;
+                return;
+            }
+            windowsActed = true;
+            List<string> changed = SyncChannels(order, "Windows", null);
+            if (changed.Count == 0) { App.Log("sticks: Windows order " + text + ", every channel already matches"); return; }
+            Alert("Stick binds fixed before launch", "Windows renumbered the joysticks (" + text + "). Fixed " + string.Join("; ", changed.ToArray()) + ".");
+            if (changed.Exists(delegate (string c) { return c.StartsWith(Channel(App.Config.GameFolder) + ":"); }))
+            {
+                string err;
+                Check(false, out err); // refresh the menu status for the current channel
+                App.Binds.Reload();
+                App.Deck.Reload();
+            }
             }
         }
 
@@ -595,19 +819,41 @@ namespace VerseDeckLink
                 {
                     if (!liveChecked)
                     {
+                        // Judge the channel that is running: the game folder setting follows it a few seconds late.
+                        string folder = App.Game.RunningGameFolder();
+                        if (folder != null && !string.Equals(folder.TrimEnd('\\'), App.Config.GameFolder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return;
                         DateTime t;
-                        int count = LogOrder(out t).Count;
+                        Dictionary<string, int> order = LogOrder(out t);
+                        int count = order.Count;
                         if (count == 0 || count != lastCount) { lastCount = count; return; }  // wait until the list stops growing
                         liveChecked = true;
                         string err;
                         liveReport = Check(true, out err);
                         if (liveReport != null) App.Log("sticks: at launch: " + liveReport.Text().Replace("\n", " | "));
+                        if (App.Config.AutoFixSticks)
+                        {
+                            // The other channels aren't running: give them this order now, so switching works first time.
+                            List<string> changed = SyncChannels(order, Channel(App.Config.GameFolder) + " launch", App.Config.GameFolder);
+                            if (changed.Count > 0) Tray.Notify("Stick binds fixed in the other channels: " + string.Join("; ", changed.ToArray()));
+                        }
+                        // Does Windows' list still predict the game's? If not, stop acting on it before launch.
+                        string game = OrderText(order);
+                        Dictionary<string, int> win = WindowsOrder();
+                        if (win != null && OrderText(win) != game)
+                        {
+                            windowsUntrusted = true;
+                            App.Log("sticks: Windows order (" + OrderText(win) + ") differs from the game's (" + game + "); the pre-launch fix is off until restart");
+                        }
+                        lastWindowsOrder = game; windowsActed = true;
                     }
                     if (liveReport != null && liveReport.Problems.Count > 0 && alerts < 4 && (DateTime.UtcNow - lastAlert).TotalSeconds > 90)
                     {
                         alerts++;
                         lastAlert = DateTime.UtcNow;
-                        string fix = liveReport.NeedsFix ? " Close the game and Verse Deck Link will fix the binds, then start it again." : "";
+                        string fix = liveReport.NeedsFix
+                            ? (App.Config.AutoFixSticks ? " Close the game and Verse Deck Link will fix the binds, then start it again."
+                                : " Close the game, then use Check sticks in the tray menu.")
+                            : "";
                         Alert("Stick problem", liveReport.Problems[0] + fix);
                     }
                     return;
@@ -620,6 +866,7 @@ namespace VerseDeckLink
                     exitPending = false;
                     AfterExit();
                 }
+                if (!exitPending && App.Config.AutoFixSticks) PreLaunchCheck(false);
             }
             catch (Exception e) { App.Log("sticks: " + e.Message); }
         }
@@ -651,6 +898,16 @@ namespace VerseDeckLink
             App.Log("sticks: " + rep.Text().Replace("\n", " | "));
             if (rep.NeedsFix && App.Config.AutoFixSticks) AfterExit();
             else if (rep.Problems.Count > 0) Alert("Stick problem", rep.Problems[0]);
+            if (App.Config.AutoFixSticks) PreLaunchCheck(true);
+        }
+
+        /// <summary>--sync-sticks: what Windows' order is now, and every channel moved to it.</summary>
+        public static string SyncNow()
+        {
+            Dictionary<string, int> order = WindowsOrder();
+            if (order == null) return "DirectInput didn't answer.";
+            List<string> changed = SyncChannels(order, "Windows", null);
+            return "Windows order: " + OrderText(order) + "\n" + (changed.Count == 0 ? "Every channel already matches." : "Fixed " + string.Join("\n", changed.ToArray()));
         }
 
         static void Alert(string title, string text)

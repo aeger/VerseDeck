@@ -23,6 +23,9 @@ Copy-Item (Join-Path $root 'dev\fixtures\demo_game.log') (Join-Path $game 'Game.
    <action name="v_horn">
     <rebind input="kb1_rctrl+np_3"/>
    </action>
+   <action name="v_toggle_all_doors">
+    <rebind input="kb1_ralt+pgup"/>
+   </action>
   </actionmap>
   <actionmap name="lights_controller">
    <action name="v_lights">
@@ -38,6 +41,7 @@ $cfg = @{ port = $port; gameFolder = $game; requireGameFocus = $true; refocusGam
 # a deck.json from release 1.0 must be migrated
 Copy-Item (Join-Path $root 'dev\fixtures\deck.v1.json') (Join-Path $data 'deck.json')
 
+$env:VERSEDECK_TEST_TELEMETRY = 'http://127.0.0.1:47990' # nothing listens there: a running game must not answer the test
 $exeArgs = @('--no-tray', '--dry-run', '--data', "`"$data`"")
 if ($Mode -eq 'testmode') { $exeArgs += '--test-mode' }
 $p = Start-Process -FilePath (Join-Path $root 'companion\VerseDeckLink.exe') -ArgumentList $exeArgs -PassThru -WindowStyle Hidden

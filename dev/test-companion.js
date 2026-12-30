@@ -56,7 +56,8 @@ function build(lines) {
   console.log('hello: ver', hello.ver, '| deck v' + hello.deck.version, '| groups', hello.deck.groups.length, '| log', JSON.stringify(hello.log), '| game', JSON.stringify(hello.game), '| rebinds', hello.rebinds);
   assert.strictEqual(hello.log.found, true);
   const keyOf = (deck, id) => deck.groups.flatMap(g => g.keys).find(k => k.id === id);
-  assert.strictEqual(hello.deck.version, 7, 'the old deck.json is replaced by the version 7 layout');
+  const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'companion', 'src', 'res', 'deck.default.json'), 'utf8')).version;
+  assert.strictEqual(hello.deck.version, shipped, 'the old deck.json is replaced by the current layout (version ' + shipped + ')');
   assert.deepStrictEqual(hello.layout, {}, 'no slot layout has been saved yet');
   assert.ok(fs.existsSync(path.join(dataDir, 'deck.v1.backup.json')), 'the old deck.json is kept as a backup');
   const gear = keyOf(hello.deck, 'flt.gear');
@@ -129,6 +130,9 @@ function build(lines) {
     assert.ok(xml.includes('<actionmap name="vehicle_mfd">') && xml.includes('<actionmap name="spaceship_defensive">'), 'new action maps are created');
     assert.ok(xml.includes('<action name="emote_cheer">') && (xml.match(/kb1_rctrl\+np_3"/g) || []).length === 1, 'a taken combo is not reused');
     assert.ok(xml.includes('js1_button12') && xml.includes('kb1_lalt+g') && xml.includes('kb1_rctrl+np_3'), 'existing rebinds are kept');
+    const seat = (xml.match(/<actionmap name="seat_general">[\s\S]*?<\/actionmap>/) || [''])[0];
+    assert.strictEqual((xml.match(/_all_door/g) || []).length, 6, 'each door action is in the file once');
+    assert.strictEqual((seat.match(/_all_door/g) || []).length, 6, 'the door keys go where 5.0 reads them, and the dead one is gone');
     assert.ok(xml.startsWith('<ActionMaps>'), 'no XML declaration or BOM is added');
     assert.strictEqual(fs.readdirSync(path.join(dataDir, 'backups')).length, 1, 'one backup');
     const deck2 = await waitFor(m => m.t === 'deck' && keyOf(m.deck, 'emo.wave').bind, 8000);

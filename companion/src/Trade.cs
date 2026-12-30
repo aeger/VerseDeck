@@ -31,7 +31,7 @@ namespace VerseDeckLink
         /// <summary>A place you can trade at: one or more commodity terminals under one station, city or outpost name.</summary>
         class Place { public string Key, Name, Sys, Body, Sub, Kind; public int Box; public List<int> Terms = new List<int>(); }
         class Price { public int C, T; public string CName; public double Buy, Sell, ScuBuy; public long Modified; }
-        class Veh { public string Name, Full, Company; public int Scu; }
+        class Veh { public string Name, Full, Company; public int Scu; public bool Ground; }
         class RouteRow { public int C, From, To; public string CName; public double PFrom, PTo; public double Gm; }
         public class Lot { public int C; public string Name; public string Guid; public double Scu; public double Paid; public string From; public string At; }
 
@@ -133,9 +133,28 @@ namespace VerseDeckLink
                 List<object> pl = new List<object>();
                 foreach (Place p in ps)
                     pl.Add(new Dictionary<string, object> { { "k", p.Key }, { "n", p.Name }, { "sys", p.Sys }, { "body", p.Body }, { "sub", p.Sub }, { "kind", p.Kind }, { "box", p.Box } });
-                catalog = new Dictionary<string, object> { { "t", "tradecat" }, { "ships", sl }, { "places", pl } };
+                catalog = new Dictionary<string, object> { { "t", "tradecat" }, { "ships", sl }, { "places", pl }, { "ground", GroundWords(vehicles) } };
                 return catalog;
             }
+        }
+
+        /// <summary>
+        /// The words that mark a ground vehicle in the game's class and seat names (csv, cyclone, roc), from UEX's own label,
+        /// so a new vehicle works without a widget update. A word a ship's name also uses is left out, and so is the ATLS,
+        /// a suit you wear rather than drive.
+        /// </summary>
+        static List<string> GroundWords(List<Veh> all)
+        {
+            HashSet<string> ships = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "atls" };
+            foreach (Veh v in all) if (!v.Ground) foreach (string w in Regex.Split(v.Full + " " + v.Name, "[^A-Za-z0-9]+")) ships.Add(w);
+            SortedSet<string> words = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (Veh v in all)
+            {
+                if (!v.Ground) continue;
+                string w = Regex.Match(v.Name ?? "", "^[A-Za-z0-9]+").Value.ToLowerInvariant();
+                if (w.Length >= 3 && !ships.Contains(w)) words.Add(w);
+            }
+            return new List<string>(words);
         }
 
         static string ShortCompany(string c)
@@ -909,7 +928,7 @@ namespace VerseDeckLink
         {
             List<Veh> l = new List<Veh>();
             using (JsonDocument doc = JsonDocument.Parse(json))
-                foreach (JsonElement e in Data(doc)) l.Add(new Veh { Name = S(e, "name"), Full = S(e, "name_full"), Company = S(e, "company_name"), Scu = (int)N(e, "scu") });
+                foreach (JsonElement e in Data(doc)) l.Add(new Veh { Name = S(e, "name"), Full = S(e, "name_full"), Company = S(e, "company_name"), Scu = (int)N(e, "scu"), Ground = N(e, "is_ground_vehicle") == 1 });
             vehicles = l;
             catalog = null;
             catalogVer++;

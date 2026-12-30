@@ -70,7 +70,7 @@
   // ---------- combat state ----------
   var CALM_MS = 30000;
   var cb = { on: false, auto: false, since: 0, lastAlert: 0, hits: 0, startDecoy: null, startNoise: null, endDecoy: null, endNoise: null,
-    prevMisl: '', prevHit: false, wasSeated: false };
+    prevMisl: '', prevHit: false, wasSeated: false, armed: true };
   var envRef = null;
 
   function openCombat(auto, s) {
@@ -84,6 +84,8 @@
   function closeCombat(reason) {
     if (!cb.on) return;
     cb.on = false;
+    // Stay closed until things calm down; reopening on the next hit made the screen flip during a fight.
+    cb.armed = false;
     VD.ui.tabs();
     if (!reason) return;
     var used = [];
@@ -104,7 +106,9 @@
       app.classList.remove('fx-hit'); void app.offsetWidth; app.classList.add('fx-hit');
     }
     if (s.misl || s.hit || s.shld) cb.lastAlert = now;
-    if (!cb.on && autoOn && s.seated && (mislEdge || hitEdge)) {
+    if (!cb.armed && now - cb.lastAlert > CALM_MS) cb.armed = true;
+    var busy = VD.ui.anyHeld && VD.ui.anyHeld();
+    if (!cb.on && autoOn && cb.armed && !busy && s.seated && (mislEdge || hitEdge)) {
       openCombat(true, s);
       if (hitEdge) cb.hits = 1;
     }
@@ -112,7 +116,8 @@
       if (s.decoy !== null) { if (cb.startDecoy === null) cb.startDecoy = s.decoy; cb.endDecoy = s.decoy; }
       if (s.noise !== null) { if (cb.startNoise === null) cb.startNoise = s.noise; cb.endNoise = s.noise; }
       var died = cb.wasSeated && s.live && (!s.seated || s.hp === 0);
-      if (died && cb.auto) closeCombat('lost');
+      if (busy) { /* never close under a finger */ }
+      else if (died && cb.auto) closeCombat('lost');
       else if (cb.auto && now - cb.lastAlert > CALM_MS) closeCombat('calm');
     }
     cb.prevMisl = s.misl; cb.prevHit = s.hit; cb.wasSeated = s.seated;
@@ -193,14 +198,13 @@
       bar('FOOD', food === null ? null : food / 100, level(food)) + bar('WATER', water === null ? null : water / 100, level(water)));
 
     // Suit and air: can the helmet come off here, suit oxygen, outside temperature, gravity and pressure.
-    var air = s.me && typeof s.me.air === 'boolean' ? s.me.air : null;
+    var air = VD.ui.airOf(s.me).s;
     var out = s.nv('out'), g = s.nv('g'), press = s.nv('press'), o2 = s.nv('o2'), rad = s.nv('rad');
-    var harsh = out !== null && (out >= 45 || out <= -20);
-    var verdict = air === null ? ['na', 'Unknown', 'Needs live telemetry'] : !air ? ['bad', 'Keep it on', 'No breathable air here'] :
-      harsh ? ['warn', 'Air OK, harsh', 'Breathable, but ' + Math.round(out) + '&deg;C outside'] : ['good', 'Safe to remove', 'Breathable air'];
+    var verdict = air === 'na' ? ['na', 'Unknown', 'Needs live telemetry'] : air === 'bad' ? ['bad', 'Keep it on', 'No breathable air here'] :
+      air === 'warn' ? ['warn', 'Air OK, harsh', 'Breathable, but ' + Math.round(out) + '&deg;C outside'] : ['good', 'Safe to remove', 'Breathable air'];
     var airCard = card('hm-air ' + verdict[0], '<div class="k">HELMET</div><div class="hm-helm">' + HELMET + '<div class="hm-verdict ' + verdict[0] + '">' + verdict[1] + '</div>' +
       '<div class="sub">' + verdict[2] + (rad ? ' &middot; <span class="warn">radiation ' + rad + '</span>' : '') + '</div></div>' +
-      '<div class="hm-envs">' + kv('OUTSIDE', out === null ? '--' : Math.round(out), '&deg;C', harsh ? 'warn' : '') +
+      '<div class="hm-envs">' + kv('OUTSIDE', out === null ? '--' : Math.round(out), '&deg;C', out !== null && (out >= 45 || out <= -20) ? 'warn' : '') +
       kv('GRAVITY', g === null ? '--' : g.toFixed(2), 'G', '') + kv('PRESSURE', press === null ? '--' : press.toFixed(2), 'ATM', press !== null && press < 0.5 ? 'warn' : '') + '</div>' +
       bar('SUIT O2', o2, o2 !== null && o2 < 0.15 ? 'bad' : o2 !== null && o2 < 0.35 ? 'warn' : ''));
 
@@ -261,7 +265,9 @@
   }
 
   // ---------- combat screen ----------
-  var CB_KEYS = ['tgt.attacker', 'tgt.hostile', 'tgt.reticle', 'gun.missiles', 'gun.more', 'gun.gimbal', 'pwr.shdmax', 'pwr.wpnmax', 'emr.eject'];
+  // Four across: targets and gimbals; guns, missiles and Arm More side by side, then Decoupled; the Danger keys last.
+  var CB_KEYS = ['tgt.attacker', 'tgt.hostile', 'tgt.reticle', 'gun.gimbal', 'gun.guns', 'gun.missiles', 'gun.more', 'flt.decouple',
+    'emr.eject', 'emr.destruct', 'emr.exit'];
   /** The parts with keys are only rebuilt when the deck or the binds change, so a held key is never replaced mid-press. */
   function combatKeys() {
     var h = H();
@@ -321,6 +327,7 @@
       st('HEALTH', s.hp === null ? '--' : Math.round(s.hp) + '%', hpTone) +
       st('MODE', s.mode || '--', s.mode === 'NAV' ? 'warn' : '') +
       st('SPEED', sh && typeof sh.speed === 'number' ? Math.round(sh.speed) : '--', '') +
+      st('COUPLED', !sh || !sh.ifcs ? '--' : sh.ifcs.coupled ? 'ON' : 'OFF', !sh || !sh.ifcs ? '' : sh.ifcs.coupled ? 'good' : 'warn') +
       '<div class="cb-bars">' + bar('BOOST', sh ? sh.boost : null, '') + bar('H2', sh ? sh.h2 : null, sh && sh.h2 < 0.15 ? 'bad' : '') + '</div>');
     set('cb-head', '<span class="cb-tag">' + h.icon('combat') + 'COMBAT</span><span class="cb-ship">' + h.esc(S.ship.name || (sh && sh.cls) || '') + '</span>' +
       '<span class="cb-mode">' + (cb.auto ? 'AUTO' : 'MANUAL') + '</span><span class="grow"></span>' +

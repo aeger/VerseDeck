@@ -1,0 +1,11 @@
+[
+ {"tapSel":".hm-tile[data-go='flight']"}, {"wait":800}, {"shot":"dev/shots/rework/flight.png"},
+ {"eval":"'flight pages: ' + Array.from(document.querySelectorAll('#pager .pg')).map(p=>p.textContent).join(' | ')"},
+ {"tapSel":".vtab[data-view='work']"}, {"wait":700}, {"shot":"dev/shots/rework/industry.png"},
+ {"eval":"'industry pages: ' + Array.from(document.querySelectorAll('#pager .pg')).map(p=>p.textContent).join(' | ')"},
+ {"tapSel":".vtab[data-view='ground']"}, {"wait":700}, {"shot":"dev/shots/rework/ground.png"},
+ {"eval":"'ground pages: ' + Array.from(document.querySelectorAll('#pager .pg')).map(p=>p.textContent).join(' | ')"},
+ {"tapSel":".vtab[data-view='foot']"}, {"wait":700}, {"shot":"dev/shots/rework/foot.png"},
+ {"eval":"'foot pages: ' + Array.from(document.querySelectorAll('#pager .pg')).map(p=>p.textContent).join(' | ')"},
+ {"tapSel":".slotpick[data-slot='0']"}, {"wait":300}, {"tapSel":"#picker .pk[data-block='foip']"}, {"wait":500}, {"shot":"dev/shots/rework/foip.png"}
+]

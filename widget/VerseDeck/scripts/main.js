@@ -160,6 +160,9 @@
 
   var companion = VD.link.createCompanion({
     onState: function (s) {
+      if (s === 'on' && bootT.link < 0) { bootT.link = Math.round(performance.now()); sendBoot(); }
+      if (s === 'on' && env.link.demo && !params.demo) stopDemo();
+      if (env.link.demo) return;
       env.link.state = s;
       if (s !== 'on' && VD.ui.dropLatches) VD.ui.dropLatches();
       if (s !== 'on') { subscribed = false; compInfo.logFound = false; env.game.running = false; env.game.focused = false; env.tel = { state: 'off', data: null }; }
@@ -175,13 +178,15 @@
           if (msg.log) { compInfo.logFound = !!msg.log.found; compInfo.logPath = msg.log.path || ''; }
           if (msg.tel) env.tel = { state: msg.tel.state || 'off', data: msg.tel.data || null };
           if (msg.trade) env.trade = msg.trade;
-          if (msg.tradecat) env.tradeCat = msg.tradecat;
+          if (msg.tradecat) { env.tradeCat = msg.tradecat; VD.ui.setGround(msg.tradecat.ground); }
+          VD.ui.setActs(msg.acts && msg.acts.keys);
           if (msg.mining) env.mining = msg.mining;
           chooseSource();
           break;
         case 'tel': env.tel = { state: msg.state || 'off', data: msg.data || null }; break;
         case 'trade': env.trade = msg; break;
-        case 'tradecat': env.tradeCat = msg; break;
+        case 'tradecat': env.tradeCat = msg; VD.ui.setGround(msg.ground); break;
+        case 'acts': VD.ui.setActs(msg.keys); break;
         case 'mining': env.mining = msg; break;
         case 'deck': if (validDeck(msg.deck)) VD.ui.setDeck(msg.deck); break;
         case 'layout': takeLayout(msg.layout, false); break;
@@ -204,11 +209,20 @@
     }
   });
 
+  var FILE_GRACE_MS = 5000;
+  var graceTimer = 0;
   function chooseSource() {
     if (env.link.demo) return;
     var mode = settings.dataSource || 'auto';
     var compOk = companion.state === 'on' && compInfo.logFound;
     var src = mode === 'companion' ? 'companion' : mode === 'icue' ? 'file' : (compOk ? 'companion' : 'file');
+    // Auto mode: give Verse Deck Link a few seconds to say hello before falling back to iCUE's file plugin.
+    // Once asked to watch Game.log, iCUE reads the whole file before it will show the screen, even if the
+    // watch is cancelled a few ms later: with a 30 MB log that held the Edge screen switch for about 9 s.
+    if (mode === 'auto' && src === 'file' && active !== 'file' && performance.now() < FILE_GRACE_MS) {
+      if (!graceTimer) graceTimer = setTimeout(function () { graceTimer = 0; chooseSource(); }, FILE_GRACE_MS - performance.now() + 50);
+      return;
+    }
     var path = logPath();
     if (src === active && (src !== 'file' || fileWatch.path === path || !fileWatch.ready)) {
       // Same source as before. After a reconnect the companion still needs to be asked for the log.
@@ -366,6 +380,8 @@
   /* ---------- keys ---------- */
   function onKey(key, phase) {
     if (env.link.demo) {
+      var ds = env.tel && env.tel.data && env.tel.data.ship;
+      if (phase !== 'up' && key.id === 'flt.vtol' && ds) setTimeout(function () { ds.vtol = ds.vtol === 'deployed' ? 'retracted' : 'deployed'; dirty = true; }, 1200);
       if (phase !== 'up') setTimeout(function () { VD.ui.keyResult(key.id, true, ''); }, 70);
       return;
     }
@@ -402,7 +418,7 @@
       me: { move: 'seated', seat: 'Pilot', role: 'pilot', uec: 625175, hp: 100, op: 'flight',
         o2: 1, food: 84, water: 61, temp: 36.6, bpm: 74, g: 1, press: 1, air: true, out: 21 },
       ship: { cls: 'DRAK_Corsair', make: 'Drake', type: 'spaceship', landed: false, gear: 'retracted', vtol: 'retracted', mode: 'navigation', spooled: true,
-        power: { plant: true, engines: true, weapons: true, shields: true, coolers: true, life: true, sensors: true },
+        power: { plant: true, engines: true, weapons: false, shields: true, coolers: true, life: true, gravity: true, sensors: true },
         ifcs: { coupled: true, cruise: false, gsafe: true, esp: true, limiter: true, gcomp: true, prox: true },
         lights: true, speed: 212, h2: 0.82, qfuel: 0.64, warn: {} },
       weapons: { guns: 4, ready: 4, powered: 4, decoy: 48, noise: 5 } } };
@@ -443,7 +459,17 @@
   }
 
   /* ---------- lifecycle ---------- */
+  // Start-up timings (ms since the page started), sent to the tray's log once connected.
+  var bootT = { icue: -1, link: -1, sent: false };
+  function sendBoot() {
+    if (bootT.sent || companion.state !== 'on' || bootT.icue < 0) return;
+    bootT.sent = true;
+    companion.send({ t: 'boot', icue: bootT.icue, link: bootT.link, now: Math.round(performance.now()) });
+    perf.boot();
+  }
+
   function onIcueReady(payload) {
+    if (bootT.icue < 0) { bootT.icue = Math.round(performance.now()); sendBoot(); }
     if (!insideIcue) {
       insideIcue = true;
       stopDemo();
@@ -465,8 +491,8 @@
     if (flag('pluginSensorsdataprovider_initialized')) onSensorPlugin();
     if (flag('iCUE_initialized')) { onIcueReady(); return; }
     if (attempt < 20) { setTimeout(function () { bootCheck(attempt + 1); }, 100); return; }
-    // Not inside iCUE: show the scripted preview.
-    if (!insideIcue) startDemo();
+    // Not inside iCUE and no tray app: show the scripted preview.
+    if (!insideIcue && companion.state !== 'on') startDemo();
   }
 
   function tick() {
@@ -478,8 +504,45 @@
     if (live !== env.log.live) { env.log.live = live; dirty = true; }
     if (!dirty) return;
     dirty = false;
+    var r0 = performance.now();
     VD.ui.render(st.data, env);
+    perf.note(performance.now() - r0);
   }
+
+  /* ---------- start-up and wake-up timings, written to the tray's log ----------
+     iCUE keeps the page running while its screen is not shown. This records when the page is shown again,
+     how long the next render and the next painted frame take, and any long stalls in the following 5 s. */
+  var perf = (function () {
+    var since = -1, worst = 0, renders = 0, stalls = 0, stallMs = 0;
+    function say(text) { if (companion.state === 'on') companion.send({ t: 'perf', text: text }); }
+    try {
+      new PerformanceObserver(function (list) {
+        if (since < 0) return;
+        list.getEntries().forEach(function (e) { stalls++; stallMs += e.duration; });
+      }).observe({ entryTypes: ['longtask'] });
+    } catch (e) { /* not supported */ }
+    function shown() {
+      since = performance.now(); worst = 0; renders = 0; stalls = 0; stallMs = 0;
+      var t0 = since;
+      dirty = true;
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        var paint = Math.round(performance.now() - t0);
+        setTimeout(function () {
+          say('shown: first frame ' + paint + ' ms, ' + renders + ' renders in 5 s (slowest ' + Math.round(worst) + ' ms), ' +
+            stalls + ' stalls (' + Math.round(stallMs) + ' ms)');
+          since = -1;
+        }, 5000);
+      }); });
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') shown();
+      else say('hidden after ' + Math.round(performance.now() / 1000) + ' s');
+    });
+    return {
+      note: function (ms) { if (since >= 0) { renders++; if (ms > worst) worst = ms; } },
+      boot: function () { say('loaded ' + document.visibilityState); if (document.visibilityState === 'visible') shown(); }
+    };
+  })();
 
   function boot() {
     if (booted) return;
@@ -504,6 +567,9 @@
     if (params.screen) VD.ui.setScreen(Number(params.screen) || 0);
     setInterval(tick, 125);
     setInterval(function () { dirty = true; }, 1000);
+    // Connect to Verse Deck Link straight away. iCUE's ready event can come seconds later, and the
+    // link does not depend on it. The demo (params.demo) never connects.
+    if (!params.demo) companion.start();
     bootCheck(0);
   }
 

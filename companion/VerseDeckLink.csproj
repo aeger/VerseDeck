@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Verse Deck Link on .NET 9 (Windows desktop runtime). Build with build.ps1, which publishes one
+  <!-- Verse Deck Link on .NET 10 (Windows desktop runtime). Build with build.ps1, which publishes one
        VerseDeckLink.exe next to this file. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
